@@ -856,9 +856,11 @@
     padding: var(--s3) var(--s4); margin: 0; background: var(--panel); }
   .slot-card h3 { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2);
     align-items: center; margin: 0 0 var(--s2); font-size: var(--t3); }
-  /* what the injury report says sits by the name it is about; only
-     locked, which is about the game rather than the player, goes to the end */
-  .slot-card h3 > .badge.lock { margin-left: auto; }
+  /* the slot and whether his game has started, small over his name */
+  .slotline { display: flex; align-items: baseline; gap: var(--s2); margin: 0 0 2px; }
+  .slotline .chip { padding: 0; background: none; color: var(--muted);
+    letter-spacing: .05em; text-transform: uppercase; }
+  .slotline .lock { font-size: var(--t1); color: var(--faint); }
   .slot-card h3 .now { font-weight: 800; font-variant-numeric: tabular-nums; }
   .slot-fig { font-size: var(--t1); color: var(--muted); font-weight: 400;
     font-variant-numeric: tabular-nums; }
@@ -909,9 +911,20 @@
   .mcol.mine .c-proj { grid-column: proj; }
   .mcol.mine .c-left { grid-column: left; }
   .mcol.mine .c-range { grid-column: range; }
+  /*
+   * The slot sits small over his name, and the figures sit on the line
+   * of his name, whatever wraps under it. With the slot beside the name
+   * a long name wrapped back under the slot, and centred figures rode
+   * midway down a row that wrapped and level with the name on one that
+   * did not.
+   */
   .mcol.mine .stack > .slot-card { display: grid; grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center; column-gap: var(--s3); padding: var(--s2) var(--s3);
+    grid-template-areas: "slot slot" "name figs";
+    align-items: first baseline; column-gap: var(--s3); padding: var(--s2) var(--s3);
     margin: 0; border-radius: 0; }
+  .mcol.mine .stack > .slot-card > .slotline { grid-area: slot; }
+  .mcol.mine .stack > .slot-card > h3 { grid-area: name; align-items: baseline; }
+  .mcol.mine .stack > .slot-card > .slot-figs { grid-area: figs; }
   .mcol.mine .stack > .slot-card + .slot-card { border-top-width: 0; }
   .mcol.mine .stack > .slot-head + .slot-card { border-radius: 12px 12px 0 0; }
   .mcol.mine .stack > .slot-card:last-child { border-radius: 0 0 12px 12px; }
@@ -926,7 +939,7 @@
     gap: 0; text-align: right; }
   .mcol.mine .slot-figs .fig i,
   .mcol.mine .benchrows .fig i { display: none; }
-  .mcol.mine .stack > .slot-card > :not(h3):not(.slot-figs) { grid-column: 1 / -1; }
+  .mcol.mine .stack > .slot-card > :not(h3):not(.slot-figs):not(.slotline) { grid-column: 1 / -1; }
   .move .playername { flex: 0 1 auto; }
 
   /*

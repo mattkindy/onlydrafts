@@ -267,7 +267,7 @@ function MoveLine(
 }
 
 function Slot(
-  { slot, starter, rows, states, lines, listed, onMore, move, children }: {
+  { slot, starter, rows, states, lines, listed, onMore, move, canMove, children }: {
     slot: string;
     starter: Side["starters"][number];
     rows: Map<string, SlateRow>;
@@ -276,17 +276,24 @@ function Slot(
     listed: Map<string, Listed>;
     onMore?: ((key: string) => void) | undefined;
     move?: Move | undefined;
+    /** whether anyone in the lineup can still be moved, which is all locked means */
+    canMove: boolean;
     children?: ComponentChildren;
   },
 ) {
   const his = lineAndLeft(starter.key, slot, rows, states, lines);
   const row = rows.get(starter.key);
-  const locked = starterState(starter, rows, states, lines)?.where !== "pre";
+  // once nobody can be moved, a locked tag on every row says nothing
+  const locked = canMove &&
+    starterState(starter, rows, states, lines)?.where !== "pre";
 
   return (
     <section class={"slot-card" + (move ? " moved" : "")}>
-      <h3>
+      <div class="slotline">
         <span class="chip">{slot}</span>
+        {locked && <span class="lock">locked</span>}
+      </div>
+      <h3>
         <PlayerName
           name={nameOf(starter.key, rows, lines, starter.name)}
           team={his.line?.team}
@@ -294,7 +301,6 @@ function Slot(
         />
         {row?.bye && <span class="badge bad">bye</span>}
         <Marks his={listed.get(starter.key)} row={row} />
-        {locked && <span class="badge even lock">locked</span>}
       </h3>
 
       <div class="slot-figs">
@@ -394,6 +400,8 @@ function Lineup(
   const lefts = [...side.starters, ...side.bench].map((p) =>
     lineAndLeft(p.key, undefined, rows, states, lines).left);
   const started = side.starters.some((p) => lineAndLeft(p.key, p.slot, rows, states, lines).left < 1);
+  const canMove = side.starters.some((p) =>
+    starterState(p, rows, states, lines)?.where === "pre");
   const midway = lefts.some((left) => left > 0 && left < 1);
   const empty = worries.filter((w) => w.name === "nobody");
   // the starters in the order the league lists its slots
@@ -423,6 +431,7 @@ function Lineup(
             listed={listed}
             onMore={onMore}
             move={move}
+            canMove={canMove}
           >
             {move && <MoveLine move={move} onMore={onMore} onFind={onFind} players={players} />}
           </Slot>
@@ -433,8 +442,8 @@ function Lineup(
 
         return (
           <section class="slot-card moved" key={w.key}>
+            <div class="slotline"><span class="chip">{w.slot}</span></div>
             <h3>
-              <span class="chip">{w.slot}</span>
               <b class="nobody">nobody</b>
               <span class="badge bad">empty</span>
             </h3>
