@@ -56,7 +56,7 @@ says which: `walkBandEval.ts`, `twoPointEval.ts`, `sourceCompare.ts`,
 `kickerSeasonEval.ts`, `kickerWeekEval.ts`, `walkVolumeEval.ts`,
 `injuryStatusEval.ts`, `outSpellEval.ts`, `weatherEval.ts`, `simAgreement.ts`,
 `bandSourceEval.ts`, `inSeasonRowsEval.ts`, `weeklyInteractionEval.ts`,
-`blowoutProbe.ts` and `seasonsAheadEval.ts`.
+`blowoutProbe.ts`, `seasonsAheadEval.ts` and `qbLineBiasEval.ts`.
 `inSeasonScorecard.ts` scores the slates the site shipped this season
 against the box scores, and is worth running again as weeks come in.
 
@@ -4812,3 +4812,190 @@ not change who is favoured, and the one figure it would move, a side's
 projected total, gets better on the season's players and worse, within the
 noise, on the league's own games. The card's shape uses the curve, where
 a single player's week is the whole point.
+
+# Why the quarterbacks' line ran low in 2026
+
+Over the first thirteen weeks of 2026 the slate's quarterbacks scored
+more than their lines said, by a point and a third a week, where the
+backs, receivers and tight ends ran two to seven tenths high. The 2026
+section above saw the start of it and left `SLEEPER_QB_BIAS` alone until
+the season was further on. `qbLineBiasEval.ts` asks where it comes from
+and whether a refit holds up on the seasons it was not picked on.
+
+## The slates that went out
+
+Every quarterback a 2026 slate gave a line of three or more, who was not
+ruled out and played, 379 weeks, scored against the board's box scores at
+half a point a catch. Each side's rows come from the version of its
+week's file committed last before its game kicked off, out of the
+repository's history, since a week's file goes on being refreshed after
+its games. Read off the files as they stand now the numbers are within a
+tenth of these. Bias is the line less what he scored:
+
+```
+                    n     ours   sleeper  sleeper less 3  shipped blend   blend mae
+all               379    -0.66    +0.96       -2.04           -1.33          6.17
+ours under 15     167    -1.58    +1.04       -1.96           -1.76          5.75
+15 to 18          132    +0.34    +1.31       -1.69           -0.65          6.70
+18 to 21           66    -0.15    +0.69       -2.31           -1.20          5.84
+21 and over        14    -1.48    -1.90       -4.90           -3.18          7.79
+runners            33    +0.24    +1.20       -1.80           -0.77          7.00
+passers           346    -0.75    +0.94       -2.06           -1.38          6.09
+```
+
+The blend is lower than both of the things it averages. Ours reads 0.66
+low and Sleeper 0.96 high, but the blend reads Sleeper with three taken
+off, which is 2.04 low, so the even blend lands 1.33 low, with a standard
+error of 0.39. It is not one kind of quarterback: a runner, five carries
+a game or more over his season, and a passer are both under, and no size
+of line is clear of it. Nor is it a bad week or two: the debiased Sleeper
+is under in all thirteen weeks and the blend in eleven. It shows in the
+band, which is drawn around the blend: 12.4% of these weeks went over the
+ceiling and 7.9% under the floor, where 10% each is right.
+
+## What moved
+
+Sleeper did. The refresh writes every week of the season into
+`sleeperWeekly.csv`, and a week stops changing once it is played, so the
+file's history says what Sleeper's number was at every fetch. Between the
+fetch committed on 7 September and the one committed on the evening of
+the opener, every quarterback in every week of 2026 came down, and
+nothing else did:
+
+```
+every 2026 week, the fetch of 10 September (UTC) against that of 7 September
+position    player weeks      was    moved
+QB                   551    19.60    -2.36
+RB                  2049     5.94    +0.18
+WR                  3214     5.78    -0.06
+TE                  1891     4.01    -0.06
+```
+
+It was not a flat amount, which a change to what a stat pays would have
+been: in week 1 the 32 quarterbacks moved from -5.76 to +0.52, with their
+carries where they were. So Sleeper re-projected its passers in the days
+before the season, and they have run about 0.8 over since, which is what
+the three now overshoots.
+
+## Whether 2024 and 2025 had it
+
+They did not. The harness `SLEEPER_QB_BIAS` was fitted with is every
+quarterback stat row in weeks 1 to 17 that Sleeper projected, with ours
+the weekly ridge fitted on the seasons before, and last season's points a
+game for a quarterback the ridge has no row for. It is rebuilt here at
+half a point a catch for all three seasons. Bias in weeks 1 to 4 and
+then from week 5, and the error over the season:
+
+```
+season     n           ours            sleeper       sleeper less 3     shipped blend
+2024     486   +1.01/-1.37 6.17   +4.25/+1.96 6.45   +1.25/-1.04 6.00   +1.13/-1.21 6.00
+2025     492   -0.68/-0.61 6.46   +3.01/+3.39 6.96   +0.01/+0.39 6.38   -0.34/-0.11 6.36
+2026     364   -0.26/-0.55 6.34   +0.77/+0.78 6.17   -2.23/-2.22 6.22   -1.24/-1.39 6.18
+```
+
+Sleeper read 2.44 high on a quarterback over 2024 and 3.30 over 2025,
+which is the three, and close to the +3.65 and +2.69 the first bench
+found for the early and late weeks pooled at full PPR. The blend came out
+near level. In 2026 Sleeper reads 0.78 high, and steadily, 0.77 through
+week 4 and 0.78 after, and the same harness puts the blend 1.24 and 1.39
+low, as the slates do. Ours stays within seven tenths in 2025 and 2026,
+and the low in 2024's later weeks is ours, -1.37, not Sleeper's. So this
+is one season, and it is Sleeper's number that changed rather than a bug
+in how the blend reads it. What the history cannot say is whether Sleeper
+restated its archive at the same time: the 2024 and 2025 rows were
+fetched on 6 and 7 September 2026, before the step, and the refresh only
+fetches the season it is on.
+
+## The candidates
+
+Each season is scored with constants picked on the other two. The debias
+refit is Sleeper's mean over-projection at quarterback on those seasons.
+The weight refit is the quarterback blend weight with the best pair
+accuracy on them, by `fitBlendWeight`. The in-season debias takes off
+Sleeper's over-projection on this season's quarterback weeks already
+played, with the refit standing in as a prior worth so many quarterback
+weeks, that number picked on the other seasons with each scored on its
+prior from the remaining one. Pair accuracy is every two quarterbacks in
+a week, and a constant taken off every quarterback cannot reorder them,
+so only the weight moves it.
+
+```
+                      2024 (486)             2025 (492)             2026 (364)
+                      bias   mae    pairs    bias   mae    pairs    bias   mae    pairs
+shipped              -0.71  5.997  63.5%    -0.16  6.357  58.7%    -1.34  6.177  60.9%
+no debias            +0.79  6.085  63.5%    +1.34  6.460  58.7%    +0.16  6.143  60.9%
+debias refit         -0.33  5.998  63.5%    +0.47  6.373  58.7%    -1.28  6.171  60.9%
+qb weight refit      -0.60  5.971  62.5%    +0.07  6.349  59.1%    -1.25  6.186  60.5%
+both refit           +0.05  5.985  62.5%    +1.02  6.409  59.1%    -1.20  6.182  60.5%
+debias in season     -0.71  5.995  63.5%    -0.06  6.365  58.7%    -0.25  6.151  60.9%
+same, held at 32     -0.71  5.995  63.5%    +0.02  6.364  58.7%    -0.45  6.142  60.9%
+```
+
+The refit debias comes to 2.23 for 2024, 1.73 for 2025 and 2.88 for
+2026. Picked on 2024 and 2025 it is the three again and cannot touch
+2026; picked with 2026 in it, it lands between the two kinds of season
+and is wrong for both, half a point high in 2025. No constant serves a
+source whose level moved. The weight refit picks 0.85, 0.75 and 0.45,
+and moves pair accuracy a point the wrong way in 2024, four tenths the
+wrong way in 2026 and four tenths the right way in 2025, so the half
+stays, as it did when it was fitted.
+
+The in-season debias is the one that holds. 2026 goes from 1.34 low to
+0.25, and 2024 and 2025 are where the flat three left them or nearer
+level. The prior's weight it picked was 32 quarterback weeks for 2024
+and none for 2025 and 2026, but the error anywhere from none to 128
+moves by less than a hundredth on every pair of seasons, while a prior
+that never moves is worse by one to five hundredths on all three. So the
+row held at 32, about one week of slates, is the same answer steadied.
+On 2026 it would have taken off 2.9 in week 1, 1.8 in week 2, and between
+0.7 and 1.2 from week 4 on.
+
+The 2026 slates under each candidate, picked on 2024 and 2025, with the
+shipped 80% band moved by as much as the line:
+
+```
+                     bias  median    mae   pairs   under the floor   over the ceiling
+shipped             -1.33   -0.50  6.172  61.8%         7.9%              12.4%
+no debias           +0.17   +1.00  6.199  61.8%        10.3%              10.6%
+debias refit        -1.27   -0.44  6.169  61.8%         7.9%              12.4%
+qb weight refit     -1.26   -0.45  6.177  61.6%         7.9%              12.4%
+both refit          -1.21   -0.39  6.174  61.6%         7.9%              12.4%
+debias in season    -0.24   +0.56  6.193  61.8%        10.0%              10.8%
+same, held at 32    -0.44   +0.44  6.178  61.8%         9.5%              11.3%
+```
+
+## Reading it
+
+Nothing here moves the error by more than three hundredths either way,
+in any season, and no quarterback debias can move a start or sit call
+between two quarterbacks. The error does not reward the fix on the
+slates because a quarterback's week has a long top end: the shipped line
+was 1.33 under his average week but only half a point under his middle
+one, and an absolute error is smallest at the middle. The line is meant
+as his average week, as the section on a week's five figures says, and
+the band is drawn around it, so the level is what a fix is for. A
+quarterback 1.3 low reads low on his card, runs over his ceiling an
+eighth of the time, and loses ground to a back or a receiver wherever
+the two are set side by side, a superflex slot above all. A head to head
+with one passer a side barely notices, since both come down together.
+
+So the recommendation is to replace the flat `SLEEPER_QB_BIAS` with
+Sleeper's own over-projection at quarterback, measured on the season's
+weeks already played, with the past seasons' figure counting as 32
+quarterback weeks in front of it. It takes the 2026 level from 1.33 low
+to 0.44 low and the band to 9.5% under and 11.3% over, it leaves 2024 and
+2025 where they were, and it would follow Sleeper the next time it moves.
+A refitted weight does not hold up, and a refitted constant cannot be
+right for 2024, 2025 and 2026 at once. Nothing ships from this bench.
+
+## What to try next
+
+Fetch Sleeper's 2024 and 2025 weeks again, aside from the committed
+file, and see whether its quarterbacks come back 2.4 lower. If they do,
+the three was fitted on numbers Sleeper no longer publishes, a flat 0.8
+would have served every season, and the in-season debias reaches that
+level on its own within a few weeks. If they do not, Sleeper changed how
+it projects from 2026 on, and the prior a week 1 would start from after
+these three seasons, pooled, is 2.31, a point and a half more than 2026
+says. Whether that prior should be last season's figure alone has not
+been benched.

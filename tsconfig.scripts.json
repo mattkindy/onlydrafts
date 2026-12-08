@@ -14,7 +14,8 @@
     "scripts/buildSimTables.ts",
     "scripts/outSpellEval.ts",
     "scripts/partialGameProbe.ts",
-    "scripts/simAgreement.ts"
+    "scripts/simAgreement.ts",
+    "scripts/qbLineBiasEval.ts"
   ],
   "exclude": []
 }
