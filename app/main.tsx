@@ -21,6 +21,7 @@ import {
   type League, type Matchup, type PlayoffPair, type SleeperPlayers,
 } from "./lib/providers.ts";
 import type { Listed } from "./lib/availability.ts";
+import { statusesOn } from "./lib/waiversSeason.ts";
 import { markedKeepers, saveMarkedKeepers } from "./lib/keepers.ts";
 import { draftNow } from "./lib/draftWatch.ts";
 import type { Player } from "./lib/scoring.ts";
@@ -762,6 +763,9 @@ function App() {
   }, [board, active]);
 
   const byKey = useMemo(() => new Map(players.map((p) => [p.key, p])), [players]);
+
+  /** what the injury report says of each player, for a card's weeks ahead */
+  const hurtByKey = useMemo(() => statusesOn(players, reported), [players, reported]);
 
   /**
    * The week's games as the matchup and league tabs show them. A playoff
@@ -1598,6 +1602,7 @@ function App() {
 
       {showing && season && (
         <PlayerSheet
+          key={showing.key}
           p={showing}
           plus={board?.plusMinus.get(showing.key)?.plus ?? []}
           minus={board?.plusMinus.get(showing.key)?.minus ?? []}
@@ -1607,6 +1612,10 @@ function App() {
           thisWeek={slate
             ? { week: slate.week, row: slateRows.get(showing.key) }
             : undefined}
+          {...(hurtByKey[showing.key] ? { status: hurtByKey[showing.key] } : {})}
+          lastWeek={lastWeekOf(active)}
+          {...(active?.lastRegularWeek ? { playoffFrom: active.lastRegularWeek + 1 } : {})}
+          field={{ players, rows: slateRows, hurt: hurtByKey }}
           onClose={() => setShowing(null)}
         />
       )}

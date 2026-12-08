@@ -1,31 +1,40 @@
 /**
  * Everything the board says about one player, on top of whatever view
  * you were in, in the order a manager asks it: what he is worth this
- * week and on average, what he has done lately and how much he plays,
- * the weeks to come, his season, and why the model sees him that way.
- * Figures and small tables rather than sentences, and the long lists
- * open on a tap.
+ * week and on average, then a tab each for this week, the weeks ahead,
+ * the weeks behind him and why the model sees him that way. Figures and
+ * small tables rather than sentences, and the long lists open on a tap.
  */
 
-import { useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 
+import { SEASON_WEEKS } from "../lib/availability.ts";
 import type { Pays, Player } from "../lib/scoring.ts";
-import { payFor } from "../lib/scoring.ts";
 import { asRound } from "../lib/picks.ts";
 import { claimWords, reasonWords, roleWords } from "../lib/sleeperWords.ts";
-import {
-  catchShiftOf, movedForCatches, type SlateRow,
-} from "../lib/slate.ts";
+import type { SlateRow } from "../lib/slate.ts";
 import { WeatherMark, weatherWords } from "./WeatherMark.tsx";
 import { lineOver, movedBy } from "../lib/statLine.ts";
 import { readOf } from "../lib/playerRead.ts";
 import { workOf } from "../lib/usage.ts";
+import {
+  atLeast, binsOf, expectedOf, gamesOf, rankAhead, stepFor,
+  weekQuantile, weekRowsOf, weeksAheadOf,
+  type ThisWeek, type WeekAhead, type WeekRow,
+} from "../lib/outlook.ts";
 import { useSheet } from "./useSheet.ts";
 
-/** the week the slate covers, and his row on it if he has one */
-export interface ThisWeek {
-  week: number;
-  row: SlateRow | undefined;
+export type { ThisWeek } from "../lib/outlook.ts";
+
+/**
+ * The rest of the board, for ranking him against the players at his
+ * position over the weeks ahead: every player in this league's terms,
+ * the week's slate rows by key and the injury report's word by key.
+ */
+export interface Field {
+  players: Player[];
+  rows?: Map<string, SlateRow>;
+  hurt?: Record<string, string>;
 }
 
 interface Props {
@@ -37,88 +46,18 @@ interface Props {
   /** what a catch paid when the board's weekly blends were scored */
   boardPerCatch?: number;
   thisWeek?: ThisWeek;
+  /** what the injury report says of him, in the word the season pricing reads */
+  status?: string;
+  /** the league's last week, the final included; the NFL's last without one */
+  lastWeek?: number;
+  /** the league's first playoff week, where it has playoffs */
+  playoffFrom?: number;
+  field?: Field;
   onClose: () => void;
-}
-
-/** where a week's bar starts and ends, its box, and its middle */
-interface WeekBands {
-  pts: number;
-  low: number;
-  q1: number;
-  q3: number;
-  high: number;
-}
-
-type Week = NonNullable<Player["weeks"]>[number];
-
-/** one week of his season: its line, and what he scored if it is played */
-interface WeekRow {
-  week: Week;
-  band: WeekBands;
-  got: number | null;
 }
 
 /** how many rows a list shows before it opens on a tap */
 const SHOWN = 4;
-
-/**
- * Every week of his season as the sheet reads it.
- *
- * The season's per-game quantiles give the shape of a single week, and
- * each week stretches that shape by its own matchup. The week the slate
- * covers takes the slate's own line instead, so the sheet says the same
- * number the matchup page starts him on. A later week takes the board's
- * blend of our line with Sleeper's, moved for what this league pays a
- * catch. A played week carries what he scored under the league's rules.
- */
-function weekRowsOf(
-  p: Player, pays: Pays, boardPerCatch?: number, thisWeek?: ThisWeek,
-): WeekRow[] {
-  const g = p.game;
-  const ev = g?.["ev"] ?? 0;
-  const spread = g && ev > 0
-    ? { low: g["low"]! / ev, q1: g["q1"]! / ev, q3: g["q3"]! / ev, high: g["high"]! / ev }
-    : { low: 1, q1: 1, q3: 1, high: 1 };
-  const shift = catchShiftOf(pays, boardPerCatch);
-  const blendOf = (w: Week) => w.blend === undefined
-    ? undefined
-    : movedForCatches(w.blend, w.blend, w.catches ?? 0, shift);
-
-  return (p.weeks ?? []).map((week): WeekRow => {
-    const row = week.w === thisWeek?.week ? thisWeek.row : undefined;
-    const got = week.played ? payFor(week.played, pays) : null;
-
-    if (row) {
-      return {
-        week,
-        got,
-        band: {
-          pts: row.blend,
-          low: row.floor,
-          q1: row.q1 ?? row.blend * spread.q1,
-          q3: row.q3 ?? row.blend * spread.q3,
-          high: row.ceiling,
-        },
-      };
-    }
-
-    // a week with no blend is a multiple of his own average, so the
-    // league's own scoring is already in the number
-    const pts = blendOf(week) ?? week.of * (p.ppg ?? 0);
-
-    return {
-      week,
-      got,
-      band: {
-        pts,
-        low: pts * spread.low,
-        q1: pts * spread.q1,
-        q3: pts * spread.q3,
-        high: pts * spread.high,
-      },
-    };
-  });
-}
 
 /** a list's first rows, and a tap to open the rest */
 function useOpening<T>(rows: T[]): { shown: T[]; more: number; toggle: () => void; open: boolean } {
@@ -149,7 +88,15 @@ function KeyTiles(
       {thisWeek && !now && (
         <div class="tile"><i>wk {thisWeek.week}</i><b>bye</b></div>
       )}
-      {now && (
+      {/* a week already played says what he scored, against his line */}
+      {now && now.got !== null && (
+        <div class="tile">
+          <i>wk {now.week.w} {now.week.opp}</i>
+          <b>{now.got.toFixed(1)}</b>
+          <span>scored · proj {now.band.pts.toFixed(1)}</span>
+        </div>
+      )}
+      {now && now.got === null && (
         <div class="tile">
           <i>wk {now.week.w} {now.week.opp}</i>
           <b>{now.band.pts.toFixed(1)}</b>
@@ -237,45 +184,60 @@ function PlayedWeeks({ rows }: { rows: WeekRow[] }) {
 
 /**
  * The weeks to come, a line each: the week, the opponent, his 80% and
- * 50% ranges as a bar with his line marked, and the line itself. The
- * next few show, and the rest of the season opens on a tap.
+ * 50% ranges as a bar with his line marked, and the line itself. A week
+ * he is ruled out of says so in place of its bar. Where the injury report
+ * leaves any week in doubt, a column says his chance of playing each, so
+ * the total above can be checked against the rows. The next few show,
+ * and the rest of the season opens on a tap.
  */
-function ComingWeeks({ rows, thisWeek }: { rows: WeekRow[]; thisWeek?: ThisWeek }) {
-  const list = useOpening(rows);
+function ComingWeeks({ weeks, thisWeek }: { weeks: WeekAhead[]; thisWeek?: ThisWeek }) {
+  const list = useOpening(weeks);
 
-  if (!rows.length) {
+  if (!weeks.length) {
     return null;
   }
 
-  const max = Math.max(...rows.map((r) => r.band.high)) || 1;
+  const doubt = weeks.some((w) => w.chance < 1);
+  const max = Math.max(...weeks.map((w) => w.band.high)) || 1;
   const pct = (v: number) => (Math.max(0, v) / max) * 100;
+  const cols = doubt ? " plays" : "";
 
   return (
     <>
-      <h2>coming up</h2>
-      {list.shown.map(({ week, band }) => (
-        <div class="wk" key={week.w}>
-          <span>w{week.w}</span>
+      <h2>week by week</h2>
+      <div class={"wkhead" + cols} aria-hidden="true">
+        <span>wk</span><span /><span>range</span><span>proj</span>
+        {doubt && <span>plays</span>}
+      </div>
+      {list.shown.map(({ w, opp, band, chance }) => (
+        <div class={"wk" + cols} key={w}>
+          <span>w{w}</span>
           <span>
-            {week.opp}
-            {week.w === thisWeek?.week && thisWeek.row && (
+            {opp}
+            {w === thisWeek?.week && thisWeek.row && (
               <WeatherMark row={thisWeek.row} />
             )}
           </span>
-          <span class="bar" title={`${band.low.toFixed(0)}–${band.high.toFixed(0)}`}>
-            <u style={{ left: pct(band.low) + "%", right: (100 - pct(band.high)) + "%" }} />
-            <i style={{ left: pct(band.q1) + "%", right: (100 - pct(band.q3)) + "%" }} />
-            <b style={{ left: pct(band.pts) + "%" }} />
-          </span>
-          <span class="wkpts">{band.pts.toFixed(1)}</span>
+          {chance <= 0
+            ? <span class="wkout">out</span>
+            : (
+              <span class="bar" title={`${band.low.toFixed(0)}–${band.high.toFixed(0)}`}>
+                <u style={{ left: pct(band.low) + "%", right: (100 - pct(band.high)) + "%" }} />
+                <i style={{ left: pct(band.q1) + "%", right: (100 - pct(band.q3)) + "%" }} />
+                <b style={{ left: pct(band.pts) + "%" }} />
+              </span>
+            )}
+          <span class="wkpts">{chance <= 0 ? "–" : band.pts.toFixed(1)}</span>
+          {doubt && <span class="wkplay">{Math.round(chance * 100)}%</span>}
         </div>
       ))}
-      <div class="wk">
+      <div class={"wk" + cols}>
         <span /><span />
         <div class="scale">
           <span>0</span><span>{(max / 2).toFixed(0)}</span><span>{max.toFixed(0)}</span>
         </div>
         <span />
+        {doubt && <span />}
       </div>
       <p class="pkey">
         <span><i class="kseg k-range" />80% range</span>
@@ -294,7 +256,7 @@ function ComingWeeks({ rows, thisWeek }: { rows: WeekRow[]; thisWeek?: ThisWeek 
 /** the opponent as short as a small label can hold: "NYG" at home, "@DAL" away */
 const shortOpp = (opp: string) => opp.replace(/^v\s+/, "").replace(/^@\s+/, "@");
 
-/** how many weeks back the form chart looks, and how many ahead the next row */
+/** how many weeks back the form chart looks, and how many ahead the read reads */
 const FORM_WEEKS = 5;
 const NEXT_WEEKS = 4;
 
@@ -349,39 +311,6 @@ function RecentForm({ rows }: { rows: WeekRow[] }) {
   );
 }
 
-/**
- * What is ahead of him: the next few weeks after this one, each its line
- * and its opponent, and his bye where it falls.
- */
-function NextUp({ rows, from }: { rows: WeekRow[]; from: number }) {
-  const byWeek = new Map(rows.map((r) => [r.week.w, r]));
-  const last = Math.max(0, ...rows.map((r) => r.week.w));
-  const weeks = Array.from({ length: NEXT_WEEKS }, (_, i) => from + i).filter((w) => w <= last);
-
-  if (!weeks.length) {
-    return null;
-  }
-
-  return (
-    <>
-      <h2>next {weeks.length === 1 ? "week" : `${weeks.length} weeks`}</h2>
-      <div class="tiles next" style={{ gridTemplateColumns: `repeat(${NEXT_WEEKS}, minmax(0, 1fr))` }}>
-        {weeks.map((w) => {
-          const row = byWeek.get(w);
-
-          return (
-            <div class="tile" key={w}>
-              <i>wk {w}</i>
-              <b>{row ? row.band.pts.toFixed(1) : "bye"}</b>
-              <span>{row ? shortOpp(row.week.opp) : " "}</span>
-            </div>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
 /** a label's position along the season bar, and how near two may sit */
 const LABEL_ROOM = 14;
 
@@ -420,23 +349,37 @@ function Season({ p }: { p: Player }) {
 }
 
 function SeasonRange({ sim }: { sim: Record<string, number> }) {
-  const low = sim["low"] ?? 0;
-  const q1 = sim["q1"] ?? 0;
-  const mid = sim["mid"] ?? 0;
-  const q3 = sim["q3"] ?? 0;
-  const high = sim["high"] ?? 0;
+  return (
+    <>
+      <div class="tiles season">
+        <div class="tile"><i>proj</i><b>{Math.round(sim["ev"] ?? 0)}</b></div>
+        <div class="tile"><i>median</i><b>{Math.round(sim["mid"] ?? 0)}</b></div>
+      </div>
+      <RangeBar
+        low={sim["low"] ?? 0} q1={sim["q1"] ?? 0} mid={sim["mid"] ?? 0}
+        q3={sim["q3"] ?? 0} high={sim["high"] ?? 0}
+      />
+    </>
+  );
+}
+
+/**
+ * A total's 80% range as one bar, the 50% range darker and the median
+ * marked, the numbers at the edges they belong to. An inner number too
+ * close to its neighbour is left off.
+ */
+function RangeBar(
+  { low, q1, mid, q3, high }: { low: number; q1: number; mid: number; q3: number; high: number },
+) {
   const top = Math.max(high, 1);
   const at = (v: number) => (Math.max(0, v) / top) * 100;
   const roomy = (a: number, b: number) => Math.abs(at(a) - at(b)) >= LABEL_ROOM;
 
   return (
     <>
-      <div class="tiles season">
-        <div class="tile"><i>proj</i><b>{Math.round(sim["ev"] ?? 0)}</b></div>
-        <div class="tile"><i>median</i><b>{Math.round(mid)}</b></div>
-      </div>
       <div class="srange" role="img"
-        aria-label={`80% range ${low} to ${high}, 50% range ${q1} to ${q3}`}>
+        aria-label={`80% range ${Math.round(low)} to ${Math.round(high)}, ` +
+          `50% range ${Math.round(q1)} to ${Math.round(q3)}`}>
         <span class="bar">
           <u style={{ left: at(low) + "%", right: (100 - at(high)) + "%" }} />
           <i style={{ left: at(q1) + "%", right: (100 - at(q3)) + "%" }} />
@@ -458,6 +401,214 @@ function SeasonRange({ sim }: { sim: Record<string, number> }) {
         <span><i class="kseg k-usual" />50% range</span>
         <span><i class="ktick" />median</span>
       </p>
+    </>
+  );
+}
+
+/** the scores the chances under a week's shape are asked at, by position */
+const MARKS: Record<string, number[]> = {
+  QB: [15, 20, 25, 30],
+  RB: [10, 15, 20, 25],
+  WR: [10, 15, 20, 25],
+  TE: [5, 10, 15, 20],
+  K: [5, 8, 10, 12],
+  DEF: [5, 8, 10, 15],
+};
+
+/** a chance as the page says it: a whole percent, and under one said so */
+const pct = (share: number) =>
+  share > 0 && share < 0.005 ? "<1%" : `${Math.round(share * 100)}%`;
+
+/** points at a bar's edge, whole where they are whole */
+const edge = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+
+/** the figure's frame, in the units its viewBox draws in */
+const SHAPE_W = 320;
+const SHAPE_H = 128;
+const SHAPE_AXIS = 16;
+const SHAPE_TOP = 4;
+const SITS_W = 34;
+
+/**
+ * This week as a shape: how often he lands in each run of scores, a bar
+ * each, the middle half darker and his line marked. The bars come off his
+ * four percentiles, the same the matchup odds read, with his line left out
+ * of the shape since it is his average and not his middle week. A man who may not play
+ * gets a bar of his own for the week he sits, apart from the rest, and the
+ * bars and that one add up to every week. A tap on a bar says how often he
+ * lands there and how often he does at least that well.
+ */
+function WeekShape({ row, position }: { row: WeekRow; position: string }) {
+  const got = row.got;
+  const [at, setAt] = useState<number | null>(null);
+  const band = row.full ?? row.band;
+  const chance = row.chance ?? 1;
+
+  if (chance <= 0 || band.high <= 0) {
+    return <p class="hint">Not expected to play this week.</p>;
+  }
+
+  const reach = weekQuantile(band, 1, 0.97);
+  const step = stepFor(reach);
+  const top = Math.max(step * 4, Math.ceil(reach / step) * step);
+  const bins = binsOf(band, chance, step, top);
+  const sits = 1 - chance;
+  const showSits = sits >= 0.01;
+  const tallest = Math.max(...bins.map((b) => b.share), showSits ? sits : 0) || 1;
+  const left = showSits ? SITS_W : 0;
+  const plot = SHAPE_W - left;
+  const base = SHAPE_H - SHAPE_AXIS;
+  const x = (v: number) => left + (Math.max(0, Math.min(top, v)) / top) * plot;
+  const tall = (share: number) => (share / tallest) * (base - SHAPE_TOP);
+  const width = plot / bins.length;
+  const kind = (from: number, to: number) => {
+    const mid = (from + to) / 2;
+
+    return mid >= band.q1 && mid <= band.q3 ? "in50"
+      : mid >= band.low && mid <= band.high ? "in80"
+      : "rest";
+  };
+  // a bar with a rounded top and a square foot on the baseline
+  const barPath = (x0: number, w: number, h: number) => {
+    const r = Math.min(4, w / 2, h);
+    const y = base - h;
+
+    return `M${x0},${base}V${y + r}Q${x0},${y} ${x0 + r},${y}` +
+      `H${x0 + w - r}Q${x0 + w},${y} ${x0 + w},${y + r}V${base}Z`;
+  };
+  const q1 = weekQuantile(band, chance, 0.25);
+  const q3 = weekQuantile(band, chance, 0.75);
+  const says = at === null
+    ? got !== null
+      ? `He scored ${got.toFixed(1)}. He does that well ${pct(atLeast(band, chance, got))} of the time.`
+      : `Half the time he scores ${Math.round(q1)} to ${Math.round(q3)}.`
+    : at < 0
+      ? `Does not play: ${pct(sits)}.`
+      : at === bins.length - 1
+        ? `${edge(bins[at]!.from)} points or more: ${pct(bins[at]!.share)} of weeks.`
+        : `${edge(bins[at]!.from)} to ${edge(bins[at]!.to)} points: ${pct(bins[at]!.share)} of weeks` +
+          ` · ${edge(bins[at]!.from)} or more: ${pct(atLeast(band, chance, bins[at]!.from))}.`;
+  const marks = MARKS[position] ?? MARKS["WR"]!;
+
+  return (
+    <>
+      <h2>how his week could go</h2>
+      <svg
+        class="wshape" viewBox={`0 0 ${SHAPE_W} ${SHAPE_H}`} role="img"
+        aria-label={`Half the time ${Math.round(q1)} to ${Math.round(q3)} points` +
+          (showSits ? `, ${pct(sits)} he does not play` : "")}
+        onPointerLeave={() => setAt(null)}
+      >
+        <line class="wbase" x1={left} x2={SHAPE_W} y1={base} y2={base} />
+        {showSits && (
+          <g>
+            <path class={"wbar sits" + (at === -1 ? " on" : "")}
+              d={barPath(2, SITS_W - 10, tall(sits))} />
+            <text class="wlab" x={(SITS_W - 8) / 2 + 1} y={SHAPE_H - 3} text-anchor="middle">out</text>
+          </g>
+        )}
+        {bins.map((b, i) => (
+          <path
+            key={b.from}
+            class={`wbar ${kind(b.from, b.to)}` + (at === i ? " on" : "")}
+            d={barPath(x(b.from) + 1, Math.max(1, width - 2), tall(b.share))}
+          />
+        ))}
+        <rect class="wtick" x={x(row.band.pts) - 1.5} y={SHAPE_TOP} width={3} height={base - SHAPE_TOP}
+          rx={1.5} />
+        {got !== null && (
+          <rect class="wgot" x={x(got) - 1.5} y={SHAPE_TOP} width={3} height={base - SHAPE_TOP}
+            rx={1.5} />
+        )}
+        <text class="wlab" x={left} y={SHAPE_H - 3}>0</text>
+        <text class="wlab" x={x(top / 2)} y={SHAPE_H - 3} text-anchor="middle">{edge(top / 2)}</text>
+        <text class="wlab" x={SHAPE_W} y={SHAPE_H - 3} text-anchor="end">{edge(top)}+</text>
+        {/* the targets a finger finds, the full height of the figure */}
+        {showSits && (
+          <rect class="whit" x={0} y={0} width={SITS_W - 4} height={base}
+            onPointerEnter={() => setAt(-1)} onPointerDown={() => setAt(-1)} />
+        )}
+        {bins.map((b, i) => (
+          <rect key={b.from} class="whit" x={x(b.from)} y={0} width={width} height={base}
+            onPointerEnter={() => setAt(i)} onPointerDown={() => setAt(i)} />
+        ))}
+      </svg>
+      <p class="wsays" aria-live="polite">{says}</p>
+      <p class="pkey">
+        <span><i class="kseg k-range" />80% range</span>
+        <span><i class="kseg k-usual" />50% range</span>
+        <span><i class="ktick" />proj</span>
+        {got !== null && <span><i class="ktick k-ink" />scored</span>}
+      </p>
+      <div class="tiles chance">
+        {marks.map((m) => (
+          <div class="tile" key={m}>
+            <i>{m}+ pts</i>
+            <b>{pct(atLeast(band, chance, m))}</b>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** a run of weeks as the page names it: "wk 14" or "wk 14–17" */
+const spanSays = (weeks: { w: number }[]) =>
+  weeks.length === 1
+    ? `wk ${weeks[0]!.w}`
+    : `wk ${weeks[0]!.w}–${weeks[weeks.length - 1]!.w}`;
+
+/**
+ * What the weeks still to come add up to: the weekly lines below added
+ * up, and what he averages a game; the playoffs on their own where they
+ * are part of it; and where that total ranks at his position.
+ */
+function AheadSum(
+  { weeks, position, rank, playoffFrom }: {
+    weeks: WeekAhead[];
+    position: string;
+    rank: { rank: number; of: number } | null;
+    playoffFrom?: number | undefined;
+  },
+) {
+  if (!weeks.length) {
+    return <p class="hint">No games left this season.</p>;
+  }
+
+  const total = expectedOf(weeks);
+  const games = gamesOf(weeks);
+
+  if (games < 0.05) {
+    return <p class="hint">Not expected to play again this season.</p>;
+  }
+
+  const playoffs = playoffFrom !== undefined ? weeks.filter((w) => w.w >= playoffFrom) : [];
+  const apart = playoffs.length > 0 && playoffs.length < weeks.length;
+
+  return (
+    <>
+      <h2>rest of the season</h2>
+      <div class="tiles key">
+        <div class="tile">
+          <i>{spanSays(weeks)}</i>
+          <b>{Math.round(total)}</b>
+          <span>{(total / games).toFixed(1)} a game</span>
+        </div>
+        {apart && (
+          <div class="tile">
+            <i>playoffs</i>
+            <b>{Math.round(expectedOf(playoffs))}</b>
+            <span>{spanSays(playoffs)}</span>
+          </div>
+        )}
+        {rank && (
+          <div class="tile">
+            <i>rank</i>
+            <b>{position}{rank.rank}</b>
+            <span>of {rank.of}</span>
+          </div>
+        )}
+      </div>
     </>
   );
 }
@@ -492,18 +643,74 @@ function Why({ p, plus, minus }: { p: Player; plus: string[]; minus: string[] })
   );
 }
 
+/** what the season so far adds up to: his points, a game, and the games */
+function SoFar({ rows }: { rows: WeekRow[] }) {
+  const scored = rows.filter((r) => r.got !== null);
+
+  if (!scored.length) {
+    return null;
+  }
+
+  const total = scored.reduce((sum, r) => sum + r.got!, 0);
+  const line = scored.reduce((sum, r) => sum + r.band.pts, 0);
+
+  return (
+    <div class="tiles key">
+      <div class="tile"><i>points</i><b>{Math.round(total)}</b><span>{scored.length} games</span></div>
+      <div class="tile"><i>a game</i><b>{(total / scored.length).toFixed(1)}</b></div>
+      <div class="tile">
+        <i>vs proj</i>
+        <b>{total >= line ? "+" : "−"}{Math.abs((total - line) / scored.length).toFixed(1)}</b>
+        <span>a game</span>
+      </div>
+    </div>
+  );
+}
+
+/** whether the why tab has anything to say */
+const hasWhy = (p: Player, plus: string[], minus: string[]) =>
+  Boolean(p.sleeper || plus.length || minus.length);
+
+type Pane = "week" | "ahead" | "behind" | "why";
+
+const PANE_SAYS: Record<Pane, string> = {
+  week: "this week", ahead: "ahead", behind: "so far", why: "why",
+};
+
+/** the sheet's tabs, a row of them under the figures that lead it */
+function PaneTabs(
+  { panes, on, onPane }: { panes: Pane[]; on: Pane; onPane: (pane: Pane) => void },
+) {
+  return (
+    <div class="ptabs">
+      <div class="seg" role="tablist" aria-label="player">
+        {panes.map((pane) => (
+          <button
+            key={pane} role="tab" aria-selected={pane === on}
+            class={pane === on ? "on" : ""} onClick={() => onPane(pane)}
+          >
+            {PANE_SAYS[pane]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function PlayerSheet(props: Props) {
   const { p, teams } = props;
-  const [every, setEvery] = useState(false);
-  const rows = weekRowsOf(p, props.pays ?? {}, props.boardPerCatch, props.thisWeek);
+  const pays = props.pays ?? {};
+  const rows = weekRowsOf(p, pays, props.boardPerCatch, props.thisWeek);
   // a week before the one being played is behind him, scored or missed
   const gone = (r: WeekRow) =>
     r.got !== null || (props.thisWeek !== undefined && r.week.w < props.thisWeek.week);
   const played = rows.filter(gone);
-  const coming = rows.filter((r) => !gone(r));
-  // this week's line where the slate has one; on draft night there is none
+  const through = props.lastWeek ?? SEASON_WEEKS;
+  const coming = rows.filter((r) => !gone(r) && r.week.w <= through);
+  // the slate's week, played or not: it stays this week until the next
+  // slate is out, so a man who played it has a week and not a bye
   const now = props.thisWeek
-    ? coming.find((r) => r.week.w === props.thisWeek!.week)
+    ? rows.find((r) => r.week.w === props.thisWeek!.week)
     : undefined;
   // the weeks after this one, or from the first still to come on draft night
   const nextFrom = props.thisWeek ? props.thisWeek.week + 1 : (coming[0]?.week.w ?? 1);
@@ -515,6 +722,53 @@ export function PlayerSheet(props: Props) {
     work: workOf(p),
     ...(p.sleeper ? { claim: p.sleeper.score } : {}),
   });
+  // the season is under way once a week is behind him or a slate is out;
+  // before that the weeks ahead are his whole season, as August drew it
+  const underWay = played.length > 0 || props.thisWeek !== undefined;
+  const from = coming[0]?.week.w ?? through + 1;
+  const ahead = weeksAheadOf(p, rows, from, through, props.status);
+  const total = expectedOf(ahead);
+  const rank = useMemo(() => {
+    const field = props.field;
+
+    if (!field) {
+      return null;
+    }
+
+    const totals = field.players
+      .filter((q) => q.position === p.position)
+      .map((q) => {
+        const its = weekRowsOf(q, pays, props.boardPerCatch, props.thisWeek
+          ? { week: props.thisWeek.week, row: field.rows?.get(q.key) }
+          : undefined);
+
+        return {
+          key: q.key,
+          position: q.position,
+          ev: expectedOf(weeksAheadOf(q, its, from, through, field.hurt?.[q.key])),
+        };
+      });
+
+    // his own line is the one this card says, whatever the field had for him
+    const mine = totals.find((t) => t.key === p.key);
+
+    if (mine) {
+      mine.ev = total;
+    } else {
+      totals.push({ key: p.key, position: p.position, ev: total });
+    }
+
+    return rankAhead(totals, p.key);
+  }, [props.field, p, from, through, total]);
+
+  const panes: Pane[] = [
+    ...(props.thisWeek ? ["week" as const] : []),
+    "ahead",
+    ...(played.length ? ["behind" as const] : []),
+    ...(hasWhy(p, props.plus, props.minus) ? ["why" as const] : []),
+  ];
+  const [pane, setPane] = useState<Pane>(props.thisWeek ? "week" : "ahead");
+  const on = panes.includes(pane) ? pane : panes[0]!;
 
   const sheet = useSheet(props.onClose);
 
@@ -540,24 +794,38 @@ export function PlayerSheet(props: Props) {
         )}
 
         <KeyTiles p={p} teams={teams} now={now} thisWeek={props.thisWeek} />
-        <RecentForm rows={played} />
-        <NextUp rows={rows} from={nextFrom} />
+        {panes.length > 1 && <PaneTabs panes={panes} on={on} onPane={setPane} />}
 
-        {rows.length > 0 && (
-          <>
-            <button class="fold" aria-expanded={every} onClick={() => setEvery((was) => !was)}>
-              <h2>every week</h2>
-            </button>
-            {every && (
-              <>
-                <PlayedWeeks rows={played} />
-                <ComingWeeks rows={coming} thisWeek={props.thisWeek} />
-              </>
-            )}
-          </>
-        )}
-        <Season p={p} />
-        <Why p={p} plus={props.plus} minus={props.minus} />
+        <div class="ppane" role={panes.length > 1 ? "tabpanel" : undefined}>
+          {on === "week" && (
+            <>
+              {now
+                ? <WeekShape row={now} position={p.position} />
+                : <p class="hint">No game in week {props.thisWeek?.week}: his bye.</p>}
+              <RecentForm rows={played} />
+            </>
+          )}
+          {on === "ahead" && (
+            <>
+              {underWay
+                ? (
+                  <AheadSum
+                    weeks={ahead} position={p.position} rank={rank}
+                    playoffFrom={props.playoffFrom}
+                  />
+                )
+                : <Season p={p} />}
+              <ComingWeeks weeks={ahead} thisWeek={props.thisWeek} />
+            </>
+          )}
+          {on === "behind" && (
+            <>
+              <SoFar rows={played} />
+              <PlayedWeeks rows={played} />
+            </>
+          )}
+          {on === "why" && <Why p={p} plus={props.plus} minus={props.minus} />}
+        </div>
       </div>
     </div>
   );

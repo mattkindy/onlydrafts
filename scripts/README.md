@@ -4702,3 +4702,53 @@ Still wrong after this, and worth a look: the side in front is long
 everywhere (its starters rest more than the pulls say, or its backups
 take more of the work), and quarterbacks are long by a point and a half
 in close second halves, which no band explains.
+
+## A week's five figures against the weeks played
+
+The player card now draws his week as a shape, and the first try drew it
+straight through the five figures a slate ships: floor, lower quartile,
+line, upper quartile, ceiling, read as the tenth, quarter, half, three
+quarters and ninetieth of his week. That is how the matchup odds read
+them too. The shape came out jagged, with a bump just above the line, so
+`weekBandsEval.ts` asks how each figure does against the weeks that were
+played, over 2026's first thirteen slates, for players who took the field
+with a line of three or more (kickers and defences left out):
+
+```
+2026, weeks 1-13: 2901 player-weeks
+  under the floor (10%)                          10.5%
+  under the lower quartile (25%)                 25.3%
+  under the line (50% if it were the middle)     59.0%
+  over the upper quartile (25%)                  26.5%
+  over the ceiling (10%)                         10.4%
+```
+
+The four percentiles hold. The line does not: it is his average week, and
+a week's points have a long top end, so most weeks land under it. Read as
+the middle week it squeezes the stretch from the line to the upper
+quartile, which is the bump. The card now draws a smooth curve through
+the four percentiles alone, fitted on the normal scale and monotone
+between them, and marks the line on top. The odds still read all five;
+whether they should read a lower middle is a separate question, since it
+moves every player's draws, and it has not been benched.
+
+The card also adds up a player's weeks to come, which needs to know
+whether a miss carries into the next week. It does not:
+
+```
+a miss carried on: correlation of his quantile so many weeks apart
+  1 apart   2135 pairs  -0.005
+  2 apart   1823 pairs  -0.011
+  3 apart   1588 pairs  -0.043
+  4 apart   1383 pairs  -0.015
+
+weeks added up on their own: real totals outside the drawn range
+  3 weeks   1583 runs  outside 80% 22.2%  outside 50% 49.9%  under the middle 52.6%
+  4 weeks   1164 runs  outside 80% 19.9%  outside 50% 49.6%  under the middle 53.3%
+  5 weeks    833 runs  outside 80% 20.0%  outside 50% 51.0%  under the middle 53.9%
+```
+
+Each slate is made the week it covers, so a level that drifts is caught
+up with every week, and what is left from one week to the next is noise.
+Weeks drawn on their own and added up give a range for the total that
+holds at four and five weeks and is a little narrow at three.

@@ -19,7 +19,7 @@ import { rescore } from "./lib/board.ts";
 import type { Player } from "./lib/scoring.ts";
 import type { League, Matchup } from "./lib/providers.ts";
 import { Roster } from "./views/Roster.tsx";
-import { readSlate } from "./lib/slate.ts";
+import { readSlate, withOutPlayersZeroed } from "./lib/slate.ts";
 import { DraftView } from "./views/Draft.tsx";
 import { PlayerSheet } from "./views/PlayerSheet.tsx";
 import { seasonBest, Waivers, weekBest } from "./views/Waivers.tsx";
@@ -125,12 +125,20 @@ const shortlist = (at: HTMLElement) => at.querySelector(".cards")!;
 const headings = (at: HTMLElement) =>
   Array.from(at.querySelectorAll("h2")).map((h) => h.textContent);
 
-/** a player sheet's every-week tables, which open on a tap under his season strip */
-async function openEveryWeek(at: HTMLElement) {
-  const fold = Array.from(at.querySelectorAll("button.fold"))
-    .find((b) => b.textContent === "every week") as HTMLButtonElement | undefined;
+/** a player sheet's tabs, by what each is called */
+const paneNames = (at: HTMLElement) =>
+  Array.from(at.querySelectorAll(".ptabs [role=tab]")).map((b) => b.textContent);
 
-  fold?.click();
+/** a player sheet's pane, opened on its tab */
+async function openPane(at: HTMLElement, name: "this week" | "ahead" | "so far" | "why") {
+  const tab = Array.from(at.querySelectorAll(".ptabs [role=tab]"))
+    .find((b) => b.textContent === name) as HTMLButtonElement | undefined;
+
+  if (!tab) {
+    throw new Error(`no ${name} tab, only ${paneNames(at).join(", ")}`);
+  }
+
+  tab.click();
   await new Promise((settle) => setTimeout(settle, 0));
 }
 
@@ -444,7 +452,8 @@ describe("the views", () => {
   });
 
   it("draws one player's card", async () => {
-    // a whole season still to play, so the fold has weeks behind it whatever
+    // a whole season still to play, with no bye since every week has a game,
+    // so the fold has weeks behind it whatever
     // week the shipped board was built in: late in the year it has five or
     // fewer left, and the fold then has nothing to open
     const p = players[0]!;
@@ -454,7 +463,7 @@ describe("the views", () => {
 
     render(
       <PlayerSheet
-        p={{ ...p, sleeper: null, weeks }} plus={["a factor"]} minus={[]}
+        p={{ ...p, sleeper: null, weeks, bye: null }} plus={["a factor"]} minus={[]}
         teams={12} onClose={() => {}}
       />,
       where,
@@ -462,9 +471,9 @@ describe("the views", () => {
     expect(where.textContent).toContain(p.name);
     expect(where.querySelector(".claim")).toBeNull();
 
-    // the weeks ahead as tiles, and every week in tables under a fold
-    expect(where.querySelectorAll(".tiles.next .tile").length).toBe(4);
-    await openEveryWeek(where);
+    // with no slate out and nothing played, the weeks ahead lead and the
+    // reasons sit behind their own tab
+    expect(paneNames(where)).toEqual(["ahead", "why"]);
 
     // the next few weeks show, and the rest of the season opens on a tap
     const coming = () => where.querySelectorAll(".wk .bar").length;
@@ -491,7 +500,7 @@ describe("the views", () => {
       />,
       where,
     );
-    await openEveryWeek(where);
+    await openPane(where, "so far");
     expect(headings(where)).toContain("played");
 
     // newest first, the work a column each, four weeks before the rest open
@@ -505,7 +514,7 @@ describe("the views", () => {
       .some((b) => b.textContent === "all 5 weeks")).toBe(true);
   });
 
-  it("says what a card's player is worth against his draft spot", () => {
+  it("says what a card's player is worth against his draft spot", async () => {
     render(
       <PlayerSheet
         p={{ ...players[0]!, sleeper: A_CLAIM }} plus={[]} minus={[]}
@@ -513,6 +522,7 @@ describe("the views", () => {
       />,
       where,
     );
+    await openPane(where, "why");
     const claim = where.querySelector(".claim")!;
 
     expect(claim.querySelector("b")!.textContent).toBe("+2.1 a game vs his draft spot");
@@ -798,7 +808,6 @@ describe("a week row keeps its shape", () => {
       />,
       where,
     );
-    await openEveryWeek(where);
 
     // the last week of the season, since a week already played says
     // what he scored in it and this is about the ones still ahead
@@ -837,7 +846,7 @@ describe("a week row keeps its shape", () => {
       />,
       where,
     );
-    await openEveryWeek(where);
+    await openPane(where, "so far");
 
     // the played weeks, newest first, with what he scored against his line
     const [week2, week1] = Array.from(where.querySelectorAll("table.played tbody tr"));
@@ -851,6 +860,7 @@ describe("a week row keeps its shape", () => {
     expect(week2!.querySelector(".vs")!.textContent).toBe("−7.0");
 
     // and the one still to come, with only its line
+    await openPane(where, "ahead");
     const coming = Array.from(where.querySelectorAll(".wk"))
       .filter((one) => one.querySelector(".wkpts"));
 
@@ -882,7 +892,7 @@ describe("a week row keeps its shape", () => {
       />,
       where,
     );
-    await openEveryWeek(where);
+    await openPane(where, "ahead");
 
     const [week2, week3] = Array.from(where.querySelectorAll(".wk"));
     const line = (week: Element) =>
@@ -915,7 +925,6 @@ describe("a week row keeps its shape", () => {
       />,
       where,
     );
-    await openEveryWeek(where);
 
     const [week3, week4] = Array.from(where.querySelectorAll(".wk"));
     const line = (week: Element) =>
@@ -943,7 +952,6 @@ describe("a week row keeps its shape", () => {
       />,
       where,
     );
-    await openEveryWeek(where);
 
     expect(where.querySelector(".wkpts")!.textContent).toBe("10.4");
     expect(where.querySelector(".wk .bar")!.getAttribute("title")).toBe("5–16");
@@ -992,16 +1000,166 @@ describe("a player's recent weeks, the weeks ahead and the read", () => {
       { bars: [["fbar proj", "10.0"], ["fbar got down", "3.0"]], week: "wk 2", opp: "@BBB" },
     ]);
 
-    // this week leads, and the weeks after it follow
+    // this week leads, and the weeks after it follow under their own tab
     const now = where.querySelector(".tiles.key .tile")!;
 
     expect(now.querySelector("i")!.textContent).toBe("wk 4 v DDD");
-    expect(Array.from(where.querySelectorAll(".tiles.next .tile")).map((t) => t.textContent))
-      .toEqual(["wk 510.0@EEE"]);
+    expect(paneNames(where)).toEqual(["this week", "ahead", "so far"]);
+    expect(where.querySelector(".ptabs [aria-selected=true]")!.textContent).toBe("this week");
+    expect(where.querySelector(".wshape")).not.toBeNull();
 
     // and the read says the story in a few phrases
     expect(Array.from(where.querySelectorAll(".read .rchip")).map((c) => c.textContent))
       .toEqual(["1 of last 2 over proj", "snaps steady 88%"]);
+  });
+
+  it("adds up the weeks still to come, and ranks him on them", async () => {
+    const p: Player = {
+      name: "Test Wideout", key: "test-wideout", position: "WR", team: "AAA",
+      ppg: 10, games: 17,
+      game: { ev: 10, mid: 10, low: 5, q1: 8, q3: 12, high: 15 },
+      weeks: [
+        { w: 13, opp: "v AAA", of: 1, played: { receptions: 5, recYds: 50 } },
+        { w: 14, opp: "@ BBB", of: 1, blend: 12, catches: 5 },
+        { w: 15, opp: "v CCC", of: 1, blend: 9, catches: 4 },
+        { w: 16, opp: "@ DDD", of: 1, blend: 11, catches: 4 },
+        { w: 17, opp: "v EEE", of: 1, blend: 10, catches: 4 },
+        // after the league's final, so none of its business
+        { w: 18, opp: "@ FFF", of: 1, blend: 10, catches: 4 },
+      ],
+    };
+    const better = { ...p, name: "Better Wideout", key: "better-wideout", ppg: 15,
+      weeks: p.weeks!.map((w) => ({ ...w, ...(w.blend ? { blend: w.blend + 5 } : {}) })) };
+    const worse = { ...p, name: "Worse Wideout", key: "worse-wideout",
+      weeks: p.weeks!.map((w) => ({ ...w, ...(w.blend ? { blend: w.blend - 5 } : {}) })) };
+
+    render(
+      <PlayerSheet
+        p={p} plus={[]} minus={[]} teams={12} onClose={() => {}}
+        pays={{ rec: 0.5 }} boardPerCatch={0.5}
+        thisWeek={{ week: 14, row: undefined }} lastWeek={17} playoffFrom={15}
+        field={{ players: [better, p, worse] }}
+      />,
+      where,
+    );
+    await openPane(where, "ahead");
+
+    const tiles = Array.from(where.querySelectorAll(".ppane .tiles.key .tile"))
+      .map((t) => Array.from(t.children).map((k) => k.textContent));
+
+    expect(tiles).toEqual([
+      ["wk 14–17", "42", "10.5 a game"],
+      ["playoffs", "30", "wk 15–17"],
+      ["rank", "WR2", "of 3"],
+    ]);
+    // the weeks through the final, and not the one after it
+    expect(Array.from(where.querySelectorAll(".wk"))
+      .map((one) => one.children[0]!.textContent).filter(Boolean))
+      .toEqual(["w14", "w15", "w16", "w17"]);
+  });
+
+  it("allows for the weeks a man on reserve will miss", async () => {
+    const p: Player = {
+      name: "Test Wideout", key: "test-wideout", position: "WR", team: "AAA",
+      ppg: 10, games: 17,
+      game: { ev: 10, mid: 10, low: 5, q1: 8, q3: 12, high: 15 },
+      weeks: [14, 15, 16, 17].map((w) => ({ w, opp: "v AAA", of: 1, blend: 10, catches: 4 })),
+    };
+
+    render(
+      <PlayerSheet
+        p={p} plus={[]} minus={[]} teams={12} onClose={() => {}}
+        thisWeek={{ week: 14, row: undefined }} lastWeek={17} status="IR"
+      />,
+      where,
+    );
+    await openPane(where, "ahead");
+
+    expect(where.querySelector(".ppane .hint")!.textContent)
+      .toBe("Not expected to play again this season.");
+  });
+});
+
+describe("this week as a shape", () => {
+  const p: Player = {
+    name: "Test Wideout", key: "test-wideout", position: "WR", team: "AAA",
+    ppg: 10, games: 17,
+    game: { ev: 10, mid: 10, low: 5, q1: 8, q3: 12, high: 15 },
+    weeks: [{ w: 14, opp: "v AAA", of: 1 }],
+  };
+
+  it("draws his week as bars with the chance of each score under it", () => {
+    render(
+      <PlayerSheet
+        p={p} plus={[]} minus={[]} teams={12} onClose={() => {}}
+        thisWeek={{ week: 14, row: undefined }}
+      />,
+      where,
+    );
+
+    const shape = where.querySelector(".wshape")!;
+
+    expect(shape.querySelectorAll(".wbar").length).toBeGreaterThanOrEqual(8);
+    expect(shape.querySelector(".wbar.sits")).toBeNull();
+    expect(where.querySelector(".wsays")!.textContent).toBe("Half the time he scores 8 to 12.");
+    expect(Array.from(where.querySelectorAll(".tiles.chance .tile"))
+      .map((t) => [t.querySelector("i")!.textContent, t.querySelector("b")!.textContent]))
+      .toEqual([["10+ pts", "50%"], ["15+ pts", "10%"], ["20+ pts", "1%"], ["25+ pts", "<1%"]]);
+  });
+
+  it("says what he scored in the slate's week once he has played it, not a bye", () => {
+    const played: Player = {
+      ...p,
+      weeks: [
+        { w: 13, opp: "@ NYG", of: 1, played: { receptions: 6, recYds: 120, recTd: 1 } },
+        { w: 14, opp: "v AAA", of: 1 },
+      ],
+    };
+
+    render(
+      <PlayerSheet
+        p={played} plus={[]} minus={[]} teams={12} onClose={() => {}}
+        pays={{ rec: 0.5 }} thisWeek={{ week: 13, row: undefined }}
+      />,
+      where,
+    );
+
+    const now = where.querySelector(".tiles.key .tile")!;
+
+    expect(now.querySelector("i")!.textContent).toBe("wk 13 @ NYG");
+    expect(now.querySelector("b")!.textContent).toBe("21.0");
+    expect(now.querySelector("span")!.textContent).toBe("scored · proj 10.0");
+    expect(where.querySelector(".wshape .wgot")).not.toBeNull();
+    expect(where.querySelector(".wsays")!.textContent).toMatch(/^He scored 21\.0\. He does that well/);
+  });
+
+  it("gives the week he may sit a bar of its own", () => {
+    const row = readSlate({
+      season: 2026, week: 14, perCatch: 0.5,
+      players: [{
+        name: "Test Wideout", position: "WR", team: "AAA", opponent: "v AAA",
+        ours: 10, sleeper: 10, average: 10, floor: 5, ceiling: 15, q1: 8, q3: 12,
+        catches: 4, questionable: true,
+      }],
+    }).rows[0]!;
+    const marked = withOutPlayersZeroed(new Map([["test-wideout", row]]), new Map())
+      .get("test-wideout")!;
+
+    render(
+      <PlayerSheet
+        p={p} plus={[]} minus={[]} teams={12} onClose={() => {}}
+        thisWeek={{ week: 14, row: marked }}
+      />,
+      where,
+    );
+
+    expect(where.querySelector(".wshape .wbar.sits")).not.toBeNull();
+    // what he does if he plays, at his chance of playing
+    const chance = marked.playChance!;
+    const ten = where.querySelector(".tiles.chance .tile b")!.textContent;
+
+    expect(chance).toBeLessThan(1);
+    expect(ten).toBe(`${Math.round(chance * 50)}%`);
   });
 });
 

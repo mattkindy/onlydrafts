@@ -512,6 +512,14 @@
   .wk { display: grid; grid-template-columns: 2.2rem 3.2rem 1fr 3.6rem;
     gap: var(--s2); align-items: center; font-size: var(--t2);
     color: var(--muted); padding: .26rem 0; }
+  /* what each column of the weeks is, over them */
+  .wkhead { display: grid; grid-template-columns: 2.2rem 3.2rem 1fr 3.6rem;
+    gap: var(--s2); font-size: var(--t1); color: var(--faint); padding-bottom: .1rem; }
+  .wkhead span:nth-child(n+4) { text-align: right; }
+  /* a column for his chance of playing, only where a week is in doubt */
+  .wk.plays, .wkhead.plays { grid-template-columns: 2.2rem 3.2rem 1fr 2.8rem 2.6rem; }
+  .wk .wkout { font-size: var(--t1); color: var(--faint); }
+  .wk .wkplay { text-align: right; font-variant-numeric: tabular-nums; }
   /* the same bar the card draws its range with, a row per week */
   .wk .bar { height: 12px; position: relative; background: var(--chip);
     border-radius: 999px; }
@@ -601,6 +609,30 @@
   table.played td.vs { color: var(--ink); }
   table.played tr.missed td[colspan] { text-align: left; color: var(--faint); }
   .sheet .textbtn.more { margin-top: var(--s1); }
+  /* the sheet's tabs, held at the top of the sheet while its pane scrolls */
+  .ptabs { position: sticky; top: 0; z-index: 2; display: flex;
+    background: var(--panel); padding: var(--s2) 0; margin: var(--s2) 0 0; }
+  .ppane { min-height: 14rem; }
+  /* this week as bars: the middle half darker, the rest of the 80% lighter,
+     the long tail lighter still and the week he sits apart in grey */
+  .wshape { display: block; width: 100%; height: auto; margin-top: var(--s2);
+    overflow: visible; touch-action: pan-y; }
+  .wshape .wbase { stroke: var(--edge); stroke-width: 1; }
+  .wshape .wbar.in50 { fill: var(--go); }
+  .wshape .wbar.in80 { fill: color-mix(in srgb, var(--go) 38%, var(--chip)); }
+  .wshape .wbar.rest { fill: color-mix(in srgb, var(--go) 16%, var(--chip)); }
+  .wshape .wbar.sits { fill: color-mix(in srgb, var(--muted) 45%, var(--panel)); }
+  .wshape .wbar.on { stroke: var(--ink); stroke-width: 1.5; }
+  .wshape .wtick { fill: var(--mark); stroke: var(--panel); stroke-width: 2;
+    paint-order: stroke; pointer-events: none; }
+  .wshape .wgot { fill: var(--ink); stroke: var(--panel); stroke-width: 2;
+    paint-order: stroke; pointer-events: none; }
+  .wshape .wlab { fill: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .wshape .whit { fill: transparent; cursor: pointer; }
+  .wsays { margin: var(--s2) 0 0; font-size: var(--t2); color: var(--ink);
+    font-variant-numeric: tabular-nums; min-height: 1.4em; }
+  .tiles.chance { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: var(--s3) 0 var(--s1); }
+  .hint.chances { margin: var(--s1) 0 var(--s2); }
   /* a season over the simulations: three figures, then one bar */
   .tiles.season { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: var(--s3); }
   .srange { position: relative; padding-bottom: 1.4rem; }
