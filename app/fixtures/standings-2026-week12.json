@@ -1,0 +1,619 @@
+{
+ "about": "A 12-team, 3-division league after 12 weeks of 2026, names replaced by division and a letter",
+ "table": [
+  {
+   "owner": "d2b",
+   "division": 2,
+   "wins": 10,
+   "ties": 0,
+   "pf": 1366.1,
+   "pa": 1167.58,
+   "versus": {
+    "d2c": {
+     "won": 2,
+     "games": 2
+    },
+    "d1d": {
+     "won": 0,
+     "games": 1
+    },
+    "d1c": {
+     "won": 1,
+     "games": 1
+    },
+    "d3a": {
+     "won": 0,
+     "games": 1
+    },
+    "d3d": {
+     "won": 1,
+     "games": 1
+    },
+    "d2d": {
+     "won": 2,
+     "games": 2
+    },
+    "d1b": {
+     "won": 1,
+     "games": 1
+    },
+    "d2a": {
+     "won": 1,
+     "games": 1
+    },
+    "d1a": {
+     "won": 1,
+     "games": 1
+    },
+    "d3b": {
+     "won": 1,
+     "games": 1
+    }
+   }
+  },
+  {
+   "owner": "d3c",
+   "division": 3,
+   "wins": 10,
+   "ties": 0,
+   "pf": 1275.6,
+   "pa": 1078.6,
+   "versus": {
+    "d3a": {
+     "won": 2,
+     "games": 2
+    },
+    "d1b": {
+     "won": 0,
+     "games": 1
+    },
+    "d1a": {
+     "won": 1,
+     "games": 1
+    },
+    "d2c": {
+     "won": 1,
+     "games": 1
+    },
+    "d3b": {
+     "won": 2,
+     "games": 2
+    },
+    "d1d": {
+     "won": 1,
+     "games": 1
+    },
+    "d3d": {
+     "won": 1,
+     "games": 1
+    },
+    "d1c": {
+     "won": 1,
+     "games": 1
+    },
+    "d2d": {
+     "won": 1,
+     "games": 1
+    },
+    "d2a": {
+     "won": 0,
+     "games": 1
+    }
+   }
+  },
+  {
+   "owner": "d2c",
+   "division": 2,
+   "wins": 8,
+   "ties": 0,
+   "pf": 1223.55,
+   "pa": 1193.27,
+   "versus": {
+    "d2b": {
+     "won": 0,
+     "games": 2
+    },
+    "d1c": {
+     "won": 1,
+     "games": 1
+    },
+    "d1b": {
+     "won": 1,
+     "games": 1
+    },
+    "d3c": {
+     "won": 0,
+     "games": 1
+    },
+    "d1d": {
+     "won": 1,
+     "games": 1
+    },
+    "d1a": {
+     "won": 1,
+     "games": 1
+    },
+    "d3b": {
+     "won": 1,
+     "games": 1
+    },
+    "d3d": {
+     "won": 1,
+     "games": 1
+    },
+    "d2a": {
+     "won": 2,
+     "games": 2
+    },
+    "d2d": {
+     "won": 0,
+     "games": 1
+    }
+   }
+  },
+  {
+   "owner": "d1d",
+   "division": 1,
+   "wins": 7,
+   "ties": 0,
+   "pf": 1224.06,
+   "pa": 1136.13,
+   "versus": {
+    "d1a": {
+     "won": 1,
+     "games": 2
+    },
+    "d2b": {
+     "won": 1,
+     "games": 1
+    },
+    "d2d": {
+     "won": 1,
+     "games": 1
+    },
+    "d3d": {
+     "won": 1,
+     "games": 1
+    },
+    "d2c": {
+     "won": 0,
+     "games": 1
+    },
+    "d3c": {
+     "won": 0,
+     "games": 1
+    },
+    "d2a": {
+     "won": 0,
+     "games": 1
+    },
+    "d3a": {
+     "won": 1,
+     "games": 1
+    },
+    "d1b": {
+     "won": 1,
+     "games": 2
+    },
+    "d3b": {
+     "won": 1,
+     "games": 1
+    }
+   }
+  },
+  {
+   "owner": "d3b",
+   "division": 3,
+   "wins": 6,
+   "ties": 0,
+   "pf": 1235.56,
+   "pa": 1180.52,
+   "versus": {
+    "d3d": {
+     "won": 1,
+     "games": 2
+    },
+    "d3a": {
+     "won": 1,
+     "games": 1
+    },
+    "d2a": {
+     "won": 1,
+     "games": 1
+    },
+    "d1a": {
+     "won": 1,
+     "games": 1
+    },
+    "d3c": {
+     "won": 0,
+     "games": 2
+    },
+    "d1b": {
+     "won": 1,
+     "games": 1
+    },
+    "d2c": {
+     "won": 0,
+     "games": 1
+    },
+    "d1c": {
+     "won": 1,
+     "games": 1
+    },
+    "d1d": {
+     "won": 0,
+     "games": 1
+    },
+    "d2b": {
+     "won": 0,
+     "games": 1
+    }
+   }
+  },
+  {
+   "owner": "d2a",
+   "division": 2,
+   "wins": 5,
+   "ties": 0,
+   "pf": 1178.49,
+   "pa": 1183.43,
+   "versus": {
+    "d2d": {
+     "won": 1,
+     "games": 2
+    },
+    "d3b": {
+     "won": 0,
+     "games": 1
+    },
+    "d1c": {
+     "won": 0,
+     "games": 1
+    },
+    "d3a": {
+     "won": 1,
+     "games": 1
+    },
+    "d3d": {
+     "won": 0,
+     "games": 1
+    },
+    "d1d": {
+     "won": 1,
+     "games": 1
+    },
+    "d1b": {
+     "won": 1,
+     "games": 1
+    },
+    "d2b": {
+     "won": 0,
+     "games": 1
+    },
+    "d2c": {
+     "won": 0,
+     "games": 2
+    },
+    "d3c": {
+     "won": 1,
+     "games": 1
+    }
+   }
+  },
+  {
+   "owner": "d1b",
+   "division": 1,
+   "wins": 5,
+   "ties": 0,
+   "pf": 1132.71,
+   "pa": 1188.78,
+   "versus": {
+    "d1c": {
+     "won": 2,
+     "games": 2
+    },
+    "d3c": {
+     "won": 1,
+     "games": 1
+    },
+    "d2c": {
+     "won": 0,
+     "games": 1
+    },
+    "d2d": {
+     "won": 0,
+     "games": 1
+    },
+    "d1a": {
+     "won": 0,
+     "games": 1
+    },
+    "d3b": {
+     "won": 0,
+     "games": 1
+    },
+    "d2b": {
+     "won": 0,
+     "games": 1
+    },
+    "d2a": {
+     "won": 0,
+     "games": 1
+    },
+    "d1d": {
+     "won": 1,
+     "games": 2
+    },
+    "d3a": {
+     "won": 1,
+     "games": 1
+    }
+   }
+  },
+  {
+   "owner": "d3a",
+   "division": 3,
+   "wins": 5,
+   "ties": 0,
+   "pf": 1076.87,
+   "pa": 1054.04,
+   "versus": {
+    "d3c": {
+     "won": 0,
+     "games": 2
+    },
+    "d3b": {
+     "won": 0,
+     "games": 1
+    },
+    "d3d": {
+     "won": 2,
+     "games": 2
+    },
+    "d2b": {
+     "won": 1,
+     "games": 1
+    },
+    "d2a": {
+     "won": 0,
+     "games": 1
+    },
+    "d1c": {
+     "won": 1,
+     "games": 1
+    },
+    "d2d": {
+     "won": 0,
+     "games": 1
+    },
+    "d1d": {
+     "won": 0,
+     "games": 1
+    },
+    "d1a": {
+     "won": 1,
+     "games": 1
+    },
+    "d1b": {
+     "won": 0,
+     "games": 1
+    }
+   }
+  },
+  {
+   "owner": "d1c",
+   "division": 1,
+   "wins": 4,
+   "ties": 0,
+   "pf": 1099.31,
+   "pa": 1193.06,
+   "versus": {
+    "d1b": {
+     "won": 0,
+     "games": 2
+    },
+    "d2c": {
+     "won": 0,
+     "games": 1
+    },
+    "d2b": {
+     "won": 0,
+     "games": 1
+    },
+    "d2a": {
+     "won": 1,
+     "games": 1
+    },
+    "d2d": {
+     "won": 1,
+     "games": 1
+    },
+    "d3a": {
+     "won": 0,
+     "games": 1
+    },
+    "d1a": {
+     "won": 2,
+     "games": 2
+    },
+    "d3c": {
+     "won": 0,
+     "games": 1
+    },
+    "d3b": {
+     "won": 0,
+     "games": 1
+    },
+    "d3d": {
+     "won": 0,
+     "games": 1
+    }
+   }
+  },
+  {
+   "owner": "d1a",
+   "division": 1,
+   "wins": 4,
+   "ties": 0,
+   "pf": 1096.36,
+   "pa": 1287.84,
+   "versus": {
+    "d1d": {
+     "won": 1,
+     "games": 2
+    },
+    "d3d": {
+     "won": 1,
+     "games": 1
+    },
+    "d3c": {
+     "won": 0,
+     "games": 1
+    },
+    "d3b": {
+     "won": 0,
+     "games": 1
+    },
+    "d1b": {
+     "won": 1,
+     "games": 1
+    },
+    "d2c": {
+     "won": 0,
+     "games": 1
+    },
+    "d1c": {
+     "won": 0,
+     "games": 2
+    },
+    "d2d": {
+     "won": 1,
+     "games": 1
+    },
+    "d3a": {
+     "won": 0,
+     "games": 1
+    },
+    "d2b": {
+     "won": 0,
+     "games": 1
+    }
+   }
+  },
+  {
+   "owner": "d2d",
+   "division": 2,
+   "wins": 4,
+   "ties": 0,
+   "pf": 1040,
+   "pa": 1116.7,
+   "versus": {
+    "d2a": {
+     "won": 1,
+     "games": 2
+    },
+    "d1d": {
+     "won": 0,
+     "games": 1
+    },
+    "d1b": {
+     "won": 1,
+     "games": 1
+    },
+    "d1c": {
+     "won": 0,
+     "games": 1
+    },
+    "d2b": {
+     "won": 0,
+     "games": 2
+    },
+    "d3a": {
+     "won": 1,
+     "games": 1
+    },
+    "d1a": {
+     "won": 0,
+     "games": 1
+    },
+    "d3c": {
+     "won": 0,
+     "games": 1
+    },
+    "d3d": {
+     "won": 0,
+     "games": 1
+    },
+    "d2c": {
+     "won": 1,
+     "games": 1
+    }
+   }
+  },
+  {
+   "owner": "d3d",
+   "division": 3,
+   "wins": 4,
+   "ties": 0,
+   "pf": 1030.27,
+   "pa": 1198.93,
+   "versus": {
+    "d3b": {
+     "won": 1,
+     "games": 2
+    },
+    "d1a": {
+     "won": 0,
+     "games": 1
+    },
+    "d3a": {
+     "won": 0,
+     "games": 2
+    },
+    "d1d": {
+     "won": 0,
+     "games": 1
+    },
+    "d2b": {
+     "won": 0,
+     "games": 1
+    },
+    "d2a": {
+     "won": 1,
+     "games": 1
+    },
+    "d3c": {
+     "won": 0,
+     "games": 1
+    },
+    "d2c": {
+     "won": 0,
+     "games": 1
+    },
+    "d2d": {
+     "won": 1,
+     "games": 1
+    },
+    "d1c": {
+     "won": 1,
+     "games": 1
+    }
+   }
+  }
+ ],
+ "order": [
+  "d2b",
+  "d3c",
+  "d1d",
+  "d2c",
+  "d3b",
+  "d2a",
+  "d1b",
+  "d3a",
+  "d3d",
+  "d1c",
+  "d1a",
+  "d2d"
+ ]
+}

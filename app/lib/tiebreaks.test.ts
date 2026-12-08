@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import week12 from "../fixtures/standings-2026-week12.json";
+import { standingsNow, type SeedRow } from "./seasonStats.ts";
 import type { Tiebreak } from "./playoffRules.ts";
 import { seedTable, type SeedRules, type TableNumbers } from "./tiebreaks.ts";
 
@@ -183,5 +185,22 @@ describe("a tie through every tiebreaker", () => {
 
     expect(names(seedTable(table, rules, 1, () => 0).seeds)).toEqual(["a"]);
     expect(names(seedTable(table, rules, 1, () => 0.99).seeds)).toEqual(["b"]);
+  });
+});
+
+describe("a real league's table", () => {
+  it("comes out as the league's own site ranked it, three-way ties and all", () => {
+    // after week 12 of 2026: three 5-7 teams, one from each division, where
+    // one beat both the others, then two left over by their own game; and
+    // four 4-8 teams, two from one division, where only the higher of those
+    // two is compared until it is placed, and a three-way sweep puts the
+    // team with the fewest points ninth
+    const table = week12.table as unknown as (SeedRow & { division: number })[];
+    const placed = standingsNow({
+      table, playoffTeams: 6, rules: MILDRED,
+      divisionOf: new Map(table.map((t) => [t.owner, t.division])),
+    });
+
+    expect(placed.order).toEqual(week12.order);
   });
 });
