@@ -24,6 +24,7 @@ import type { Player } from "../lib/scoring.ts";
 import { nudged, resultKey, resultsFrom, teamsIn, type Move } from "../lib/scenario.ts";
 import {
   chanceAt, chanceOf, luckOf, pairKey, picksSignature, playoffOdds, playoffRounds, scenarioPath,
+  standingsNow,
   TIE, weekOfPair, winShare,
   type PathOutcome, type PlayoffRun, type ScenarioPath, type Strength, type TeamSeason,
 } from "../lib/seasonStats.ts";
@@ -623,8 +624,13 @@ export function Stats(props: Props) {
   // the bracket is played where the playoff weeks fall inside the season
   const hasTitle = Boolean(run?.odds.some((o) => o.champion !== undefined));
   const hasBye = Boolean(run?.odds.some((o) => o.bye !== undefined));
-  const placed = [...season].sort((a, b) =>
-    (b.wins + b.ties / 2) - (a.wins + a.ties / 2) || b.pf - a.pf);
+  // the table as it stands, ranked by the league's own tiebreakers
+  const ranked = setup
+    ? standingsNow({ table: setup.table, playoffTeams: rules.teams, rules, divisionOf }).order
+    : null;
+  const placed = ranked
+    ? ranked.flatMap((owner) => season.filter((t) => t.owner === owner))
+    : [...season].sort((a, b) => (b.wins + b.ties / 2) - (a.wins + a.ties / 2) || b.pf - a.pf);
   const medians = played.map(({ games }) => {
     const all = games.flatMap((g) => g.sides.map((s) => s.points)).sort((a, b) => a - b);
     const mid = Math.floor(all.length / 2);
@@ -955,9 +961,7 @@ export function Stats(props: Props) {
               onShare={() => shareSeasonTable(layoutSeasonTable({
                 league: league.name,
                 week: coming - 1,
-                teams: [...season].sort((a, b) =>
-                  (b.wins + b.ties / 2) - (a.wins + a.ties / 2) || b.pf - a.pf)
-                  .map((t) => ({
+                teams: placed.map((t) => ({
                     name: t.owner,
                     record: recordSays(t),
                     pf: t.pf,

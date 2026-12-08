@@ -376,14 +376,17 @@ describe("a league's own playoff rules", () => {
       expect(chance(run, "bo").playoffs).toBe(1);
       expect(chance(run, "cy").playoffs).toBe(0);
 
-      // one table ranked the old way gives bo the division instead
-      const old = playoffOdds({
+      // without wild card tiebreakers of their own the division is still
+      // decided by its own teams; it used to be one table of all three,
+      // where cy's two wins over ann handed bo the division
+      const same = playoffOdds({
         table: teams.map((t) => t.row), weeks: [], strength: flat, playoffTeams: 3, draws: 10,
         divisionOf: new Map(teams.map((t) => [t.row.owner, t.division])),
         rules: { seedBy: "wins", ties: ["h2h", "division", "pf", "paMost"], divisions: true },
       });
 
-      expect(chance(old, "bo").division).toBe(1);
+      expect(chance(same, "ann").division).toBe(1);
+      expect(chance(same, "bo").playoffs).toBe(1);
     });
 
     it("compares only each division's best of the teams tied for a wild card", () => {

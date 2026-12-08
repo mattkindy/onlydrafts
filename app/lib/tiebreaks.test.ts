@@ -1,0 +1,187 @@
+import { describe, expect, it } from "vitest";
+import type { Tiebreak } from "./playoffRules.ts";
+import { seedTable, type SeedRules, type TableNumbers } from "./tiebreaks.ts";
+
+/**
+ * A table from the games that made it: each team's division and points,
+ * and the games as [winner, loser]. Records come from the games given, so
+ * a test only spells out the games that matter and pads the rest with
+ * `wins`, which is added to what the games say.
+ */
+function tableOf(
+  teams: { name: string; division?: number; pf?: number; pa?: number; wins?: number }[],
+  games: [string, string][],
+): { table: TableNumbers; at: (name: string) => number; names: (order: number[]) => string[] } {
+  const n = teams.length;
+  const at = new Map(teams.map((t, i) => [t.name, i]));
+  const wins = teams.map((t) => t.wins ?? 0);
+  const pairWon = new Array<number>(n * n).fill(0);
+  const pairGames = new Array<number>(n * n).fill(0);
+
+  for (const [won, lost] of games) {
+    const w = at.get(won)!;
+    const l = at.get(lost)!;
+
+    wins[w]!++;
+    pairWon[w * n + l]!++;
+    pairGames[w * n + l]!++;
+    pairGames[l * n + w]!++;
+  }
+
+  return {
+    table: {
+      primary: wins, wins,
+      pf: teams.map((t) => t.pf ?? 0),
+      pa: teams.map((t) => t.pa ?? 0),
+      allWon: new Array<number>(n).fill(0),
+      allGames: new Array<number>(n).fill(0),
+      pairWon, pairGames,
+      division: teams.map((t) => t.division ?? null),
+    },
+    at: (name) => at.get(name)!,
+    names: (order) => order.map((i) => teams[i]!.name),
+  };
+}
+
+// the Mildred League's tiebreakers
+const DIVISION: Tiebreak[] = ["h2h", "division", "pf", "paMost"];
+const WILD: Tiebreak[] = ["sweep", "pf", "paMost"];
+const MILDRED: SeedRules = { seedBy: "wins", ties: DIVISION, divisions: true, wildTies: WILD };
+const neverFlip = () => 0;
+
+describe("a division's three-way tie", () => {
+  // ann, bo and cy all finish level. Over their six games with each other
+  // each beat one of the others twice and lost to the third twice, so
+  // head-to-head among the three leaves them all at .500
+  const games: [string, string][] = [
+    ["ann", "bo"], ["ann", "bo"], ["bo", "cy"], ["bo", "cy"], ["cy", "ann"], ["cy", "ann"],
+    // against di, ann won both and bo and cy split, so the division record has ann on top
+    ["ann", "di"], ["ann", "di"], ["bo", "di"], ["di", "bo"], ["cy", "di"], ["di", "cy"],
+  ];
+  const fill = (name: string, wins: number, pf: number) =>
+    ({ name, division: 1, wins, pf });
+
+  it("goes past a head-to-head that leaves all three level, to the division record", () => {
+    const { table, names } = tableOf(
+      [fill("ann", 3, 900), fill("bo", 4, 1000), fill("cy", 4, 1100), fill("di", 0, 800),
+        { name: "eve", division: 2, wins: 0 }, { name: "fy", division: 2, wins: 0 }],
+      games,
+    );
+    const placed = seedTable(table, MILDRED, 4, neverFlip);
+
+    // all three at 7 wins; ann's division record is the best of them
+    expect(names(placed.winners)[0]).toBe("ann");
+  });
+
+  it("settles the two left over by their own games, not by points", () => {
+    const { table, names } = tableOf(
+      [fill("ann", 3, 900), fill("bo", 4, 1000), fill("cy", 4, 1100), fill("di", 0, 800),
+        { name: "eve", division: 2, wins: 0 }, { name: "fy", division: 2, wins: 0 }],
+      games,
+    );
+    const placed = seedTable(table, { ...MILDRED, divisions: false, wildTies: undefined }, 4, neverFlip);
+
+    // once ann is placed, bo and cy start over: bo beat cy twice, so bo is
+    // second though cy scored more and has the same division record
+    expect(names(placed.order).slice(0, 3)).toEqual(["ann", "bo", "cy"]);
+  });
+});
+
+describe("a wild card tied three ways, each from a different division", () => {
+  // each starts from enough wins that, with the games given, all three
+  // finish on nine
+  const teams = (pf: [number, number, number], games: [string, string][]) =>
+    (["ann", "bo", "cy"] as const).map((name, k) => ({
+      name, division: k + 1, pf: pf[k],
+      wins: 9 - games.filter(([won]) => won === name).length,
+    }));
+  // nobody else is tied, and the three divisions' winners are ahead of them
+  const winners = [
+    { name: "w1", division: 1, wins: 12 }, { name: "w2", division: 2, wins: 12 },
+    { name: "w3", division: 3, wins: 12 },
+  ];
+  const wildOrder = (pf: [number, number, number], games: [string, string][]) => {
+    const { table, names } = tableOf([...teams(pf, games), ...winners], games);
+    const placed = seedTable(table, MILDRED, 6, neverFlip);
+
+    return names(placed.seeds).slice(3);
+  };
+
+  it("goes first to a team that beat both the others, whatever the points", () => {
+    expect(wildOrder([800, 1000, 1100], [["ann", "bo"], ["ann", "cy"], ["cy", "bo"]]))
+      .toEqual(["ann", "cy", "bo"]);
+  });
+
+  it("skips head-to-head when nobody swept, then settles the last two by their own game", () => {
+    // ann beat bo, bo beat cy, cy beat ann: no sweep, so points for picks
+    // cy first. Then ann and bo start over as two teams, and ann beat bo,
+    // though bo scored more
+    expect(wildOrder([800, 1000, 1100], [["ann", "bo"], ["bo", "cy"], ["cy", "ann"]]))
+      .toEqual(["cy", "ann", "bo"]);
+  });
+
+  it("puts a team that lost to both last, and the other two by their own game", () => {
+    // cy lost to both, so drops out; ann and bo start over and bo beat ann,
+    // though ann scored more
+    expect(wildOrder([1000, 900, 1100], [["bo", "ann"], ["ann", "cy"], ["bo", "cy"]]))
+      .toEqual(["bo", "ann", "cy"]);
+  });
+
+  it("does not call it a sweep where the teams have not all played", () => {
+    // ann beat bo and never played cy, so ann swept nobody and cy, who
+    // lost to bo, did not lose to everyone: points for picks cy, then ann
+    // and bo by their own game
+    expect(wildOrder([800, 1000, 1100], [["ann", "bo"], ["bo", "cy"]]))
+      .toEqual(["cy", "ann", "bo"]);
+  });
+});
+
+describe("the wild card filter", () => {
+  it("leaves a division's lower team out until the one its division ranked ahead is placed", () => {
+    // in division 2, yan and yo split their two games and yan has the
+    // better division record, so yan is ranked ahead. yo beat zed, zed beat
+    // yan, and yo beat nobody else: without the filter nobody swept and
+    // yo's points would put him first
+    const { table, names } = tableOf([
+      { name: "x1", division: 1, wins: 12 },
+      { name: "y0", division: 2, wins: 12 },
+      { name: "z0", division: 3, wins: 12 },
+      { name: "yan", division: 2, wins: 6, pf: 900 },
+      { name: "yo", division: 2, wins: 6, pf: 1200 },
+      { name: "zed", division: 3, wins: 7, pf: 1000 },
+      { name: "low", division: 2, wins: 0 },
+    ], [
+      ["yan", "yo"], ["yo", "yan"], ["yan", "low"], ["low", "yo"],
+      ["yo", "zed"], ["zed", "yan"],
+    ]);
+    const placed = seedTable(table, MILDRED, 6, neverFlip);
+
+    // yan, yo and zed all finish on eight wins
+    expect(names(placed.seeds).slice(3)).toEqual(["zed", "yan", "yo"]);
+  });
+});
+
+describe("seeding the division winners", () => {
+  it("seeds the winners by the wild card tiebreakers, a sweep among three", () => {
+    // all three finish on eleven wins; a beat both the others
+    const { table, names } = tableOf([
+      { name: "a", division: 1, wins: 9, pf: 900 },
+      { name: "b", division: 2, wins: 10, pf: 1000 },
+      { name: "c", division: 3, wins: 11, pf: 1100 },
+    ], [["a", "b"], ["a", "c"], ["b", "c"]]);
+
+    expect(names(seedTable(table, MILDRED, 3, neverFlip).seeds)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("a tie through every tiebreaker", () => {
+  it("is a coin flip", () => {
+    const { table, names } = tableOf([
+      { name: "a", wins: 5, pf: 900 }, { name: "b", wins: 5, pf: 900 },
+    ], []);
+    const rules: SeedRules = { seedBy: "wins", ties: ["pf"], divisions: false };
+
+    expect(names(seedTable(table, rules, 1, () => 0).seeds)).toEqual(["a"]);
+    expect(names(seedTable(table, rules, 1, () => 0.99).seeds)).toEqual(["b"]);
+  });
+});

@@ -27,10 +27,11 @@ export interface PlayoffRules {
   divisions: boolean;
   /**
    * Where division winners get in, the tiebreakers for the wild cards and
-   * for seeding the winners, the way the NFL breaks them: of the tied
-   * teams only each division's best is compared, and whenever a team is
-   * placed or a tiebreaker drops some, the rest start the list over.
-   * Without them one table is ranked by `ties` alone.
+   * for seeding the winners. Without them `ties` does both. Either way
+   * each division is ranked on its own, of the teams tied for a wild card
+   * only each division's best is compared, and whenever a team is placed
+   * or a tiebreaker drops some, the rest start the list over, the way the
+   * NFL breaks them (app/lib/tiebreaks.ts).
    */
   wildTies?: Tiebreak[];
   /**

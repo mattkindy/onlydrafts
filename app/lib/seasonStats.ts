@@ -12,7 +12,8 @@
  */
 
 import type { Matchup, Side } from "./providers.ts";
-import type { PlayoffRules, Tiebreak } from "./playoffRules.ts";
+import type { Tiebreak } from "./playoffRules.ts";
+import { seedTable, type SeedRules, type TableNumbers } from "./tiebreaks.ts";
 
 /** the slots a lineup starts, leaving the bench and the reserve out */
 export const startingSlots = (slots: string[] | null) =>
@@ -436,11 +437,60 @@ export interface SeedRow {
   versus?: Record<string, { won: number; games: number }>;
 }
 
-type SeedRules = Pick<PlayoffRules, "seedBy" | "ties" | "divisions" | "wildTies">;
 
 const PLAIN_RULES: SeedRules = {
   seedBy: "wins", ties: ["pf"], divisions: false,
 };
+
+/**
+ * The table as it stands, ranked the league's way with its tiebreakers:
+ * every team best first, and the teams that would make it if the season
+ * ended now. A tie through every tiebreaker goes to whoever the table
+ * lists first rather than to a coin, so the page says the same thing each
+ * time it is drawn.
+ */
+export function standingsNow(input: {
+  table: SeedRow[];
+  playoffTeams: number;
+  rules?: SeedRules;
+  divisionOf?: Map<string, number>;
+}): { order: string[]; seeds: string[]; winners: string[] } {
+  const rules = input.rules ?? PLAIN_RULES;
+  const owners = input.table.map((t) => t.owner);
+  const n = owners.length;
+  const at = new Map(owners.map((o, i) => [o, i]));
+  const pairWon = new Float64Array(n * n);
+  const pairGames = new Float64Array(n * n);
+
+  input.table.forEach((t, i) => {
+    for (const [them, record] of Object.entries(t.versus ?? {})) {
+      const j = at.get(them);
+
+      if (j !== undefined) {
+        pairWon[i * n + j] = record.won;
+        pairGames[i * n + j] = record.games;
+      }
+    }
+  });
+
+  const wins = input.table.map((t) => t.wins + t.ties / 2);
+  const allWon = input.table.map((t) => (t.allWins ?? 0) + (t.allTies ?? 0) / 2);
+  const allGames = input.table.map((t) =>
+    (t.allWins ?? 0) + (t.allLosses ?? 0) + (t.allTies ?? 0));
+  const pf = input.table.map((t) => t.pf);
+  const primary = input.table.map((t, i) =>
+    rules.seedBy === "wins" ? wins[i]!
+      : rules.seedBy === "median" ? wins[i]! + (t.medianWins ?? 0)
+      : rules.seedBy === "allplay" ? (allGames[i] ? allWon[i]! / allGames[i]! : 0)
+      : pf[i]!);
+  const placed = seedTable({
+    primary, wins, pf, pa: input.table.map((t) => t.pa ?? 0), allWon, allGames,
+    pairWon, pairGames, division: owners.map((o) => input.divisionOf?.get(o) ?? null),
+  }, rules, input.playoffTeams, () => 0);
+  const names = (list: number[]) => list.map((i) => owners[i]!);
+
+  return { order: names(placed.order), seeds: names(placed.seeds), winners: names(placed.winners) };
+}
 
 /**
  * The rest of the regular season played out many times over.
@@ -532,12 +582,6 @@ export function playoffOdds(input: {
     ? [...new Set(division.filter((d): d is number => d !== null))]
     : [];
   const byDivision = divisionIds.length > 1;
-  // each division ranked on its own, and the wild cards by their own list
-  const wildTies = byDivision ? rules.wildTies : undefined;
-  const members = divisionIds.map((d) => owners.flatMap((_, i) => division[i] === d ? [i] : []));
-  // each team's place in its division this season, -1 where it has none
-  const inDivision: number[] = owners.map((_, i) =>
-    division[i] !== null && divisionIds.includes(division[i]!) ? 0 : -1);
 
   // your games from here through each week, and for each week and each
   // number of wins by then, how many seasons went that way and made it
@@ -662,150 +706,9 @@ export function playoffOdds(input: {
   const score = new Float64Array(n).fill(NaN);
   const primary = new Float64Array(n);
   const inIt = new Uint8Array(n);
-  const order = owners.map((_, i) => i);
-
-  /** a team's share of games against these others, half where it has none */
-  const shareAgainst = (i: number, others: (j: number) => boolean) => {
-    let won = 0, games = 0;
-
-    for (let j = 0; j < n; j++) {
-      if (j !== i && others(j)) {
-        won += pairWon[i * n + j]!;
-        games += pairGames[i * n + j]!;
-      }
-    }
-
-    return games ? won / games : 0.5;
-  };
-  const keyOf = (tie: Tiebreak, i: number, group: number[]): number => {
-    switch (tie) {
-      case "h2h": return shareAgainst(i, (j) => group.includes(j));
-      case "sweep": return sweepOf(i, group);
-      case "division": return division[i] === null ? 0.5
-        : shareAgainst(i, (j) => division[j] === division[i]);
-      case "pf": return pf[i]!;
-      case "paMost": return pa[i]!;
-      case "paFewest": return -pa[i]!;
-      case "allplay": return allGames[i] ? allWon[i]! / allGames[i]! : 0;
-      case "wins": return wins[i]!;
-    }
-  };
-
-  /**
-   * Head-to-head the NFL's way for a wild card: two teams by their games
-   * with each other, and three or more only where one has beaten each of
-   * the others, which puts it first, or lost to each, which puts it last.
-   */
-  const sweepOf = (i: number, group: number[]): number => {
-    if (group.length === 2) {
-      return shareAgainst(i, (j) => group.includes(j));
-    }
-
-    let beatAll = true;
-    let lostAll = true;
-
-    for (const j of group) {
-      const games = pairGames[i * n + j]!;
-      const won = pairWon[i * n + j]!;
-
-      if (j === i) {
-        continue;
-      }
-
-      if (!games) {
-        return 0;
-      }
-
-      beatAll &&= won === games;
-      lostAll &&= won === 0;
-    }
-
-    return beatAll ? 1 : lostAll ? -1 : 0;
-  };
-
-  /**
-   * The one team a tie puts first, the NFL's way: a tiebreaker that drops
-   * some of the tied teams sends the rest back to the top of the list.
-   */
-  const firstOf = (group: number[], chain: Tiebreak[], layer = 0): number => {
-    if (group.length === 1) {
-      return group[0]!;
-    }
-
-    if (layer >= chain.length) {
-      return group[Math.floor(next() * group.length)]!;
-    }
-
-    const keys = group.map((i) => keyOf(chain[layer]!, i, group));
-    const best = Math.max(...keys);
-    const top = group.filter((_, k) => keys[k] === best);
-
-    return firstOf(top, chain, top.length < group.length ? 0 : layer + 1);
-  };
-
-  /**
-   * Teams ranked a place at a time: the best record left, its ties broken
-   * by `chain`. For a wild card only each division's best of the tied
-   * teams takes part, so nobody passes a team his own division put ahead.
-   */
-  const rankOut = (teams: number[], chain: Tiebreak[], bestOfDivision = false): number[] => {
-    const left = [...teams];
-    const out: number[] = [];
-
-    while (left.length) {
-      const top = Math.max(...left.map((i) => primary[i]!));
-      let tied = left.filter((i) => primary[i] === top);
-
-      if (bestOfDivision) {
-        tied = tied.filter((i) => inDivision[i]! < 0 || !tied.some((j) =>
-          division[j] === division[i] && inDivision[j]! < inDivision[i]!));
-      }
-
-      const pick = firstOf(tied, chain);
-
-      out.push(pick);
-      left.splice(left.indexOf(pick), 1);
-    }
-
-    return out;
-  };
-
-  /** puts order[from..to), all level so far, in order by the tiebreakers from this one */
-  const settle = (from: number, to: number, layer: number) => {
-    const group = order.slice(from, to);
-
-    if (layer >= rules.ties.length) {
-      // a coin flip for whoever is still level
-      for (let k = group.length - 1; k > 0; k--) {
-        const pick = Math.floor(next() * (k + 1));
-
-        [group[k], group[pick]] = [group[pick]!, group[k]!];
-      }
-
-      group.forEach((team, k) => { order[from + k] = team; });
-      return;
-    }
-
-    const tie = rules.ties[layer]!;
-    const keys = new Map(group.map((team) => [team, keyOf(tie, team, group)]));
-
-    group.sort((x, y) => keys.get(y)! - keys.get(x)!);
-    group.forEach((team, k) => { order[from + k] = team; });
-
-    for (let k = from; k < to;) {
-      let end = k + 1;
-
-      while (end < to && keys.get(order[end]!) === keys.get(order[k]!)) {
-        end++;
-      }
-
-      if (end - k > 1) {
-        settle(k, end, layer + 1);
-      }
-
-      k = end;
-    }
-  };
+  const numbers: TableNumbers = { primary, wins, pf, pa, allWon, allGames, pairWon, pairGames, division };
+  // the team that finishes top of the table this season
+  let top = 0;
 
   for (let run = 0; run < draws; run++) {
     for (let i = 0; i < n; i++) {
@@ -920,77 +823,19 @@ export function playoffOdds(input: {
         : pf[i]!;
     }
 
-    // who gets in: each division's best first where winners do, then the rest
+    // who gets in, and in what order
+    const placed = seedTable(numbers, rules, input.playoffTeams, next);
+
     inIt.fill(0);
     seeds.length = 0;
 
-    if (wildTies) {
-      // each division ranked by the league's tiebreakers, then the wild
-      // cards and the winners' seeds by theirs
-      const winners = members.map((teams) => {
-        const ranked = rankOut(teams, rules.ties);
-
-        ranked.forEach((i, place) => { inDivision[i] = place; });
-
-        return ranked[0]!;
-      });
-      const wild = rankOut(owners.flatMap((_, i) => winners.includes(i) ? [] : [i]), wildTies, true)
-        .slice(0, Math.max(0, input.playoffTeams - winners.length));
-
-      for (const i of [...rankOut(winners, wildTies), ...wild]) {
-        inIt[i] = 1;
-        seeds.push(i);
-      }
-
-      winners.forEach((i) => { titles[i]!++; });
-    } else {
-      order.sort((x, y) => primary[y]! - primary[x]! || x - y);
-
-      for (let k = 0; k < n;) {
-        let end = k + 1;
-
-        while (end < n && primary[order[end]!] === primary[order[k]!]) {
-          end++;
-        }
-
-        if (end - k > 1) {
-          settle(k, end, 0);
-        }
-
-        k = end;
-      }
-
-      if (byDivision) {
-        const won = new Set<number>();
-
-        for (const i of order) {
-          const d = division[i] ?? null;
-
-          if (d !== null && divisionIds.includes(d) && !won.has(d)) {
-            won.add(d);
-            inIt[i] = 1;
-            titles[i]!++;
-            seeds.push(i);
-          }
-        }
-
-        let wild = input.playoffTeams - won.size;
-
-        for (const i of order) {
-          if (wild <= 0) {
-            break;
-          }
-
-          if (!inIt[i]) {
-            inIt[i] = 1;
-            seeds.push(i);
-            wild--;
-          }
-        }
-      } else {
-        order.slice(0, input.playoffTeams).forEach((i) => { inIt[i] = 1; seeds.push(i); });
-      }
+    for (const i of placed.seeds) {
+      inIt[i] = 1;
+      seeds.push(i);
     }
+
+    placed.winners.forEach((i) => { titles[i]!++; });
+    top = byDivision ? placed.seeds[0]! : placed.order[0]!;
 
     if (rounds) {
       for (let k = 0; k < byeCount && k < seeds.length; k++) {
@@ -1088,7 +933,7 @@ export function playoffOdds(input: {
       winsSum[i]! += wins[i]!;
     }
 
-    firsts[wildTies ? seeds[0]! : order[0]!]!++;
+    firsts[top]!++;
 
     if (me === undefined) {
       continue;

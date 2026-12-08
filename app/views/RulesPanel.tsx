@@ -12,6 +12,19 @@ import {
   type PlayoffRules, type SeedBy, type Tiebreak,
 } from "../lib/playoffRules.ts";
 
+/**
+ * The NFL's tiebreakers as a fantasy league can use them, which is how
+ * leagues with divisions most often write theirs: a division by
+ * head-to-head among the tied teams, then the division record, then
+ * points; a wild card by head-to-head that splits three or more only
+ * with a sweep, then points. Most points against comes last in both,
+ * since the team that drew the harder schedule is owed the place.
+ */
+const NFL_DIVISION: Tiebreak[] = ["h2h", "division", "pf", "paMost"];
+const NFL_WILD: Tiebreak[] = ["sweep", "pf", "paMost"];
+const same = (a: Tiebreak[], b: Tiebreak[]) =>
+  a.length === b.length && a.every((tie, k) => tie === b[k]);
+
 interface LeagueSays {
   provider: string;
   leagueId: string;
@@ -31,6 +44,7 @@ export function RulesPanel({ league, rules, onRules, onDone }: {
   onDone?: () => void;
 }) {
   const divisions = league.divisions?.length ?? 0;
+  const nflStyle = same(rules.ties, NFL_DIVISION) && same(rules.wildTies ?? [], NFL_WILD);
   const own = leagueRules(league);
   const isOwn = JSON.stringify(own) === JSON.stringify(rules);
   // a tiebreaker that says the same as the ranking is no use
@@ -162,6 +176,15 @@ export function RulesPanel({ league, rules, onRules, onDone }: {
             {chips(rules.wildTies ?? [], (tie) =>
               set({ wildTies: toggled(rules.wildTies ?? [], tie) }))}
           </div>
+          {!nflStyle && (
+            <button
+              class="textbtn"
+              onClick={() => set({ ties: [...NFL_DIVISION], wildTies: [...NFL_WILD] })}
+            >
+              use the NFL's: h2h, division record, points for, most PA in a
+              division; h2h sweep, points for, most PA for a wild card
+            </button>
+          )}
           {rules.wildTies && (
             <p class="rsrc">
               Of the tied teams only each division's best is compared, and once one

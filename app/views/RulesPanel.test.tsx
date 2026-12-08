@@ -65,3 +65,16 @@ describe("the wild cards' own tiebreakers", () => {
     expect(row("tiebreakers")).toBeDefined();
   });
 });
+
+describe("the NFL's tiebreakers in one tap", () => {
+  it("fill in both lists, and the offer goes once they are in", () => {
+    const said = panelWith(leagueRules(LEAGUE));
+
+    tap("wild card tiebreakers", "for a wild card");
+    expect(said.at(-1)!.ties).toEqual(["h2h", "division", "pf", "paMost"]);
+    expect(said.at(-1)!.wildTies).toEqual(["sweep", "pf", "paMost"]);
+
+    panelWith(said.at(-1)!);
+    expect(row("wild card tiebreakers")!.textContent).not.toContain("use the NFL's");
+  });
+});
