@@ -67,14 +67,17 @@ describe("the wild cards' own tiebreakers", () => {
 });
 
 describe("the NFL's tiebreakers in one tap", () => {
-  it("fill in both lists, and the offer goes once they are in", () => {
+  it("fill in both lists, and the button goes once they are in", () => {
     const said = panelWith(leagueRules(LEAGUE));
+    const button = () => Array.from(host.querySelectorAll(".rpreset button"))
+      .find((b) => b.textContent === "Use NFL-style tiebreakers") as HTMLButtonElement | undefined;
 
-    tap("wild card tiebreakers", "for a wild card");
+    act(() => button()!.click());
     expect(said.at(-1)!.ties).toEqual(["h2h", "division", "pf", "paMost"]);
     expect(said.at(-1)!.wildTies).toEqual(["sweep", "pf", "paMost"]);
 
     panelWith(said.at(-1)!);
-    expect(row("wild card tiebreakers")!.textContent).not.toContain("use the NFL's");
+    expect(button()).toBeUndefined();
+    expect(host.querySelector(".rpreset")!.textContent).toContain("NFL-style tiebreakers are on");
   });
 });

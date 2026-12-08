@@ -19,6 +19,7 @@
  * is a clinch, rather than a likely one.
  */
 
+import { scenariosOf, type Cube } from "./scenarios.ts";
 import { withGames, type SeedRow } from "./seasonStats.ts";
 import { seedTable, type SeedRules } from "./tiebreaks.ts";
 
@@ -70,8 +71,30 @@ export interface TeamClinch {
   needs: Needs[];
 }
 
+/**
+ * Every way a team whose playoff spot is open gets in, in the fewest
+ * results: `sure` whatever the points, `onPoints` only with enough of
+ * them. Each scenario lists the results it takes, its own game first.
+ */
+export interface Scenarios {
+  sure: Result[][];
+  onPoints: Result[][];
+}
+
+/** one game's result in a scenario, by its week's place from the coming one */
+export interface Result {
+  winner: string;
+  loser: string;
+  week: number;
+}
+
 export interface Clinching {
   teams: TeamClinch[];
+  /**
+   * A team's scenarios, worked out when asked for since a team with many
+   * ways in can take a while; null where its spot is settled.
+   */
+  scenariosFor?: (owner: string) => Scenarios | null;
   /** false where too many games are left to try them all, and nothing is said */
   worked: boolean;
 }
@@ -301,16 +324,56 @@ export function clinching(input: {
       }
     }
 
+    const playoffs = standingOf(1);
+
     return {
       owner,
-      playoffs: standingOf(1),
+      playoffs,
       ...(byDivision ? { division: standingOf(2) } : {}),
       ...(input.byes > 0 ? { bye: standingOf(4) } : {}),
       needs,
     };
   });
 
-  return { teams, worked: true };
+  const known = new Map<string, Scenarios | null>();
+  const scenariosFor = (owner: string): Scenarios | null => {
+    const i = at.get(owner);
+
+    if (i === undefined || teams[i]!.playoffs !== "open") {
+      return null;
+    }
+
+    if (known.has(owner)) {
+      return known.get(owner)!;
+    }
+
+    const sure: number[] = [];
+    const onPoints: number[] = [];
+
+    for (let way = 0; way < ways; way++) {
+      if (worst[way * n + i]! & 1) {
+        sure.push(way);
+      } else if (best[way * n + i]! & 1) {
+        onPoints.push(way);
+      }
+    }
+
+    const said = (cube: Cube): Result[] => games
+      .flatMap((g, k) => (cube.fixed >> k) & 1
+        ? [{ ...winnerOf(k, ((cube.value >> k) & 1) === 1), week: g.week, own: g.a === i || g.b === i }]
+        : [])
+      .sort((x, y) => Number(y.own) - Number(x.own) || x.week - y.week)
+      .map(({ winner, loser, week }) => ({ winner, loser, week }));
+    const found = {
+      sure: scenariosOf(sure, games.length).map(said),
+      onPoints: scenariosOf(onPoints, games.length, sure).map(said),
+    };
+
+    known.set(owner, found);
+    return found;
+  };
+
+  return { teams, worked: true, scenariosFor };
 }
 
 const GOAL_SAYS: Record<Goal, [string, string]> = {

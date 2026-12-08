@@ -1492,6 +1492,93 @@
 
   /* each team's playoff chance, a row each, the bar a share of the row */
   .odds-list { display: flex; flex-direction: column; }
+  /* the stats tab's panes: a row of tabs held at the top, one pane under it */
+  .stabs { position: sticky; top: 0; z-index: 4; background: var(--bg);
+    display: flex; padding: var(--s2) 0; margin: var(--s3) 0 var(--s2); }
+  .stabs .seg button { font-size: var(--t2); padding: 0 var(--s1); }
+  .spanes { min-height: 60vh; }
+  @media (min-width: 1000px) { .stabs { top: var(--rail-top); } }
+
+  /* a division's table: team, record now, projected wins, division, playoffs */
+  .dtable { margin-top: var(--s4); }
+  .drow { display: grid; grid-template-columns: minmax(0, 1fr) 3.2rem 3.2rem 3.2rem 3.6rem;
+    align-items: center; gap: var(--s2); width: 100%; padding: var(--s2) var(--s1);
+    border: 0; border-bottom: 1px solid var(--edge); background: transparent;
+    color: var(--ink); font: inherit; font-size: var(--t2); text-align: right;
+    font-variant-numeric: tabular-nums; cursor: pointer; }
+  .drow > :first-child { text-align: left; }
+  .drow > span { color: var(--muted); }
+  .drow.dhead { cursor: default; font-size: var(--t1); text-transform: uppercase;
+    letter-spacing: .06em; color: var(--faint); border-bottom-color: var(--ink); }
+  .drow.dhead > span:first-child { color: var(--ink); font-weight: 700; }
+  .drow.on { background: var(--chip); border-radius: 6px; }
+  .drow.open { border-bottom-color: transparent; }
+  .dname { font-weight: 600; color: var(--ink) !important; display: flex; align-items: center;
+    gap: var(--s2); min-width: 0; overflow: hidden; white-space: nowrap; }
+  .dtag { font-style: normal; font-size: var(--t1); font-weight: 600; padding: 0 6px;
+    border-radius: 999px; background: var(--chip); color: var(--muted); }
+  .drow.on .dtag { background: var(--panel); }
+  .dtag.in, .dtag.div, .dtag.bye { color: var(--go); }
+  .dtag.out { color: var(--no); }
+  .dwhy { list-style: none; margin: 0; padding: var(--s2) var(--s2) var(--s3);
+    display: flex; flex-direction: column; gap: var(--s1); font-size: var(--t2);
+    color: var(--muted); line-height: 1.45; border-bottom: 1px solid var(--edge); }
+
+  /* an outlined button: plainly a button, quieter than the green one */
+  button.pill { font: inherit; font-size: var(--t2); font-weight: 600; color: var(--ink);
+    background: transparent; border: 1px solid var(--edge); border-radius: 999px;
+    min-height: 34px; padding: 0 var(--s3); cursor: pointer; }
+  button.pill:hover, button.pill[aria-expanded="true"] { background: var(--chip); }
+
+  /* the tiebreaker presets: one green button and what it sets */
+  .rpreset, .tieprompt { display: flex; flex-direction: column; gap: var(--s2);
+    padding: var(--s3); border: 1px solid var(--edge); border-radius: 10px;
+    background: var(--panel); font-size: var(--t2); color: var(--muted); line-height: 1.45; }
+  .rpreset p, .tieprompt p { margin: 0; }
+  .rpreset b, .tieprompt b { color: var(--ink); }
+  .rpreset button.act, .tieprompt button.act { align-self: flex-start; }
+  .tieprompt { margin-bottom: var(--s3); border-color: var(--mark); }
+  .tiebtns { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+
+  /* a team's ways in: each scenario a row of results */
+  .dwhy .scenhead { margin: var(--s2) 0 var(--s1); font-size: var(--t1); font-weight: 700;
+    text-transform: uppercase; letter-spacing: .06em; color: var(--faint); }
+  .dwhy .scenhead:first-child { margin-top: 0; }
+  ol.scen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;
+    gap: var(--s2); }
+  ol.scen > li { display: flex; flex-wrap: wrap; gap: var(--s1); align-items: center;
+    counter-increment: scen; }
+  ol.scen > li:not(.more)::before { content: counter(scen); width: 1.2em; color: var(--faint);
+    font-size: var(--t1); font-variant-numeric: tabular-nums; }
+  ol.scen > li.more { color: var(--faint); font-size: var(--t1); padding-left: 1.45em; }
+  ol.scen { counter-reset: scen; }
+  .res { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 8px;
+    border-radius: 999px; background: var(--chip); color: var(--muted); font-size: var(--t2);
+    white-space: nowrap; }
+  .res b { color: var(--ink); font-weight: 600; }
+  .res.own { box-shadow: inset 0 0 0 1px var(--go); }
+  .res.ownl { box-shadow: inset 0 0 0 1px var(--no); }
+  .res small { font-size: var(--t1); color: var(--faint); }
+  .dwhy .scenmore { align-self: flex-start; margin-top: var(--s2); }
+  .dwhy { display: flex; flex-direction: column; }
+  .dwhy .scenpts { margin: var(--s2) 0 0; font-size: var(--t2); color: var(--muted); }
+  .dwhy .scenpts b { color: var(--ink); }
+  .dwhy .scentie { margin: var(--s2) 0 0; font-size: var(--t1); color: var(--faint); }
+  .tietable .drow { grid-template-columns: minmax(0, 1fr) 3.2rem 3.2rem 7rem; cursor: default; }
+  .tietable .dby { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* every team's chance in the what-if, two columns of six, with its move */
+  .moves { margin-bottom: var(--s3); }
+  .mgrid { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s4); }
+  .mrow { display: grid; grid-template-columns: minmax(0, 1fr) auto 2.2rem; gap: var(--s1);
+    align-items: baseline; padding: 4px var(--s1); font-size: var(--t2);
+    border-bottom: 1px solid var(--edge); font-variant-numeric: tabular-nums; }
+  .mrow.on { background: var(--chip); border-radius: 6px; }
+  .mname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mmove { text-align: right; font-size: var(--t1); color: var(--faint); }
+  .mmove.up { color: var(--go); }
+  .mmove.down { color: var(--no); }
+
   .orow { display: grid; grid-template-columns: minmax(0, 1fr) auto 5rem 3rem;
     align-items: center; gap: var(--s3); padding: var(--s2) var(--s1);
     border-bottom: 1px solid var(--edge); font-size: var(--t2); }

@@ -49,6 +49,22 @@ describe("clinching", () => {
     });
   });
 
+  it("breaks each open team's way in out into the fewest results", () => {
+    const words = (owner: string) => {
+      const found = run().scenariosFor!(owner)!;
+
+      return found.sure.map((results) => results.map((r) => `${r.winner} over ${r.loser}`));
+    };
+
+    // bo is in with a win, or whatever bo does if di beats cy
+    expect(words("bo")).toEqual(expect.arrayContaining([["bo over ann"], ["di over cy"]]));
+    expect(words("bo")).toHaveLength(2);
+    // cy needs both, its own game first
+    expect(words("cy")).toEqual([["cy over di", "ann over bo"]]);
+    // a settled team has none
+    expect(run().scenariosFor!("ann")).toBeNull();
+  });
+
   it("does not call it clinched where points could still go either way", () => {
     // one place, ann and bo both at 4 and fifty points apart, each playing
     // somebody else: two wins leave them level, and a week can close fifty

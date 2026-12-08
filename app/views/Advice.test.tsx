@@ -20,6 +20,10 @@ describe("pct", () => {
   it("keeps a tenth when a game is nearly settled", () => {
     expect(pct(0.994)).toBe("99.4%");
     expect(pct(0.003)).toBe("0.3%");
+    expect(pct(0.032)).toBe("3.2%");
+    expect(pct(0.968)).toBe("96.8%");
+    expect(pct(0.06)).toBe("6%");
+    expect(pct(0.0496)).toBe("5%");
   });
 
   it("rounds the tenth toward the middle, so only a settled game says 100 or 0", () => {

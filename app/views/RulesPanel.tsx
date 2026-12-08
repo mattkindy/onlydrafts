@@ -20,10 +20,18 @@ import {
  * with a sweep, then points. Most points against comes last in both,
  * since the team that drew the harder schedule is owed the place.
  */
-const NFL_DIVISION: Tiebreak[] = ["h2h", "division", "pf", "paMost"];
-const NFL_WILD: Tiebreak[] = ["sweep", "pf", "paMost"];
+export const NFL_DIVISION: Tiebreak[] = ["h2h", "division", "pf", "paMost"];
+export const NFL_WILD: Tiebreak[] = ["sweep", "pf", "paMost"];
 const same = (a: Tiebreak[], b: Tiebreak[]) =>
   a.length === b.length && a.every((tie, k) => tie === b[k]);
+
+/** whether rules break ties the NFL's way */
+export const isNflStyle = (rules: PlayoffRules) =>
+  same(rules.ties, NFL_DIVISION) && same(rules.wildTies ?? [], NFL_WILD);
+
+/** the NFL's tiebreakers in a sentence, under the button that sets them */
+export const NFL_SAYS = "Division: head-to-head, division record, points for, most points against. " +
+  "Wild card: head-to-head (three or more teams only with a sweep), points for, most points against.";
 
 interface LeagueSays {
   provider: string;
@@ -44,7 +52,7 @@ export function RulesPanel({ league, rules, onRules, onDone }: {
   onDone?: () => void;
 }) {
   const divisions = league.divisions?.length ?? 0;
-  const nflStyle = same(rules.ties, NFL_DIVISION) && same(rules.wildTies ?? [], NFL_WILD);
+  const nflStyle = isNflStyle(rules);
   const own = leagueRules(league);
   const isOwn = JSON.stringify(own) === JSON.stringify(rules);
   // a tiebreaker that says the same as the ranking is no use
@@ -99,6 +107,23 @@ export function RulesPanel({ league, rules, onRules, onDone }: {
 
   return (
     <section class="rules" aria-label="playoff rules">
+      {divisions > 1 && (
+        <div class="rpreset">
+          {nflStyle
+            ? <p><b>NFL-style tiebreakers are on.</b> {NFL_SAYS}</p>
+            : (
+              <>
+                <button
+                  class="act"
+                  onClick={() => set({ divisions: true, ties: [...NFL_DIVISION], wildTies: [...NFL_WILD] })}
+                >
+                  Use NFL-style tiebreakers
+                </button>
+                <p>{NFL_SAYS}</p>
+              </>
+            )}
+        </div>
+      )}
       <div class="rrow">
         <i>make it</i>
         <div class="stepper">
@@ -176,15 +201,6 @@ export function RulesPanel({ league, rules, onRules, onDone }: {
             {chips(rules.wildTies ?? [], (tie) =>
               set({ wildTies: toggled(rules.wildTies ?? [], tie) }))}
           </div>
-          {!nflStyle && (
-            <button
-              class="textbtn"
-              onClick={() => set({ ties: [...NFL_DIVISION], wildTies: [...NFL_WILD] })}
-            >
-              use the NFL's: h2h, division record, points for, most PA in a
-              division; h2h sweep, points for, most PA for a wild card
-            </button>
-          )}
           {rules.wildTies && (
             <p class="rsrc">
               Of the tied teams only each division's best is compared, and once one

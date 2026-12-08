@@ -9,11 +9,11 @@
  */
 
 import { Fragment } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import type { Listed } from "../lib/availability.ts";
 import { tick } from "../lib/haptics.ts";
-import { readRules, rulesKey, rulesSay, type PlayoffRules } from "../lib/playoffRules.ts";
+import { readRules, rulesKey, rulesSay, TIE_SAYS, type PlayoffRules } from "../lib/playoffRules.ts";
 import { keep, stored } from "../lib/store.ts";
 import type { GameState } from "../lib/matchups.ts";
 import type { League, Matchup } from "../lib/providers.ts";
@@ -27,13 +27,13 @@ import {
   standingsNow, withGames,
   TIE, weekOfPair, winShare,
   type PathOutcome, type PlayoffOdds, type PlayoffRun, type ScenarioPath,
-  type Strength, type TeamSeason,
+  type Strength, type TeamSeason, type TieOdds,
 } from "../lib/seasonStats.ts";
 import type { SlateRow } from "../lib/slate.ts";
 import { pct } from "./Advice.tsx";
 import { Bracket } from "./Bracket.tsx";
 import { Skeleton } from "./Reading.tsx";
-import { RulesPanel } from "./RulesPanel.tsx";
+import { isNflStyle, NFL_DIVISION, NFL_SAYS, NFL_WILD, RulesPanel } from "./RulesPanel.tsx";
 import { deciderSays } from "../lib/tiebreaks.ts";
 import { ShareButton } from "./ShareButton.tsx";
 import {
@@ -42,7 +42,7 @@ import {
 import { ordinal, recordSays } from "./Standings.tsx";
 import { asItStands, whatIfSays, WhatIfTrades, type WhatIfState } from "./WhatIf.tsx";
 import {
-  clinching, mostAGameFrom, needsSays, type Clinching, type Standing, type TeamClinch,
+  clinching, mostAGameFrom, type Clinching, type Result, type Standing, type TeamClinch,
 } from "../lib/clinching.ts";
 
 interface Props {
@@ -418,92 +418,302 @@ function Picker(
  * What is settled and what the coming week can settle: the teams that
  * have clinched or are out, then each team's result that would do it.
  */
+/** the tab's panes, in the order a swipe moves through them */
+type Pane = "chances" | "standings" | "bracket" | "whatif" | "teams";
+
+const PANES: { id: Pane; label: string }[] = [
+  { id: "chances", label: "chances" },
+  { id: "standings", label: "standings" },
+  { id: "bracket", label: "bracket" },
+  { id: "whatif", label: "what if" },
+  { id: "teams", label: "season" },
+];
+
+/** the row of panes, held at the top while the pane under it scrolls */
+function PaneTabs(props: { pane: Pane; onPane: (pane: Pane) => void; hasBracket: boolean }) {
+  return (
+    <div class="stabs">
+      <div class="seg" role="tablist" aria-label="stats">
+        {PANES.filter((p) => p.id !== "bracket" || props.hasBracket).map((p) => (
+          <button
+            key={p.id} role="tab" aria-selected={p.id === props.pane}
+            class={p.id === props.pane ? "on" : ""}
+            onClick={() => {
+              tick();
+              props.onPane(p.id);
+            }}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** a team's clinch so far, in a word, the best it has */
+function clinchTag(t: TeamClinch | undefined): string | null {
+  if (!t) {
+    return null;
+  }
+
+  return t.bye === "clinched" ? "bye"
+    : t.division === "clinched" ? "div"
+    : t.playoffs === "clinched" ? "in"
+    : t.playoffs === "out" ? "out"
+    : null;
+}
+
 /**
- * The ties that settle playoff spots across the simulated seasons. Each
- * season's final table is ranked by the league's tiebreakers, so these are
- * the ties the rest of the season can bring, on final records.
+ * Each division's table: the record now, and across the simulated seasons
+ * the wins each team ends on, how often it takes the division and how
+ * often it makes the playoffs. A team opens to how its ties went and what
+ * this week can settle for it.
+ */
+function DivisionTables(props: {
+  odds: PlayoffOdds[];
+  divisions: { id: number; name: string }[];
+  divisionOf: Map<string, number> | undefined;
+  records: Map<string, { wins: number; losses: number; ties: number }>;
+  pf: Map<string, number>;
+  clinches: Clinching | null;
+  mine: string;
+  playoffTeams: number;
+  rule: string;
+  /** the coming week, so a scenario can say which week a result is in */
+  coming: number;
+}) {
+  const [open, setOpen] = useState<string | null>(props.mine);
+  const byDivision = props.divisions.length > 1 && props.divisionOf;
+  const groups = byDivision
+    ? props.divisions.map((d) => ({
+      name: d.name,
+      teams: props.odds.filter((o) => props.divisionOf!.get(o.owner) === d.id),
+    }))
+    : [{ name: "the league", teams: props.odds }];
+  const clinchOf = new Map((props.clinches?.teams ?? []).map((t) => [t.owner, t]));
+
+  return (
+    <>
+      <div class="sectionhead"><h2>standings</h2></div>
+      <p class="hint">
+        {props.rule}. Projected wins and chances from the simulated seasons. Tags: clinched a
+        bye, the division or a spot; out. Tap a team for how it gets in.
+      </p>
+      {groups.map((g) => (
+        <section key={g.name} class="dtable">
+          <div class="drow dhead">
+            <span>{g.name}</span><span>now</span><span>proj W</span>
+            {byDivision && <span>div</span>}
+            <span>playoffs</span>
+          </div>
+          {[...g.teams]
+            .sort((x, y) => (y.division ?? 0) - (x.division ?? 0) || y.playoffs - x.playoffs
+              || y.wins - x.wins)
+            .map((o) => {
+              const record = props.records.get(o.owner);
+              const clinch = clinchOf.get(o.owner);
+              const tag = clinchTag(clinch);
+              const isOpen = open === o.owner;
+
+              return (
+                <Fragment key={o.owner}>
+                  <button
+                    class={"drow" + (o.owner === props.mine ? " on" : "") + (isOpen ? " open" : "")}
+                    aria-expanded={isOpen}
+                    onClick={() => setOpen(isOpen ? null : o.owner)}
+                  >
+                    <span class="dname">
+                      {o.owner}
+                      {tag && <i class={"dtag " + tag}>{tag}</i>}
+                    </span>
+                    <span>{record ? recordSays(record) : ""}</span>
+                    <span>{o.wins.toFixed(1)}</span>
+                    {byDivision && <span>{pct(o.division ?? 0)}</span>}
+                    <b>{pct(o.playoffs)}</b>
+                  </button>
+                  {isOpen && (
+                    <TeamScenarios
+                      owner={o.owner}
+                      clinch={clinch}
+                      clinches={props.clinches}
+                      ties={o.ties}
+                      coming={props.coming}
+                      pf={props.pf}
+                    />
+                  )}
+                </Fragment>
+              );
+            })}
+        </section>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Every team's chance with the what-if in place, and how far each moved
+ * from things as they stand, so a pick shows what it does to everybody.
+ */
+function Moves(props: { odds: PlayoffOdds[]; baseline: PlayoffRun | null; mine: string; picked: boolean }) {
+  const before = new Map((props.baseline?.odds ?? []).map((o) => [o.owner, o.playoffs]));
+
+  return (
+    <div class="moves">
+      <h3 class="wisub">{props.picked ? "playoff chances with this what-if" : "playoff chances as it stands"}</h3>
+      <div class="mgrid">
+        {[...props.odds].sort((a, b) => b.playoffs - a.playoffs || b.wins - a.wins).map((o) => {
+          const was = before.get(o.owner);
+          const moved = props.picked && was !== undefined ? Math.round((o.playoffs - was) * 100) : 0;
+
+          return (
+            <div key={o.owner} class={"mrow" + (o.owner === props.mine ? " on" : "")}>
+              <span class="mname">{o.owner}</span>
+              <b>{pct(o.playoffs)}</b>
+              <span class={"mmove" + (moved > 0 ? " up" : moved < 0 ? " down" : "")}>
+                {moved ? `${moved > 0 ? "+" : "−"}${Math.abs(moved)}` : ""}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** the scenarios a team shows before "show all" */
+const SHOWN_SCENARIOS = 3;
+
+/** one result in a scenario: "Kaifeng beats Tarpstone", with its week where more than one is left */
+function ResultChip({ result, coming, weeks, owner }: {
+  result: Result; coming: number; weeks: boolean; owner: string;
+}) {
+  return (
+    <span class={"res" + (result.winner === owner ? " own" : result.loser === owner ? " ownl" : "")}>
+      <b>{result.winner}</b> beats {result.loser}
+      {weeks && <small>wk {coming + result.week}</small>}
+    </span>
+  );
+}
+
+/**
+ * How one team gets in: each scenario a row of the results it takes, the
+ * ones that do it whatever the points first, then the ones that also need
+ * points. Under it, a line on how often a tiebreaker settled its spot.
+ */
+function TeamScenarios(props: {
+  owner: string;
+  clinch: TeamClinch | undefined;
+  clinches: Clinching | null;
+  ties: TieOdds | undefined;
+  coming: number;
+  pf: Map<string, number>;
+}) {
+  const found = useMemo(
+    () => props.clinches?.scenariosFor?.(props.owner) ?? null,
+    [props.clinches, props.owner]);
+  const [all, setAll] = useState(false);
+  const weeks = found
+    ? new Set([...found.sure, ...found.onPoints].flat().map((r) => r.week)).size > 1
+    : false;
+  const list = (scenarios: Result[][]) => (
+    <ol class="scen">
+      {scenarios.slice(0, all ? scenarios.length : SHOWN_SCENARIOS).map((results, k) => (
+        <li key={k}>
+          {results.map((r) => (
+            <ResultChip key={r.winner + r.loser + r.week} result={r} coming={props.coming} weeks={weeks} owner={props.owner} />
+          ))}
+        </li>
+      ))}
+    </ol>
+  );
+  const hidden = found
+    ? Math.max(0, found.sure.length - SHOWN_SCENARIOS) + found.onPoints.length
+    : 0;
+  const t = props.ties;
+
+  return (
+    <div class="dwhy">
+      {props.clinch?.playoffs === "clinched" && <p class="scenhead">In the playoffs whatever happens.</p>}
+      {props.clinch?.playoffs === "out" && <p class="scenhead">Out, whatever happens.</p>}
+      {found && found.sure.length > 0 && (
+        <>
+          <p class="scenhead">In if any of these happen</p>
+          {list(found.sure)}
+        </>
+      )}
+      {found && all && found.onPoints.length > 0 && (
+        <>
+          <p class="scenhead">In on points if</p>
+          {list(found.onPoints)}
+        </>
+      )}
+      {hidden > 0 && (
+        <button class="pill scenmore" onClick={() => setAll(!all)}>
+          {all ? "show fewer" : `show all ${found!.sure.length + found!.onPoints.length} ways in`}
+        </button>
+      )}
+      {found && !found.sure.length && found.onPoints.length > 0 && !all && (
+        <p class="scenhead">Only on points</p>
+      )}
+      {found && !found.sure.length && !found.onPoints.length && (
+        <p class="scenhead">No way in.</p>
+      )}
+      {!props.clinches?.worked && <p class="scenhead">Too many games left to list every way.</p>}
+      {found && found.onPoints.length > 0 && t && t.against.length > 0 && (
+        <p class="scenpts">
+          On points for {props.owner}{" "}
+          {t.against.slice(0, 3).map((a, k) => {
+            const gap = (props.pf.get(a.owner) ?? 0) - (props.pf.get(props.owner) ?? 0);
+
+            return (
+              <Fragment key={a.owner}>
+                {k > 0 && (k === Math.min(t.against.length, 3) - 1 ? " and " : ", ")}
+                {gap > 0 ? "trails " : "leads "}<b>{a.owner}</b> by {Math.abs(gap).toFixed(0)}
+              </Fragment>
+            );
+          })}
+          , so a points tie comes down to roughly that many over the games left.
+        </p>
+      )}
+      {t && (
+        <p class="scentie">
+          Tiebreaker at the line: in {pct(t.won)} · out {pct(t.lost)} of seasons
+          {t.by[0] && <>, mostly {deciderSays(t.by[0].by)}</>}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The ties that settle playoff spots across the simulated seasons, a row
+ * a team: how often it got in on one, how often it missed on one, and the
+ * tiebreaker that settled it most.
  */
 function TiesInSims(props: { odds: PlayoffOdds[]; mine: string; seasons: number }) {
   const shown = props.odds
     .filter((o) => o.ties && o.ties.won + o.ties.lost >= 0.005)
-    .sort((x, y) => Number(y.owner === props.mine) - Number(x.owner === props.mine)
-      || (y.ties!.won + y.ties!.lost) - (x.ties!.won + x.ties!.lost));
+    .sort((x, y) => (y.ties!.won + y.ties!.lost) - (x.ties!.won + x.ties!.lost));
 
   if (!shown.length) {
     return null;
   }
 
   return (
-    <div class="tiesnow">
-      <h3 class="wisub">tiebreakers in the simulations</h3>
-      <p class="hint">
-        Each of the {props.seasons.toLocaleString()} simulated seasons ranks its final table by
-        the league's tiebreakers. How often a team's playoff spot came down to one:
-      </p>
-      <ul>
-        {shown.map((o) => {
-          const t = o.ties!;
-          const parts = [
-            t.won >= 0.005 ? `in on a tiebreaker ${pct(t.won)}` : "",
-            t.lost >= 0.005 ? `out on one ${pct(t.lost)}` : "",
-          ].filter(Boolean);
-          const how = t.by.slice(0, 2).map((b) => `${deciderSays(b.by)} ${pct(b.share)}`);
-          const level = t.against.slice(0, 3).map((a) => a.owner);
-
-          return (
-            <li key={o.owner} class={o.owner === props.mine ? "mine" : ""}>
-              <b>{o.owner}</b>: {parts.join(", ")} of seasons
-              {how.length > 0 && <> · settled by {how.join(", ")}</>}
-              {level.length > 0 && <> · level with {level.join(", ")}</>}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-function Clinches({ clinches, mine }: { clinches: Clinching; mine: string }) {
-  const settled = (pick: (t: TeamClinch) => Standing | undefined, standing: Standing) =>
-    clinches.teams.filter((t) => pick(t) === standing).map((t) => t.owner);
-  const lines: [string, string][] = [
-    ["clinched a bye", settled((t) => t.bye, "clinched").join(", ")],
-    ["won the division", settled((t) => t.division, "clinched").join(", ")],
-    // a division winner is in already, and said so above
-    ["clinched a playoff spot", clinches.teams
-      .filter((t) => t.playoffs === "clinched" && t.division !== "clinched")
-      .map((t) => t.owner).join(", ")],
-    ["out of the playoffs", settled((t) => t.playoffs, "out").join(", ")],
-  ];
-  // your own first, then everybody else's in table order
-  const needs = [...clinches.teams]
-    .sort((a, b) => Number(b.owner === mine) - Number(a.owner === mine))
-    .flatMap((t) => t.needs.map((need) => ({ owner: t.owner, line: needsSays(t.owner, need) })));
-
-  return (
-    <div class="tiesnow">
-      <h3 class="wisub">clinching</h3>
-      <ul>
-        {lines.filter(([, who]) => who).map(([what, who]) => (
-          <li key={what}><b>{what}:</b> {who}</li>
-        ))}
-      </ul>
-      {needs.length > 0 && (
-        <>
-          <h3 class="wisub">this week</h3>
-          <ul>
-            {needs.map(({ owner, line }) => (
-              <li key={line} class={owner === mine ? "mine" : ""}>{line}</li>
-            ))}
-          </ul>
-        </>
-      )}
-      <p class="hint">
-        Every way the games left can go, ranked by the league's tiebreakers.
-        Where points could decide it, a team counts as in only if it would be
-        in however the points fall.
-      </p>
-    </div>
+    <section class="dtable tietable">
+      <div class="drow dhead">
+        <span>tiebreakers</span><span>in on</span><span>out on</span><span>mostly</span>
+      </div>
+      {shown.map((o) => (
+        <div key={o.owner} class={"drow" + (o.owner === props.mine ? " on" : "")}>
+          <span class="dname">{o.owner}</span>
+          <span>{o.ties!.won >= 0.005 ? pct(o.ties!.won) : "–"}</span>
+          <span>{o.ties!.lost >= 0.005 ? pct(o.ties!.lost) : "–"}</span>
+          <span class="dby">{o.ties!.by[0] ? deciderSays(o.ties!.by[0].by) : ""}</span>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -560,8 +770,51 @@ export function Stats(props: Props) {
    * last three weeks, when who you are likely to meet is the question,
    * and behind a tap before that.
    */
-  const [bracketAsked, setBracketOpen] = useState<boolean | null>(null);
-  const bracketOpen = bracketAsked ?? coming >= lastRegular - 2;
+  /** which of the tab's panes is showing, kept between visits */
+  const [pane, setPaneTo] = useState<Pane>(() => stored<Pane>("statsPane", "chances"));
+  const setPane = (next: Pane) => {
+    setPaneTo(next);
+    keep("statsPane", next);
+  };
+  /**
+   * Where a touch began, so a sideways swipe moves to the next pane. A
+   * touch on something that scrolls or slides sideways itself is left
+   * to it.
+   */
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const swipeFrom = (e: TouchEvent) => {
+    const on = e.target as HTMLElement | null;
+    const touch = e.touches[0];
+
+    swipe.current = touch && !on?.closest(".scroll, input, .picker, .wrows")
+      ? { x: touch.clientX, y: touch.clientY }
+      : null;
+  };
+  const swipeTo = (e: TouchEvent) => {
+    const from = swipe.current;
+    const touch = e.changedTouches[0];
+
+    swipe.current = null;
+
+    if (!from || !touch) {
+      return;
+    }
+
+    const dx = touch.clientX - from.x;
+    const dy = touch.clientY - from.y;
+
+    if (Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy)) {
+      return;
+    }
+
+    const order = PANES.map((p) => p.id).filter((id) => id !== "bracket" || Boolean(run?.games && rounds > 0));
+    const next = order[order.indexOf(pane) + (dx < 0 ? 1 : -1)];
+
+    if (next) {
+      tick();
+      setPane(next);
+    }
+  };
 
   useEffect(() => {
     setRulesNow(readRules(stored(rulesKey(league), null), league));
@@ -592,6 +845,18 @@ export function Stats(props: Props) {
   const overKey = (thisWeekAsItStands ?? []).filter((g) => g.final)
     .map((g) => `${g.a}|${g.b}|${g.points.join("|")}`).join(";");
   const over = useMemo(() => (thisWeekAsItStands ?? []).filter((g) => g.final), [overKey]);
+  /**
+   * For the ways in, a game under way that can no longer turn, by the
+   * odds, counts as over too: one side up sixty with a player left is
+   * not a result worth listing in every scenario.
+   */
+  const settledKey = (thisWeekAsItStands ?? [])
+    .filter((g) => g.final || (g.started && (g.odds >= 0.999 || g.odds <= 0.001)))
+    .map((g) => `${g.a}|${g.b}|${g.points.join("|")}`).join(";");
+  const settledNow = useMemo(() => (thisWeekAsItStands ?? [])
+    // as it stands: the side that can no longer lose is the side ahead
+    .filter((g) => g.final || (g.started && (g.odds >= 0.999 || g.odds <= 0.001))),
+  [settledKey]);
 
   useEffect(() => {
     setClinches(null);
@@ -604,11 +869,11 @@ export function Stats(props: Props) {
       table: setup.table, toCome: setup.toCome, playoffTeams: rules.teams,
       byes: rounds ? 2 ** rounds - Math.min(rules.teams, setup.table.length) : 0,
       rules, divisionOf, mostAGame: mostAGameFrom(season.map((t) => t.weekly)),
-      over,
+      over: settledNow,
     })), 50);
 
     return () => clearTimeout(soon);
-  }, [setup, rules, divisionOf, rounds, season, over]);
+  }, [setup, rules, divisionOf, rounds, season, settledNow]);
 
   const { byWeek, bracket } = useMemo(
     () => splitAtPlayoffs(weekly, coming, lastRegular, rounds),
@@ -679,11 +944,10 @@ export function Stats(props: Props) {
    * scoring as projected. A trade still under review is a what-if until
    * it goes through, so this is the figure it is measured against.
    */
-  const today = useMemo(() => {
-    const as = playOut(new Map(), SEASONS, asProjected, thisWeekAsItStands);
-
-    return as?.odds.find((o) => o.owner === league.team)?.playoffs ?? null;
-  }, [setup, asProjected, league, thisWeekAsItStands, rules, divisionOf, decided]);
+  const baseline = useMemo(
+    () => playOut(new Map(), SEASONS, asProjected, thisWeekAsItStands),
+    [setup, asProjected, league, thisWeekAsItStands, rules, divisionOf, decided]);
+  const today = baseline?.odds.find((o) => o.owner === league.team)?.playoffs ?? null;
 
   /**
    * Your chance week by week as the tab would tell it if the season goes
@@ -760,6 +1024,35 @@ export function Stats(props: Props) {
     })
     : null;
   const ranked = now?.order ?? null;
+  // each team's record with this week's finished games in it
+  const recordsNow = new Map(season.map((t) => {
+    let { wins, losses, ties } = t;
+
+    for (const g of over) {
+      const at = g.a === t.owner ? 0 : g.b === t.owner ? 1 : -1;
+
+      if (at >= 0) {
+        const gap = at === 0 ? g.points[0] - g.points[1] : g.points[1] - g.points[0];
+
+        if (gap > 0) {
+          wins++;
+        } else if (gap < 0) {
+          losses++;
+        } else {
+          ties++;
+        }
+      }
+    }
+
+    return [t.owner, { wins, losses, ties }];
+  }));
+  // each team's points for with this week's games as they stand
+  const pfNow = new Map(season.map((t) => {
+    const g = (thisWeekAsItStands ?? []).find((x) => x.a === t.owner || x.b === t.owner);
+    const extra = g ? g.points[g.a === t.owner ? 0 : 1] : 0;
+
+    return [t.owner, t.pf + extra];
+  }));
   const placed = ranked
     ? ranked.flatMap((owner) => season.filter((t) => t.owner === owner))
     : [...season].sort((a, b) => (b.wins + b.ties / 2) - (a.wins + a.ties / 2) || b.pf - a.pf);
@@ -789,60 +1082,19 @@ export function Stats(props: Props) {
     return null;
   });
 
+  const shownPane: Pane = pane === "bracket" && !(run?.games && rounds > 0) ? "chances" : pane;
+
   return (
     <>
-      {me && (
-        <section class="statcard" aria-label="your season">
-          <div class="shead">
-            <b>{league.team}</b>
-            <span>
-              {recordSays(me)} · {ordinal(placed.findIndex((t) => t.owner === me.owner) + 1)}
-            </span>
-          </div>
-          <div class="tiles">
-            {myOdds && (
-              <Tile
-                label="playoff chance"
-                value={pct(myOdds.playoffs)}
-                {...(run?.ifWin != null && run.ifLose != null
-                  ? { note: `${inWhatIf ? "what if · " : ""}win ${pct(run.ifWin)} · lose ${pct(run.ifLose)}` }
-                  : inWhatIf ? { note: "what if" } : {})}
-              />
-            )}
-            {myOdds?.division !== undefined && (
-              <Tile label="division title" value={pct(myOdds.division)} />
-            )}
-            <Tile
-              label="all-play"
-              value={pct(winShare(me.allWins, me.allLosses, me.allTies))}
-              note={recordSays({ wins: me.allWins, losses: me.allLosses, ties: me.allTies })}
-            />
-            <Tile
-              label="points for"
-              value={pts(me.pf)}
-              note={`${ordinal(rankOf(season, me.owner, (t) => t.pf))} most`}
-            />
-            <Tile
-              label="points against"
-              value={pts(me.pa)}
-              note={`${ordinal(rankOf(season, me.owner, (t) => t.pa))} most`}
-            />
-            <Tile
-              label="luck"
-              value={(luckOf(me) >= 0 ? "+" : "") + luckOf(me).toFixed(1) + " wins"}
-            />
-            <Tile
-              label="start efficiency"
-              value={me.best > 0 ? pct(me.started / me.best) : "–"}
-              note={`${pts(me.best - me.started)} pts benched`}
-            />
-          </div>
-        </section>
-      )}
 
       {run && (
-        <div class="scols rhythm">
-          <div class="srace rhythm">
+        <PaneTabs pane={shownPane} onPane={setPane} hasBracket={Boolean(run.games && rounds > 0)} />
+      )}
+
+      <div class="spanes" onTouchStart={swipeFrom} onTouchEnd={swipeTo}>
+      {run && shownPane === "chances" && (
+        <div class="srace rhythm">
+
           {/* every table here goes to the league chat as a picture, since
               the playoff race is the one thing the whole league argues over */}
           <div class="sectionhead">
@@ -852,10 +1104,10 @@ export function Stats(props: Props) {
             </h2>
             <div class="headbtns">
             <button
-              class="textbtn" aria-expanded={showRules}
+              class="pill" aria-expanded={showRules}
               onClick={() => setShowRules((was) => !was)}
             >
-              rules
+              playoff rules
             </button>
             <ShareButton
               label="share"
@@ -895,6 +1147,27 @@ export function Stats(props: Props) {
               onDone={() => setShowRules(false)}
             />
           )}
+          {/* Sleeper does not say how a league breaks ties, so where nobody
+              has set them the odds go by points for alone, which is seldom
+              how a league with divisions does it: say so, with the fix a tap away */}
+          {divisionCount > 1 && !isNflStyle(rules) && !rules.wildTies && !showRules && (
+            <div class="tieprompt">
+              <p>
+                Ties are broken by <b>{rules.ties.map((t) => TIE_SAYS[t]).join(", ") || "a coin"}</b>.
+                Sleeper doesn't share a league's tiebreakers, so set yours.
+              </p>
+              <div class="tiebtns">
+                <button
+                  class="act"
+                  onClick={() => setRules({ ...rules, divisions: true, ties: [...NFL_DIVISION], wildTies: [...NFL_WILD] })}
+                >
+                  Use NFL-style tiebreakers
+                </button>
+                <button class="pill" onClick={() => setShowRules(true)}>Set them by hand</button>
+              </div>
+              <p class="rsrc">{NFL_SAYS}</p>
+            </div>
+          )}
           {/* a pending trade counts without anybody asking, so the table
               says what it includes and how to change it */}
           {inWhatIf && (
@@ -902,8 +1175,7 @@ export function Stats(props: Props) {
               includes {whatIfSays(league, props.whatIf)}{" "}
               <button
                 class="textbtn"
-                onClick={() => document.getElementById("whatif")
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                onClick={() => setPane("whatif")}
               >
                 change
               </button>
@@ -952,34 +1224,38 @@ export function Stats(props: Props) {
           <p class="hint onote" title={HOW_ODDS_WORK_IN_FULL}>
             {SEASONS.toLocaleString()} simulated seasons. {HOW_ODDS_WORK}
           </p>
+        </div>
+      )}
+
+      {run && shownPane === "standings" && (
+        <div class="sstand rhythm">
+          <DivisionTables
+            odds={run.odds}
+            divisions={league.divisions ?? []}
+            divisionOf={divisionOf}
+            records={recordsNow}
+            pf={pfNow}
+            clinches={clinches}
+            mine={league.team}
+            playoffTeams={playoffTeams}
+            rule={rulesSay(rules, divisionCount)}
+            coming={coming}
+          />
           {/* the ties that settled playoff spots in the simulated seasons,
               on their final records, picks included */}
           <TiesInSims odds={run.odds} mine={league.team} seasons={SEASONS} />
-          {clinches?.worked && <Clinches clinches={clinches} mine={league.team} />}
-          </div>
+        </div>
+      )}
 
-          {run.games && rounds > 0 && (
-            <div class="sbracket rhythm">
-              <button
-                class="fold" aria-expanded={bracketOpen}
-                onClick={() => setBracketOpen(!bracketOpen)}
-              >
-                <h2>
-                  the bracket
-                  {inWhatIf && <span class="tag">what if</span>}
-                </h2>
-                <svg
-                  class={"chev" + (bracketOpen ? " open" : "")}
-                  viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"
-                >
-                  <path
-                    d="M4 6l4 4 4-4" fill="none" stroke="currentColor"
-                    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
-                  />
-                </svg>
-              </button>
-              {bracketOpen && (
-                <Bracket
+      {run && shownPane === "bracket" && run.games && rounds > 0 && (
+        <div class="sbracket rhythm">
+          <div class="sectionhead">
+            <h2>
+              the bracket
+              {inWhatIf && <span class="tag">what if</span>}
+            </h2>
+          </div>
+          <Bracket
                   odds={run.odds}
                   games={run.games}
                   rounds={rounds}
@@ -987,11 +1263,12 @@ export function Stats(props: Props) {
                   reseed={Boolean(rules.reseed)}
                   mine={league.team}
                 />
-              )}
-            </div>
-          )}
+        </div>
+      )}
 
-          {setup && path && path.cols.length > 0 && (
+      {run && shownPane === "whatif" && (
+        <>
+          {setup && path && path.cols.length > 0 ? (
             <div class="swhatif rhythm" id="whatif">
               <div class="sectionhead">
                 <h2>what if</h2>
@@ -1001,40 +1278,9 @@ export function Stats(props: Props) {
                   </button>
                 )}
               </div>
-              {run && inWhatIf && (
-                <WhatNow
-                  chance={run.odds.find((o) => o.owner === league.team)?.playoffs ?? 0}
-                  today={today}
-                />
+              {run && (
+                <Moves odds={run.odds} baseline={baseline} mine={league.team} picked={inWhatIf} />
               )}
-              <PathChart
-                now={path.now}
-                path={path.cols}
-                coming={coming}
-                marks={marks}
-              />
-              <h3 class="wisub">trades</h3>
-              <WhatIfTrades
-                league={league}
-                whatIf={props.whatIf}
-                onEdit={props.onWeighTrade}
-                onAdd={props.onWeighTrade ? () => props.onWeighTrade!() : undefined}
-              />
-              <h3 class="wisub">your scoring</h3>
-              <label class="nudge">
-                <span>
-                  vs projection{" "}
-                  <b>{nudge > 0 ? "+" : ""}{Math.round(nudge * 100)}%</b>
-                </span>
-                <input
-                  type="range" min={-20} max={20} step={5}
-                  value={Math.round(nudge * 100)}
-                  onInput={(e) => {
-                    tick();
-                    setNudge(Number(e.currentTarget.value) / 100);
-                  }}
-                />
-              </label>
               <h3 class="wisub">pick results</h3>
               <Picker
                 toCome={setup.toCome}
@@ -1071,11 +1317,89 @@ export function Stats(props: Props) {
                   onScenario({ ...scenario, results: next });
                 }}
               />
+              <PathChart
+                now={path.now}
+                path={path.cols}
+                coming={coming}
+                marks={marks}
+              />
+              <h3 class="wisub">trades</h3>
+              <WhatIfTrades
+                league={league}
+                whatIf={props.whatIf}
+                onEdit={props.onWeighTrade}
+                onAdd={props.onWeighTrade ? () => props.onWeighTrade!() : undefined}
+              />
+              <h3 class="wisub">your scoring</h3>
+              <label class="nudge">
+                <span>
+                  vs projection{" "}
+                  <b>{nudge > 0 ? "+" : ""}{Math.round(nudge * 100)}%</b>
+                </span>
+                <input
+                  type="range" min={-20} max={20} step={5}
+                  value={Math.round(nudge * 100)}
+                  onInput={(e) => {
+                    tick();
+                    setNudge(Number(e.currentTarget.value) / 100);
+                  }}
+                />
+              </label>
             </div>
-          )}
-        </div>
+          ) : <p class="hint">Nothing left to pick.</p>}
+        </>
       )}
 
+      {shownPane === "teams" && (
+        <>
+      {me && (
+        <section class="statcard" aria-label="your season">
+          <div class="shead">
+            <b>{league.team}</b>
+            <span>
+              {recordSays(me)} · {ordinal(placed.findIndex((t) => t.owner === me.owner) + 1)}
+            </span>
+          </div>
+          <div class="tiles">
+            {myOdds && (
+              <Tile
+                label="playoff chance"
+                value={pct(myOdds.playoffs)}
+                {...(run?.ifWin != null && run.ifLose != null
+                  ? { note: `${inWhatIf ? "what if · " : ""}win ${pct(run.ifWin)} · lose ${pct(run.ifLose)}` }
+                  : inWhatIf ? { note: "what if" } : {})}
+              />
+            )}
+            {myOdds?.division !== undefined && (
+              <Tile label="division title" value={pct(myOdds.division)} />
+            )}
+            <Tile
+              label="all-play"
+              value={pct(winShare(me.allWins, me.allLosses, me.allTies))}
+              note={recordSays({ wins: me.allWins, losses: me.allLosses, ties: me.allTies })}
+            />
+            <Tile
+              label="points for"
+              value={pts(me.pf)}
+              note={`${ordinal(rankOf(season, me.owner, (t) => t.pf))} most`}
+            />
+            <Tile
+              label="points against"
+              value={pts(me.pa)}
+              note={`${ordinal(rankOf(season, me.owner, (t) => t.pa))} most`}
+            />
+            <Tile
+              label="luck"
+              value={(luckOf(me) >= 0 ? "+" : "") + luckOf(me).toFixed(1) + " wins"}
+            />
+            <Tile
+              label="start efficiency"
+              value={me.best > 0 ? pct(me.started / me.best) : "–"}
+              note={`${pts(me.best - me.started)} pts benched`}
+            />
+          </div>
+        </section>
+      )}
       {mineOf.some(Boolean) && (
         <>
           <h2>your weeks</h2>
@@ -1134,6 +1458,9 @@ export function Stats(props: Props) {
           </div>
         </>
       )}
+        </>
+      )}
+      </div>
     </>
   );
 }
