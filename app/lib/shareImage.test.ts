@@ -93,6 +93,25 @@ describe("layoutWeek", () => {
     expect(same.cards[0]!.sides[0]!.owner).toBe(null);
   });
 
+  it("shows a week still to come as projected, not as 0 to 0", () => {
+    const later = layoutWeek({
+      league: "Dynasty Warriors",
+      week: 14,
+      ahead: true,
+      games: [game(["Team Rocket", 0, 120.25, 0.63], ["Gronk Life", 0, 110.4, 0.37])],
+    });
+    const said = textOf(later);
+
+    expect(later.subtitle).toBe("week 14, projected");
+    expect(later.cards[0]!.sides.map((s) => s.points)).toEqual(["120.25", "110.40"]);
+    expect(later.cards[0]!.sides.map((s) => s.projected))
+      .toEqual(["projected", "projected"]);
+    expect(said).not.toContain("0.00");
+    expect(said).toContain("63%");
+    expect(layoutGame("Dynasty Warriors", 14, week.games[0]!, true).subtitle)
+      .toBe("week 14, projected");
+  });
+
   it("gives an empty week a header and a footer and no cards", () => {
     const empty = layoutWeek({ league: "Dynasty Warriors", week: 3, games: [] });
 

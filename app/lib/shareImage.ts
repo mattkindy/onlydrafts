@@ -51,6 +51,12 @@ export interface ShareWeek {
   league: string;
   week: number;
   games: ShareGame[];
+  /**
+   * A week still to come: nobody has scored, so the big figure is the
+   * projection and the subtitle says so, where 0.00 against 0.00 read
+   * as a final score.
+   */
+  ahead?: boolean | undefined;
 }
 
 /** what the app calls itself, the same word the nav shows */
@@ -114,12 +120,14 @@ export function pctPairText(odds: number): [string, string] {
   return wholePair(odds).map((n) => n + "%") as [string, string];
 }
 
-function sideText(side: ShareSide, odds: string, favoured: boolean): SideText {
+function sideText(
+  side: ShareSide, odds: string, favoured: boolean, ahead: boolean,
+): SideText {
   return {
     name: side.name,
     owner: side.owner && side.owner !== side.name ? side.owner : null,
-    points: scoredSays(side.points),
-    projected: scoredSays(side.projected) + " proj",
+    points: scoredSays(ahead ? side.projected : side.points),
+    projected: ahead ? "projected" : scoredSays(side.projected) + " proj",
     odds,
     favoured,
   };
@@ -141,8 +149,8 @@ export function layoutWeek(week: ShareWeek): Layout {
       y,
       height,
       sides: [
-        sideText(home, homeOdds, home.odds > away.odds),
-        sideText(away, awayOdds, away.odds > home.odds),
+        sideText(home, homeOdds, home.odds > away.odds, Boolean(week.ahead)),
+        sideText(away, awayOdds, away.odds > home.odds, Boolean(week.ahead)),
       ],
       fill: Math.min(1, Math.max(0, home.odds)),
     };
@@ -156,7 +164,7 @@ export function layoutWeek(week: ShareWeek): Layout {
     width: WIDTH,
     height: y - (cards.length ? CARD_GAP : 0) + FOOT,
     title: week.league,
-    subtitle: "week " + week.week,
+    subtitle: "week " + week.week + (week.ahead ? ", projected" : ""),
     footer: SITE,
     cards,
   };
@@ -164,9 +172,9 @@ export function layoutWeek(week: ShareWeek): Layout {
 
 /** one game on its own, so a single card shares the same way a week does */
 export function layoutGame(
-  league: string, week: number, game: ShareGame,
+  league: string, week: number, game: ShareGame, ahead?: boolean,
 ): Layout {
-  return layoutWeek({ league, week, games: [game] });
+  return layoutWeek({ league, week, games: [game], ahead });
 }
 
 /** every word the picture shows, in reading order, for tests */
