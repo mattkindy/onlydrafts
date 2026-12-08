@@ -1822,7 +1822,12 @@
    * to read as small type on the light ground.
    */
   .overtime { margin-bottom: var(--s5); }
-  .overtime h2 { margin-bottom: 0; }
+  /* the season pane's headings with their share buttons at the end,
+     as the other panes have them */
+  .spanes > div.sectionhead, .overtime > div.sectionhead { display: flex;
+    align-items: center; justify-content: space-between; gap: var(--s3);
+    margin: var(--s4) 0 calc(var(--s1) * -1); }
+  .overtime > div.sectionhead { margin-bottom: 0; }
   .overtime > .hint { margin: var(--s1) 0 var(--s2); }
   .overtime .otpick { margin-bottom: var(--s1); }
   /* a followed team's colour, which its chip, line, dots and readout take */

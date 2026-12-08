@@ -8,7 +8,8 @@
  * with, and the rest are grey lines behind them. Tapping a name above
  * the charts follows that team in all three, or drops it; tapping a grey
  * line follows its team. Tapping or dragging across a chart reads its
- * week out under it, for every team followed.
+ * week out under it, for every team followed. The share button makes a
+ * picture of the charts as they stand, for the league chat.
  */
 
 import { Fragment } from "preact";
@@ -24,7 +25,9 @@ import {
 } from "../lib/seasonOverTime.ts";
 import { REPLAY_DRAWS, replayAsks, useChanceByWeek } from "../lib/seasonReplay.ts";
 import type { PlayoffOdds, Strength } from "../lib/seasonStats.ts";
+import { layoutSeasonCharts, shareSeasonCharts } from "../lib/shareSeason.ts";
 import { pct } from "./Advice.tsx";
+import { ShareButton } from "./ShareButton.tsx";
 import { ordinal } from "./Standings.tsx";
 
 /** the chart's box, in the units its drawing uses, and the room round the plot */
@@ -479,9 +482,36 @@ export function SeasonCharts(props: Props) {
     return chart.lines ? [{ chart, lines: chart.lines, at, readout: readoutAt(chart, chart.lines, at, followed) }] : [];
   });
 
+  /**
+   * The charts as a picture for the league chat, from the lines already
+   * drawn and the weeks already read out, so nothing is played out again
+   * and the picture is ready at once.
+   */
+  const sharePicture = () => shareSeasonCharts(layoutSeasonCharts({
+    league: league.name,
+    week: played[played.length - 1]!.week,
+    followed,
+    charts: drawn.map(({ chart, lines, at, readout }) => ({
+      title: chart.title,
+      hint: chart.hint,
+      up: chart.up,
+      across: chart.across,
+      ticks: chart.cols.map((c, i) => (namedCol(chart.cols.length, i) ? c.tick : "")),
+      lines,
+      lo: chart.scale.lo,
+      hi: chart.scale.hi,
+      marks: chart.scale.marks.map((m) => ({ at: m, text: chart.mark(m) })),
+      at,
+      readout,
+    })),
+  }));
+
   return (
     <section class="overtime" aria-label="every team, week by week">
-      <h2>week by week</h2>
+      <div class="sectionhead">
+        <h2>week by week</h2>
+        <ShareButton label="share" onShare={sharePicture} />
+      </div>
       <p class="hint" aria-live="polite">
         {full
           ? `${MOST_FOLLOWED} at once is the most. Tap one you follow to drop it.`

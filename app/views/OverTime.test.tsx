@@ -1,11 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 
 import type { PlayoffRules } from "../lib/playoffRules.ts";
 import type { League, Matchup } from "../lib/providers.ts";
 import type { PlayoffOdds, Strength } from "../lib/seasonStats.ts";
+import { seasonChartsText, shareSeasonCharts, type SeasonPicture } from "../lib/shareSeason.ts";
 import { nameWidth, pointsScale, SeasonCharts, shortName } from "./OverTime.tsx";
+
+// the picture is laid out from the page, and handing it to the phone is left out
+vi.mock("../lib/shareSeason.ts", async (real) => ({
+  ...await real<typeof import("../lib/shareSeason.ts")>(),
+  shareSeasonCharts: vi.fn(),
+}));
 
 const game = (a: string, pa: number, b: string, pb: number): Matchup => ({
   sides: [
@@ -172,6 +179,33 @@ describe("every team, week by week", () => {
 
     expect(readouts(into)[0]).toBe("wk 2 no team followed");
     expect(into.querySelector(".otname")).toBeNull();
+  });
+
+  it("shares the charts as the page shows them, the chance chart once it is drawn", async () => {
+    const into = drawn({ leagueId: "over-time-share" });
+    const share = vi.mocked(shareSeasonCharts);
+    const button = () => into.querySelector<HTMLButtonElement>(".overtime .sectionhead button.share")!;
+
+    tap(into, "ann");
+    share.mockClear();
+    act(() => button().click());
+
+    const first = share.mock.calls[0]![0] as SeasonPicture;
+
+    expect(first.subtitle).toBe("the season week by week, through week 2");
+    expect(first.charts.map((c) => c.title)).toEqual(["all-play record", "points a week"]);
+    expect(first.charts.map((c) => c.says.map((s) => s.parts.map((p) => p.text).join("").trim()).join(" ")))
+      .toEqual(readouts(into));
+    expect(first.charts[0]!.names.map((n) => n.text)).toEqual(["bo", "ann"]);
+
+    await settle();
+    act(() => button().click());
+
+    const second = share.mock.calls[1]![0] as SeasonPicture;
+
+    expect(second.charts.map((c) => c.title)).toEqual(["all-play record", "points a week", "playoff chance"]);
+    expect(seasonChartsText(second).join(" "))
+      .toContain("What each team's chance would have been after each week, with today's rosters.");
   });
 
   it("steps back a week with the arrow keys", () => {
