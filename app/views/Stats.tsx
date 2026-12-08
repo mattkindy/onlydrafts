@@ -676,10 +676,12 @@ function TeamScenarios(props: {
           , the teams those ways come down to points with.
         </p>
       )}
-      {t && (
+      {t && (t.won >= 0.005 || t.lost >= 0.005) && (
         <p class="scentie">
-          Tiebreaker at the line: in {pct(t.won)} · out {pct(t.lost)} of seasons
-          {t.by[0] && <>, mostly {deciderSays(t.by[0].by)}</>}
+          {t.won >= 0.005 && <>Won a tiebreak for a spot in {pct(t.won)} of seasons</>}
+          {t.won >= 0.005 && t.lost >= 0.005 && ", "}
+          {t.lost >= 0.005 && <>{t.won >= 0.005 ? "lost" : "Lost"} one in {pct(t.lost)}{t.won < 0.005 && " of seasons"}</>}
+          {t.by[0] && <>, mostly on {deciderSays(t.by[0].by)}</>}.
         </p>
       )}
     </div>
@@ -703,7 +705,7 @@ function TiesInSims(props: { odds: PlayoffOdds[]; mine: string; seasons: number 
   return (
     <section class="dtable tietable">
       <div class="drow dhead">
-        <span>tiebreakers</span><span>in on</span><span>out on</span><span>mostly</span>
+        <span>tiebreaks</span><span>won</span><span>lost</span><span>decided by</span>
       </div>
       {shown.map((o) => (
         <div key={o.owner} class={"drow" + (o.owner === props.mine ? " on" : "")}>
@@ -713,6 +715,10 @@ function TiesInSims(props: { odds: PlayoffOdds[]; mine: string; seasons: number 
           <span class="dby">{o.ties!.by[0] ? deciderSays(o.ties!.by[0].by) : ""}</span>
         </div>
       ))}
+      <p class="tiecap">
+        Share of simulated seasons a team ended level on record at the playoff
+        line and won or lost the tiebreaker for the spot.
+      </p>
     </section>
   );
 }

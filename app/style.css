@@ -1570,6 +1570,7 @@
   .dwhy .scentie { margin: var(--s2) 0 0; font-size: var(--t1); color: var(--faint); }
   .tietable .drow { grid-template-columns: minmax(0, 1fr) 3.2rem 3.2rem 7rem; cursor: default; }
   .tietable .dby { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tietable .tiecap { margin: var(--s2) 0 0; font-size: var(--t1); color: var(--faint); }
 
   /* every team's chance in the what-if, two columns of six, with its move */
   .moves { margin-bottom: var(--s3); }
