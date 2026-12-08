@@ -124,7 +124,7 @@ describe("what the trade says", () => {
   it("reads selling now for later the other way round", () => {
     const deal = { now: -0.03, theirs: 0.02, later: 80 };
 
-    expect(tradeVerdict({ ...deal, stage: "out of it" }).says).toBe("sells a lost season for later");
+    expect(tradeVerdict({ ...deal, stage: "out of it" }).says).toBe("trades a lost season for the future");
     expect(tradeVerdict({ ...deal, stage: "contender" }).tone).toBe("down");
   });
 

@@ -1213,8 +1213,8 @@ async function liveStatsFor(
   try {
     return await sleeperWeekStats(league.season, week, LIVE_STATS_FOR);
   } catch (e) {
-    console.warn("Sleeper's weekly stats did not come back, so this " +
-      "read uses its matchup figures with no stat lines.", e);
+    console.warn("Sleeper's weekly stats did not load, so this uses its " +
+      "matchup scores without stat lines.", e);
 
     return null;
   }

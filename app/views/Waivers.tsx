@@ -971,7 +971,7 @@ export function Waivers(props: Props) {
       {hidden > 0 && (
         <p class="hint" title={span === "week"
           ? "they add less than 1% to your win chance this week, or are " +
-            "too far down the list to be priced"
+            "too far down the list to check"
           : "they add less than 1% to your win chance, which is within " +
             "the noise of the simulation"}>
           {hidden} hidden

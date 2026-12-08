@@ -426,4 +426,4 @@ function decidedBy(notes: PlaceNote[], i: number, j: number): TieDecider | null 
 
 /** a tiebreaker as a few words */
 export const deciderSays = (by: TieDecider) =>
-  by === "coin" ? "a coin flip" : by === "division rank" ? "division rank" : STEP_SAYS[by];
+  by === "coin" ? "a coin flip" : by === "division rank" ? "division standing" : STEP_SAYS[by];

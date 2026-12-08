@@ -110,15 +110,16 @@ const COPY: Record<View, [string, string, string]> = {
   stats: [
     "Stats",
     "",
-    "All-play is the share of games you would win playing every team every week. " +
-    "Luck is your wins over what that share earns you. Start efficiency is what your " +
-    "starters scored over the most your roster could have. Playoff chances play the " +
-    "rest of the regular season out 5,000 times: each team scores around what its " +
-    "roster projects to start, moved halfway toward how well it sets its lineups, and " +
-    "this week's games go by their live odds. In what if, tap a team to have it win, or the v between them for a tie; " +
-    "the solid line is your chance week by week as picked, the bands where it is " +
-    "likely to sit. Rules sets how your league seeds: how many get in, divisions " +
-    "and wild cards, and the tiebreakers in the order you tap them.",
+    "All-play is the share of games you would win if you played every team every week. " +
+    "Luck is your actual wins minus what that share would give you. Start efficiency " +
+    "is what your starters scored as a share of the most your roster could have scored. " +
+    "Playoff chances come from playing the rest of the season 5,000 times. Each team " +
+    "scores around what its best lineup projects, adjusted for how well its manager " +
+    "actually sets lineups, and this week's games use their live odds. In what if, tap " +
+    "a team to make it win, or the v between two teams for a tie. The solid line is your " +
+    "chance week by week with your picks, and the shaded band is where it will likely " +
+    "land. Rules sets how your playoffs work: how many teams get in, divisions and wild " +
+    "cards, and the tiebreakers in the order you tap them.",
   ],
   draft: [
     "Draft",

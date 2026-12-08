@@ -634,8 +634,8 @@ function TeamScenarios(props: {
 
   return (
     <div class="dwhy">
-      {props.clinch?.playoffs === "clinched" && <p class="scenhead">In the playoffs whatever happens.</p>}
-      {props.clinch?.playoffs === "out" && <p class="scenhead">Out, whatever happens.</p>}
+      {props.clinch?.playoffs === "clinched" && <p class="scenhead">In the playoffs no matter what.</p>}
+      {props.clinch?.playoffs === "out" && <p class="scenhead">Out of the playoffs no matter what.</p>}
       {found && found.sure.length > 0 && (
         <>
           <p class="scenhead">In if any of these happen</p>
@@ -644,7 +644,7 @@ function TeamScenarios(props: {
       )}
       {found && all && found.onPoints.length > 0 && (
         <>
-          <p class="scenhead">In on points if</p>
+          <p class="scenhead">In if these happen and you win on points</p>
           {list(found.onPoints)}
         </>
       )}
@@ -654,15 +654,15 @@ function TeamScenarios(props: {
         </button>
       )}
       {found && !found.sure.length && found.onPoints.length > 0 && !all && (
-        <p class="scenhead">Only on points</p>
+        <p class="scenhead">Only in by winning on points</p>
       )}
       {found && !found.sure.length && !found.onPoints.length && (
         <p class="scenhead">No way in.</p>
       )}
-      {!props.clinches?.worked && <p class="scenhead">Too many games left to list every way.</p>}
+      {!props.clinches?.worked && <p class="scenhead">Too many games left to list every scenario.</p>}
       {found && found.onPoints.length > 0 && found.pointsWith.length > 0 && (
         <p class="scenpts">
-          On points for {props.owner}{" "}
+          If it comes down to points, {props.owner}{" "}
           {found.pointsWith.slice(0, 3).map((rival, k) => {
             const gap = (props.pf.get(rival) ?? 0) - (props.pf.get(props.owner) ?? 0);
 
@@ -673,7 +673,7 @@ function TeamScenarios(props: {
               </Fragment>
             );
           })}
-          , the teams those ways come down to points with.
+          .
         </p>
       )}
       {t && (t.won >= 0.005 || t.lost >= 0.005) && (
@@ -716,8 +716,8 @@ function TiesInSims(props: { odds: PlayoffOdds[]; mine: string; seasons: number 
         </div>
       ))}
       <p class="tiecap">
-        Share of simulated seasons a team ended level on record at the playoff
-        line and won or lost the tiebreaker for the spot.
+        How often each team tied for a playoff spot and won or lost the
+        tiebreaker, over {props.seasons.toLocaleString()} simulated seasons.
       </p>
     </section>
   );
@@ -1224,7 +1224,7 @@ export function Stats(props: Props) {
                 <span /><span /><span class="ospace" />
                 <b title="how often the team makes the playoffs">playoffs</b>
                 {hasBye && <b title="how often the team is a top seed and sits out the first round">bye</b>}
-                <b title="how often the team wins the playoffs, played a round a week with whoever is fit by then">title</b>
+                <b title="how often the team wins the title">title</b>
               </div>
             )}
             {[...run.odds].sort((a, b) => b.playoffs - a.playoffs || b.wins - a.wins)

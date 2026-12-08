@@ -119,7 +119,7 @@ function StarterCell(
     : `projected ${scoredSays(onCourse!)}` +
       (line && playing ? ` against ${line.blend.toFixed(1)} pregame` : "") +
       `, ${toCome.toFixed(1)} still to come` +
-      (simmed ? ", from the simulation" : line?.stock ? ", a stock week" : "") +
+      (simmed ? ", from the simulation" : line?.stock ? ", no projection so a typical week at his position" : "") +
       (hurtSays ? `, ${hurtSays}` : "");
 
   return (

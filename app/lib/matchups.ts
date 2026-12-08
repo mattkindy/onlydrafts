@@ -595,7 +595,7 @@ export function withEspnFilling(
   // another week's games would price this week's starters by the wrong
   // clock, so ESPN, which is asked by week, has the whole week instead
   if (espn.length && !sameWeekAs(own, espn)) {
-    sayOnce("the league's feed answered for another week, so ESPN's scoreboard stands in");
+    sayOnce("the league sent scores for a different week, so these come from ESPN's scoreboard");
 
     return espn;
   }
@@ -606,7 +606,7 @@ export function withEspnFilling(
 
   if (missing.length && own.length) {
     sayOnce(`game state for ${missing.map((g) => g.away + "@" + g.home)
-      .join(", ")} comes from ESPN, since the league's feed could not say`);
+      .join(", ")} comes from ESPN, because the league's feed did not have it`);
   }
 
   return [...own, ...missing];
@@ -632,7 +632,7 @@ export async function gameStates(
   const [espn, own] = await Promise.all([
     espnWeek(season, week).catch((e: Error) => e),
     OWN_GAMES[provider](season, week).catch((e: Error) => {
-      sayOnce(`${provider}'s scores could not be read, so ESPN's stand in: ` +
+      sayOnce(`couldn't read ${provider}'s scores, so these come from ESPN: ` +
         e.message);
 
       return null;

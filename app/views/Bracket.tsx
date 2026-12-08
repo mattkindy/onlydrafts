@@ -141,7 +141,7 @@ export function Bracket({ odds, games, rounds, playoffTeams, reseed, mine }: {
       </div>
       {out.length > 0 && <p class="hint">Out in every season: {out.join(", ")}.</p>}
 
-      <h3>likeliest games</h3>
+      <h3>most likely matchups</h3>
       {games.map((round, r) => {
         const shown = round.filter((g) => g.share >= GAME_FLOOR).slice(0, SHOWN_GAMES);
 

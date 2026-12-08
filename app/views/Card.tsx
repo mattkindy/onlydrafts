@@ -287,7 +287,7 @@ function Facts({ p, teams, costs, aside, slim }: {
       {p.par && (
         <span
           class="f"
-          title="points over a replacement-level player across a season: the 80% range of his simulated seasons, with the median small"
+          title="season points above a replacement-level player: the range 80% of his simulated seasons fall in, and the middle one in small print"
         >
           <i>over a season</i>
           {p.par.low.toFixed(0)} to {p.par.high.toFixed(0)}
@@ -321,7 +321,7 @@ function Facts({ p, teams, costs, aside, slim }: {
         Math.abs(p.ownVor - p.vor) >= 10 && (
         <span
           class="f"
-          title="his value over a season from his projection alone, before draft position and the simulation are mixed in. The big number is the value of a pick where we rank him."
+          title="his season value from his projection alone, leaving out where he is drafted and the simulation. The big number is what a pick at our ranking of him is worth."
         >
           <i>proj only</i>{p.ownVor.toFixed(0)}
         </span>

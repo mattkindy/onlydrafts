@@ -221,18 +221,18 @@ export function tradeVerdict(input: {
 
   if (a > 0 && later < -0.5) {
     return stage === "contender"
-      ? { says: "buys a title shot with later", tone: "up" }
+      ? { says: "spends future value on a title shot", tone: "up" }
       : stage === "bubble" || stage === null
         ? { says: "wins now, costs later", tone: "flat" }
-        : { says: "costs later for a long shot", tone: "down" };
+        : { says: "spends future value on a long shot", tone: "down" };
   }
 
   if (a < 0 && later > 0.5) {
     return stage === "contender"
-      ? { says: "costs your title shot for later", tone: "down" }
+      ? { says: "gives up your title shot for the future", tone: "down" }
       : stage === "bubble" || stage === null
         ? { says: "costs now, pays later", tone: "flat" }
-        : { says: "sells a lost season for later", tone: "up" };
+        : { says: "trades a lost season for the future", tone: "up" };
   }
 
   if (a > 0 && b >= 0) {
