@@ -4,6 +4,7 @@ import {
   drawDefenceWeeks,
   drawnQuantile,
   payDefence,
+  probit,
   projectDefenceWeek,
   STANDARD_DEFENCE_PAYS,
   type DefenceWeekRead,
@@ -71,6 +72,26 @@ describe("projectDefenceWeek", () => {
     expect(drawnQuantile(weeks, 0.9)).toBeGreaterThan(line.paid);
     expect(drawDefenceWeeks(line.parts, STANDARD_DEFENCE_PAYS, 7))
       .toEqual(weeks);
+  });
+
+  it("draws more sacks and takeaways on the days it allows fewer points", () => {
+    const line = projectDefenceWeek(cold);
+    const linked = drawDefenceWeeks(line.parts, STANDARD_DEFENCE_PAYS, 7, 20000);
+    const apart = drawDefenceWeeks(line.parts, STANDARD_DEFENCE_PAYS, 7, 20000, {});
+    const average = (xs: number[]) => xs.reduce((sum, n) => sum + n, 0) / xs.length;
+    const spread = (xs: number[]) =>
+      drawnQuantile(xs, 0.9) - drawnQuantile(xs, 0.1);
+
+    // the link moves the counting parts with the bracket, so the average
+    // stays and the good days and the bad days both go further
+    expect(average(linked)).toBeCloseTo(average(apart), 0);
+    expect(spread(linked)).toBeGreaterThan(spread(apart) + 1);
+  });
+
+  it("turns a chance into the normal behind it", () => {
+    expect(probit(0.5)).toBeCloseTo(0, 9);
+    expect(probit(0.975)).toBeCloseTo(1.959964, 5);
+    expect(probit(0.001)).toBeCloseTo(-3.090232, 5);
   });
 
   it("leans on its own rates once it has games behind them", () => {

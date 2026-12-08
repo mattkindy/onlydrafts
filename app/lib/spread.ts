@@ -308,13 +308,60 @@ const DEFENCE_EVENTS = ["sack", "int", "fum_rec", "def_td", "safe", "blk_kick"];
 const BRACKETS = DEFENCE_BRACKETS;
 
 /**
+ * How a defence's counting stats move with the points it allows: the
+ * slope, per standard deviation the other side scored under or over the
+ * line, of each part's rate. The build draws with the same figures;
+ * `src/features/defenceWeek.ts` says where they come from.
+ */
+const DAY_LINK: Parts = {
+  sack: -0.22, int: -0.3, fum_rec: -0.27, def_td: -0.32,
+};
+
+/**
+ * The normal behind a chance, by Acklam's rational approximation, good
+ * to about a billionth. `normalQuantile` above is exact but too slow to
+ * call on every draw.
+ */
+export function probit(p: number): number {
+  const q = Math.min(1 - 1e-12, Math.max(1e-12, p));
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687,
+    138.357751867269, -30.66479806614716, 2.506628277459239];
+  const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866,
+    66.80131188771972, -13.28068155288572];
+  const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838,
+    -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996,
+    3.754408661907416];
+  const tail = (r: number) =>
+    (((((c[0]! * r + c[1]!) * r + c[2]!) * r + c[3]!) * r + c[4]!) * r + c[5]!) /
+    ((((d[0]! * r + d[1]!) * r + d[2]!) * r + d[3]!) * r + 1);
+
+  if (q < 0.02425) {
+    return tail(Math.sqrt(-2 * Math.log(q)));
+  }
+
+  if (q > 1 - 0.02425) {
+    return -tail(Math.sqrt(-2 * Math.log(1 - q)));
+  }
+
+  const r = q - 0.5;
+  const t = r * r;
+
+  return (((((a[0]! * t + a[1]!) * t + a[2]!) * t + a[3]!) * t + a[4]!) * t + a[5]!) * r /
+    (((((b[0]! * t + b[1]!) * t + b[2]!) * t + b[3]!) * t + b[4]!) * t + 1);
+}
+
+/**
  * A defence's weeks, built rather than read, because the board ships no
  * spread for one.
  *
- * Everything a defence is paid for is a rare event or a bracket. The
- * counts are drawn as rare events at the rate we expect, and how often
- * it held a side to each bracket already is a distribution over weeks,
- * so a week takes one bracket from it rather than a share of all seven.
+ * Everything a defence is paid for is a rare event or a bracket. How
+ * often it held a side to each bracket already is a distribution over
+ * weeks, so a week takes one bracket from it rather than a share of all
+ * seven, and where it landed says how good a day the defence had. The
+ * counts are then drawn as rare events at the rate we expect, moved by
+ * DAY_LINK for that day: a defence that holds a side well under the line
+ * tends to have the sacks and takeaways to go with it.
  *
  * A league that pays for more than the standard ladder (return yards,
  * fourth-down stops and the like) gets those from a real week that
@@ -333,13 +380,13 @@ export function defenceWeeks(
   for (let i = 0; i < draws; i++) {
     const week: Parts = {};
     let extra = 0;
-
-    for (const event of DEFENCE_EVENTS) {
-      week[event] = poisson(parts[event] ?? 0, rand);
-    }
+    // how far under or over the line the other side scored, in standard
+    // deviations, read off where the draw landed among the brackets
+    let day = 0;
 
     if (total > 0) {
-      let landed = rand() * total;
+      const spot = rand();
+      let landed = spot * total;
       let at = 0;
 
       while (at < BRACKETS.length - 1 && landed > weights[at]!) {
@@ -348,7 +395,15 @@ export function defenceWeeks(
       }
 
       week[BRACKETS[at]!] = 1;
+      day = probit(spot);
       extra = extras ? drawnExtra(BRACKETS[at]!, pays, rand) : 0;
+    }
+
+    for (const event of DEFENCE_EVENTS) {
+      const link = DAY_LINK[event] ?? 0;
+
+      week[event] = poisson(
+        (parts[event] ?? 0) * Math.exp(link * day - (link * link) / 2), rand);
     }
 
     out.push(payFor(week, pays) + extra);

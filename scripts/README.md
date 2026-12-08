@@ -62,8 +62,8 @@ says which: `walkBandEval.ts`, `twoPointEval.ts`, `sourceCompare.ts`,
 `kickerSeasonEval.ts`, `kickerWeekEval.ts`, `walkVolumeEval.ts`,
 `injuryStatusEval.ts`, `outSpellEval.ts`, `weatherEval.ts`, `simAgreement.ts`,
 `bandSourceEval.ts`, `inSeasonRowsEval.ts`, `weeklyInteractionEval.ts`,
-`blowoutProbe.ts`, `seasonsAheadEval.ts`, `qbLineBiasEval.ts` and
-`defenceLeagueEval.ts`.
+`blowoutProbe.ts`, `seasonsAheadEval.ts`, `qbLineBiasEval.ts`,
+`defenceLeagueEval.ts` and `defenceLinkEval.ts`.
 `inSeasonScorecard.ts` scores the slates the site shipped this season
 against the box scores, and is worth running again as weeks come in.
 
@@ -5119,11 +5119,10 @@ the range against the weeks     <floor    <q1    >q3  >ceil
 ```
 
 The level is right and the range is back around the middle. Its ends
-are still a little narrow, as they are under the standard ladder, and
-for the same reason: the parts are drawn as independent rare events. A
-floor and ceiling stretched 1.2 times their distance from the middle
-read 9.9% and 10.2%. That stretch would touch every league, so it is
-left for its own decision.
+were still a little narrow, as they were under the standard ladder,
+because the parts were drawn apart; the next section fixes that in the
+draw itself, and with it the range under this league's scoring reads
+10.7%, 23.5%, 28.3% and 10.2%.
 
 One thing the draw shows that a flat amount could not: return yards on
 their own barely widen the range. A side that scores more kicks off
@@ -5132,3 +5131,55 @@ bracket falls, and the two partly cancel. The Mildred league's range
 widens through its special teams scores and its steeper 14-20 and 28-34
 brackets.
 
+# A defence's sacks and takeaways move with the points it allows
+
+The defence range ran narrow at both ends under any scoring. That is a
+fault in the base stats or in how they are drawn, so `defenceLinkEval.ts`
+builds every defence week of 2024, 2025 and 2026 so far again, 1,472 of
+them, and sets each part against what happened.
+
+The averages are right: sacks 2.386 a game on the line against 2.377,
+takeaways and scores within a hundredth, and the points allowed land
+around the line with a spread of 8.98 where the line assumes 8.91. What
+is wrong is that the draw treated them as unrelated. In a game where the
+other side scores less than the line expected, the defence has more
+sacks and takeaways, partly because takeaways cost a side its points:
+
+```
+slope of each part on the points allowed against the line, per sd
+part       2024-25   2026 alone   swing against Poisson
+sack       -0.219     -0.119          1.37
+int        -0.298     -0.275          1.02
+fum_rec    -0.270     -0.125          1.00
+def_td     -0.318     -0.102          1.04
+safe       +0.082     +0.342          1.21   (too rare to read)
+blk_kick   +0.040     -0.435          0.93   (too rare to read)
+```
+
+Every slope that can be read has the same sign in the season it was not
+fitted on. So a week is now drawn bracket first, and where the draw
+landed among the brackets, as a normal deviate, moves each counting
+part's rate by `DAY_LINK` (the 2024-25 slopes) with its average kept.
+Safeties and blocked kicks stay on their own. Letting sacks swing more
+than a Poisson draw on top of the link changed nothing that could be
+seen, so it is not in.
+
+Where each real week landed in its drawn range, in tenths, under the
+standard ladder. Ten in each is right. Defence scores are whole numbers
+and a week often lands exactly on a quantile, which a count of weeks
+strictly under the floor misses, so a tie counts half on each side:
+
+```
+2024 and 2025         drawn apart  14.9 11.5  9.5  8.9  8.3  6.9  7.6  9.5  8.7 14.2
+                      with link    10.1  9.3 11.5  9.8  9.5  9.4  9.7 10.3  9.8 10.6
+2026, not fitted on   drawn apart  12.8 10.9  9.9  9.4  7.0  7.6  9.4  7.3 10.4 15.4
+                      with link     9.4  8.9  9.6 11.7  8.1  9.6 10.7  8.9 13.3  9.9
+```
+
+The variance of the drawn weeks goes from 15.0 to 22.8 on 2026, where
+the real weeks varied by 22.1. Under the Mildred league's own scoring,
+through the app's pricing, the 2026 weeks land at 10.7 9.6 9.1 11.0 11.0
+10.7 7.0 10.4 10.4 10.2 by tenths. No average moves, so the line, its
+error and its ordering of defences are as they were; only the floor,
+the quartiles and the ceiling change. Shipped on 8 December 2026, in the
+build's draw and the app's.

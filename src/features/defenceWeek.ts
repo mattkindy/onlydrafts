@@ -53,7 +53,7 @@ const PAID_PER_IMPLIED_AGAINST = -0.384;
 
 const ALLOWED_BASE = -2.6065;
 const ALLOWED_PER_IMPLIED = 1.1464;
-const ALLOWED_SPREAD = 8.9093;
+export const ALLOWED_SPREAD = 8.9093;
 
 /** what a defence counted a game across 2024 and 2025 */
 const LEAGUE_PARTS: Parts = {
@@ -154,6 +154,57 @@ function countingShape(read: DefenceWeekRead): Parts {
   return out;
 }
 
+/**
+ * How a defence's counting stats move with the points it allows. On a day
+ * it holds the other side a standard deviation under what the line
+ * expected, its sacks run about a fifth over its rate and its takeaways
+ * and scores about a quarter to a third over, and the other way on a bad
+ * day. Drawn apart, the weeks came out too narrow: the real weeks varied
+ * by 22 to 24 points squared where the draws allowed 15.
+ *
+ * Each figure is the slope of a Poisson fit of the part on how far the
+ * points allowed landed from the line, in standard deviations, over the
+ * 2024 and 2025 weeks. `scripts/defenceLinkEval.ts` fits them again and
+ * scores the range on 2026. Safeties and blocked kicks are too rare to
+ * show a link and are drawn on their own.
+ */
+export const DAY_LINK: Parts = {
+  sack: -0.22, int: -0.3, fum_rec: -0.27, def_td: -0.32,
+};
+
+/**
+ * The normal behind a chance, by Acklam's rational approximation, which
+ * is good to about a billionth: quick enough to call on every draw.
+ */
+export function probit(p: number): number {
+  const q = Math.min(1 - 1e-12, Math.max(1e-12, p));
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687,
+    138.357751867269, -30.66479806614716, 2.506628277459239];
+  const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866,
+    66.80131188771972, -13.28068155288572];
+  const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838,
+    -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996,
+    3.754408661907416];
+  const tail = (r: number) =>
+    (((((c[0]! * r + c[1]!) * r + c[2]!) * r + c[3]!) * r + c[4]!) * r + c[5]!) /
+    ((((d[0]! * r + d[1]!) * r + d[2]!) * r + d[3]!) * r + 1);
+
+  if (q < 0.02425) {
+    return tail(Math.sqrt(-2 * Math.log(q)));
+  }
+
+  if (q > 1 - 0.02425) {
+    return -tail(Math.sqrt(-2 * Math.log(1 - q)));
+  }
+
+  const r = q - 0.5;
+  const t = r * r;
+
+  return (((((a[0]! * t + a[1]!) * t + a[2]!) * t + a[3]!) * t + a[4]!) * t + a[5]!) * r /
+    (((((b[0]! * t + b[1]!) * t + b[2]!) * t + b[3]!) * t + b[4]!) * t + 1);
+}
+
 /** a name turned into a seed, so every defence draws its own weeks */
 export function seedOfName(name: string): number {
   let n = 2166136261;
@@ -167,13 +218,15 @@ export function seedOfName(name: string): number {
 
 /**
  * A week's worth of weeks, so a floor and a ceiling can be read off
- * them. Every part is a rare event drawn at the rate we expect, and the
- * bracket chances are a distribution, so a week takes one bracket from
- * them rather than a share of all seven. The start/sit view draws the
- * board's defence the same way.
+ * them. The bracket chances are a distribution, so a week takes one
+ * bracket from them rather than a share of all seven, and where in that
+ * distribution it landed says how good a day the defence had. Every
+ * counting part is then a rare event at the rate we expect, moved by
+ * DAY_LINK for that day, which leaves its average where it was. The
+ * start/sit view draws the board's defence the same way.
  */
 export function drawDefenceWeeks(
-  parts: Parts, pays: Parts, seed: number, draws = 2000,
+  parts: Parts, pays: Parts, seed: number, draws = 2000, link = DAY_LINK,
 ): number[] {
   const rand = seededRng(seed);
   const weights = BRACKETS.map(([at]) => parts[at] ?? 0);
@@ -182,13 +235,13 @@ export function drawDefenceWeeks(
 
   for (let i = 0; i < draws; i++) {
     const week: Parts = {};
-
-    for (const part of DEFENCE_PARTS) {
-      week[part] = poisson(parts[part] ?? 0, rand);
-    }
+    // how far under or over the line the other side scored, in standard
+    // deviations, read off where the draw landed among the brackets
+    let day = 0;
 
     if (total > 0) {
-      let landed = rand() * total;
+      const spot = rand();
+      let landed = spot * total;
       let at = 0;
 
       while (at < BRACKETS.length - 1 && landed > weights[at]!) {
@@ -197,6 +250,14 @@ export function drawDefenceWeeks(
       }
 
       week[BRACKETS[at]![0]] = 1;
+      day = probit(spot);
+    }
+
+    for (const part of DEFENCE_PARTS) {
+      const slope = link[part] ?? 0;
+
+      week[part] = poisson(
+        (parts[part] ?? 0) * Math.exp(slope * day - (slope * slope) / 2), rand);
     }
 
     out.push(payDefence(week, pays));

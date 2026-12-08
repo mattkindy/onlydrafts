@@ -103,6 +103,16 @@ describe("a defence's week drawn under a league's scoring", () => {
     expect(here.high - here.low).toBeGreaterThan(standard.high - standard.low);
   });
 
+  it("draws sacks and takeaways with the points allowed, keeping their average", () => {
+    const standard = defenceWeeks(pittsburgh, STANDARD_DEFENCE, "pit", 20000);
+    const average = standard.reduce((sum, n) => sum + n, 0) / standard.length;
+    const sorted = [...standard].sort((a, b) => a - b);
+
+    expect(average).toBeCloseTo(payFor(pittsburgh, STANDARD_DEFENCE), 0);
+    // drawn apart, this defence's 10th to 90th ran 2 to 13; linked, 1 to 15
+    expect(sorted[18000]! - sorted[2000]!).toBeGreaterThan(12);
+  });
+
   it("puts the extras into the board's season number for a defence", () => {
     const board = { name: "PIT", key: "pit", position: "DEF", simulated: pittsburgh } as Player;
 

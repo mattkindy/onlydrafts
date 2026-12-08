@@ -19,7 +19,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
-import { readSlate, slateUnder } from "../app/lib/slate.ts";
+import { readSlate, slateUnder, type SlateRow } from "../app/lib/slate.ts";
+import { STANDARD_DEFENCE } from "../app/lib/defenceExtras.ts";
+import { payFor } from "../app/lib/scoring.ts";
+import { defenceWeeks } from "../app/lib/spread.ts";
 import { loadGames } from "../src/data/nflverse.js";
 import { defenceSlateRows } from "./defenceRows.js";
 
@@ -290,6 +293,8 @@ for (const stretch of [1, 1.1, 1.2, 1.3]) {
  */
 const allGames = await loadGames();
 const priced = new Map<string, { blend: number; floor: number; q1: number; q3: number; ceiling: number }>();
+/** each row's drawn weeks under the league, centred as the app centres them */
+const drawnHere = new Map<string, number[]>();
 const drift: number[] = [];
 
 for (let w = 1; w <= WEEKS; w++) {
@@ -308,7 +313,15 @@ for (let w = 1; w <= WEEKS; w++) {
     season: SEASON, week: w, perCatch: league["rec"] ?? 0, players: built,
   }), league);
 
-  for (const row of slate.rows) {
+  for (const row of built) {
+    const parts = row.parts!;
+    const centre = row.average - payFor(parts, STANDARD_DEFENCE);
+
+    drawnHere.set(`${w}|${row.team}`,
+      defenceWeeks(parts, league, row.key).map((n) => n + centre));
+  }
+
+  for (const row of slate.rows as SlateRow[]) {
     priced.set(`${w}|${row.team}`, { ...row, q1: row.q1 ?? row.floor, q3: row.q3 ?? row.ceiling });
   }
 }
@@ -334,10 +347,17 @@ console.log(`  ${"the app, this league".padEnd(36)} ${share((r) => r.paid < app(
   ` ${share((r) => r.paid > app(r).q3).padStart(6)}` +
   ` ${share((r) => r.paid > app(r).ceiling).padStart(6)}`);
 
-for (const stretch of [1.1, 1.2, 1.3]) {
-  const under = inApp.filter((r) => r.paid < app(r).blend - (app(r).blend - app(r).floor) * stretch).length;
-  const over = inApp.filter((r) => r.paid > app(r).blend + (app(r).ceiling - app(r).blend) * stretch).length;
 
-  console.log(`  x${stretch.toFixed(1)}  under the floor ${(100 * under / inApp.length).toFixed(1)}%,` +
-    ` over the ceiling ${(100 * over / inApp.length).toFixed(1)}%`);
+// tenths: whole-number scores tie with a quantile often, so a tie counts half
+const tenthCounts = new Array<number>(10).fill(0);
+
+for (const r of inApp) {
+  const weeks = drawnHere.get(`${r.w}|${r.team}`)!;
+  const at = (weeks.filter((n) => n < r.paid).length +
+    weeks.filter((n) => n === r.paid).length / 2) / weeks.length;
+
+  tenthCounts[Math.min(9, Math.floor(at * 10))]!++;
 }
+
+console.log("\n  where the real week landed in the app's range, by tenths (10 each is right)");
+console.log("  " + tenthCounts.map((n) => (100 * n / inApp.length).toFixed(1).padStart(5)).join(""));
