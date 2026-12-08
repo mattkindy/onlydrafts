@@ -58,6 +58,12 @@ export const SITE = "onlydrafts";
 
 /** the export is a fixed width, so a phone and a laptop make the same picture */
 export const WIDTH = 1080;
+/**
+ * Pixels drawn per unit of layout: 1620 wide, sharp on a phone held
+ * close, with a little over half the pixels of drawing it twice over, so
+ * the PNG is quick to make on a phone.
+ */
+export const SHARE_SCALE = 1.5;
 export const PAD = 40;
 /** how far down the first thing under the header goes */
 export const HEAD = 168;
@@ -254,10 +260,10 @@ function drawSide(
  * with the middle left to whatever kind of picture this is.
  */
 export function drawPicture<P extends Picture>(
-  canvas: HTMLCanvasElement, layout: P, paint: Paint<P>, scale = 2,
+  canvas: HTMLCanvasElement, layout: P, paint: Paint<P>, scale = SHARE_SCALE,
 ) {
-  canvas.width = layout.width * scale;
-  canvas.height = layout.height * scale;
+  canvas.width = Math.round(layout.width * scale);
+  canvas.height = Math.round(layout.height * scale);
 
   const ctx = canvas.getContext("2d");
 
@@ -317,7 +323,7 @@ export function paintWeek(ctx: CanvasRenderingContext2D, layout: Layout) {
 }
 
 export function canvasFor<P extends Picture>(
-  layout: P, paint: Paint<P>, scale = 2,
+  layout: P, paint: Paint<P>, scale = SHARE_SCALE,
 ): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
 
@@ -326,17 +332,30 @@ export function canvasFor<P extends Picture>(
   return canvas;
 }
 
+/**
+ * The picture as a PNG. Encoded at once with toDataURL rather than with
+ * toBlob: Chrome runs toBlob's encoding in the page's idle time, and a
+ * page with a scoreboard ticking is seldom idle, so a share waited one to
+ * seven seconds for a picture that takes a few dozen milliseconds to
+ * encode. Waiting that long also costs the tap that opened the share
+ * sheet, which some phones then refuse to open.
+ */
 export function pngOf<P extends Picture>(
-  layout: P, paint: Paint<P>, scale = 2,
+  layout: P, paint: Paint<P>, scale = SHARE_SCALE,
 ): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvasFor(layout, paint, scale).toBlob(
-      (blob) => blob
-        ? resolve(blob)
-        : reject(new Error("the browser would not make a PNG")),
-      "image/png",
-    );
-  });
+  try {
+    const url = canvasFor(layout, paint, scale).toDataURL("image/png");
+    const bytes = atob(url.slice(url.indexOf(",") + 1));
+    const out = new Uint8Array(bytes.length);
+
+    for (let k = 0; k < bytes.length; k++) {
+      out[k] = bytes.charCodeAt(k);
+    }
+
+    return Promise.resolve(new Blob([out], { type: "image/png" }));
+  } catch (e) {
+    return Promise.reject(e instanceof Error ? e : new Error("the browser would not make a PNG"));
+  }
 }
 
 /** a file name the chat app will show, like onlydrafts-week-3.png */
