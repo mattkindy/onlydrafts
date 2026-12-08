@@ -483,6 +483,8 @@ export interface LiveGame {
   started: boolean;
   /** what each side's starters have scored so far, a then b */
   points: [number, number];
+  /** whether every starter on both sides has finished his game, so the score is the result */
+  final?: boolean;
 }
 
 /**
@@ -516,10 +518,13 @@ export function liveWeek(input: {
 
     const [pa, pb] = game.sides.map((side) =>
       side.starters.reduce((total, p) => total + p.points, 0));
+    // a starter with no game this week, on a bye or an empty slot, has nothing left to play
+    const final = started && game.sides.every((side) => side.starters.every((p) =>
+      (starterState(p, now.rows, now.states!, lines)?.where ?? "post") === "post"));
 
     return {
       a: game.sides[0].owner, b: game.sides[1].owner, odds: odds[0], projected, started,
-      points: [pa!, pb!],
+      points: [pa!, pb!], ...(final ? { final } : {}),
     };
   });
 }

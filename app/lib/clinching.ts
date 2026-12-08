@@ -19,7 +19,7 @@
  * is a clinch, rather than a likely one.
  */
 
-import type { SeedRow } from "./seasonStats.ts";
+import { withGames, type SeedRow } from "./seasonStats.ts";
 import { seedTable, type SeedRules } from "./tiebreaks.ts";
 
 /**
@@ -91,12 +91,21 @@ export function clinching(input: {
   divisionOf?: Map<string, number>;
   /** the most a team could score in one game, from `mostAGameFrom` */
   mostAGame: number;
+  /**
+   * The coming week's games already over, with their scores, which count
+   * as played rather than being tried both ways.
+   */
+  over?: { a: string; b: string; points: [number, number] }[];
 }): Clinching {
-  const owners = input.table.map((t) => t.owner);
+  // the games already over count as played, as they finished
+  const table0 = withGames(input.table, input.over ?? []);
+  const owners = table0.map((t) => t.owner);
   const n = owners.length;
   const at = new Map(owners.map((o, i) => [o, i]));
+  const done = (a: string, b: string) => input.over?.find((g) =>
+    (g.a === a && g.b === b) || (g.a === b && g.b === a));
   const games = input.toCome.flatMap((week, w) => week
-    .filter(([a, b]) => at.has(a) && at.has(b))
+    .filter(([a, b]) => at.has(a) && at.has(b) && !(w === 0 && done(a, b)))
     .map(([a, b]) => ({ a: at.get(a)!, b: at.get(b)!, week: w })));
 
   if (games.length > MOST_GAMES) {
@@ -113,16 +122,16 @@ export function clinching(input: {
     left[g.b]!++;
   }
 
-  const baseWins = input.table.map((t) => t.wins + t.ties / 2);
-  const basePf = input.table.map((t) => t.pf);
-  const basePa = input.table.map((t) => t.pa ?? 0);
-  const allWon = input.table.map((t) => (t.allWins ?? 0) + (t.allTies ?? 0) / 2);
-  const allGames = input.table.map((t) =>
+  const baseWins = table0.map((t) => t.wins + t.ties / 2);
+  const basePf = table0.map((t) => t.pf);
+  const basePa = table0.map((t) => t.pa ?? 0);
+  const allWon = table0.map((t) => (t.allWins ?? 0) + (t.allTies ?? 0) / 2);
+  const allGames = table0.map((t) =>
     (t.allWins ?? 0) + (t.allLosses ?? 0) + (t.allTies ?? 0));
   const basePairWon = new Float64Array(n * n);
   const basePairGames = new Float64Array(n * n);
 
-  input.table.forEach((t, i) => {
+  table0.forEach((t, i) => {
     for (const [them, record] of Object.entries(t.versus ?? {})) {
       const j = at.get(them);
 

@@ -82,6 +82,20 @@ describe("clinching", () => {
     expect(said(result)["cy"]).toContain("cy clinches the division with a win");
   });
 
+  it("counts a game this week that is already over as played, at its score", () => {
+    // cy has already beaten di: bo's loss can no longer be rescued by di
+    const result = clinching({
+      table, toCome: [[["ann", "bo"], ["cy", "di"]]], playoffTeams: 2, byes: 0,
+      rules: byPoints, mostAGame: 200, over: [{ a: "cy", b: "di", points: [120, 80] }],
+    });
+
+    expect(said(result)["bo"]).toEqual([
+      "bo clinches a playoff spot with a win",
+      "bo is out of the playoffs with a loss",
+    ]);
+    expect(result.teams.find((t) => t.owner === "di")!.playoffs).toBe("out");
+  });
+
   it("says nothing once too many games are left to try them all", () => {
     const week: [string, string][] = [["ann", "bo"], ["cy", "di"]];
 

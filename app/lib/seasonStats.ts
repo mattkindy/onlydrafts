@@ -442,6 +442,52 @@ const PLAIN_RULES: SeedRules = {
   seedBy: "wins", ties: ["pf"], divisions: false,
 };
 
+/** a game whose score is in, a's points then b's */
+export interface ScoredGame {
+  a: string;
+  b: string;
+  points: [number, number];
+}
+
+/**
+ * The table with some more games counted: the week being played's games
+ * that are over, or all of them as they stand. Each adds to the record,
+ * the points both ways and the two teams' record against each other.
+ */
+export function withGames(table: SeedRow[], games: ScoredGame[]): SeedRow[] {
+  if (!games.length) {
+    return table;
+  }
+
+  const rows = new Map(table.map((t) => [t.owner, { ...t, versus: { ...t.versus } }]));
+
+  for (const { a, b, points } of games) {
+    const ra = rows.get(a);
+    const rb = rows.get(b);
+
+    if (!ra || !rb) {
+      continue;
+    }
+
+    const share = points[0] > points[1] ? 1 : points[0] < points[1] ? 0 : 0.5;
+    const add = (row: SeedRow, them: string, won: number, scored: number, against: number) => {
+      row.wins += won === 1 ? 1 : 0;
+      row.ties += won === 0.5 ? 1 : 0;
+      row.pf += scored;
+      row.pa = (row.pa ?? 0) + against;
+
+      const had = row.versus![them] ?? { won: 0, games: 0 };
+
+      row.versus![them] = { won: had.won + won, games: had.games + 1 };
+    };
+
+    add(ra, b, share, points[0], points[1]);
+    add(rb, a, 1 - share, points[1], points[0]);
+  }
+
+  return table.map((t) => rows.get(t.owner)!);
+}
+
 /**
  * The table as it stands, ranked the league's way with its tiebreakers:
  * every team best first, and the teams that would make it if the season

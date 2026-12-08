@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import week12 from "../fixtures/standings-2026-week12.json";
-import { standingsNow, type SeedRow } from "./seasonStats.ts";
+import { standingsNow, withGames, type SeedRow } from "./seasonStats.ts";
 import type { Tiebreak } from "./playoffRules.ts";
 import { placeSays, seedTable, type SeedRules, type TableNumbers } from "./tiebreaks.ts";
 
@@ -248,5 +248,17 @@ describe("a tie in words", () => {
 
     expect(seedTable(table, { seedBy: "wins", ties: WILD, divisions: false }, 2, neverFlip, true).notes)
       .toEqual([]);
+  });
+});
+
+describe("the table with this week's finished games", () => {
+  it("adds the result, the points both ways and the meeting", () => {
+    const [a, b] = withGames([
+      { owner: "ann", wins: 4, ties: 0, pf: 900, pa: 800, versus: {} },
+      { owner: "bo", wins: 4, ties: 0, pf: 850, pa: 820, versus: { ann: { won: 1, games: 1 } } },
+    ], [{ a: "bo", b: "ann", points: [70, 90] }]);
+
+    expect(a).toMatchObject({ wins: 5, pf: 990, pa: 870, versus: { bo: { won: 1, games: 1 } } });
+    expect(b).toMatchObject({ wins: 4, pf: 920, pa: 910, versus: { ann: { won: 1, games: 2 } } });
   });
 });

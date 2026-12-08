@@ -24,7 +24,7 @@ import type { Player } from "../lib/scoring.ts";
 import { nudged, resultKey, resultsFrom, teamsIn, type Move } from "../lib/scenario.ts";
 import {
   chanceAt, chanceOf, luckOf, pairKey, picksSignature, playoffOdds, playoffRounds, scenarioPath,
-  standingsNow,
+  standingsNow, withGames,
   TIE, weekOfPair, winShare,
   type PathOutcome, type PlayoffRun, type ScenarioPath, type Strength, type TeamSeason,
 } from "../lib/seasonStats.ts";
@@ -541,6 +541,10 @@ export function Stats(props: Props) {
    * phone, so the page draws first and the clinches arrive after.
    */
   const [clinches, setClinches] = useState<Clinching | null>(null);
+  // this week's games already over, which change a few times a week rather than every tick
+  const overKey = (thisWeekAsItStands ?? []).filter((g) => g.final)
+    .map((g) => `${g.a}|${g.b}|${g.points.join("|")}`).join(";");
+  const over = useMemo(() => (thisWeekAsItStands ?? []).filter((g) => g.final), [overKey]);
 
   useEffect(() => {
     setClinches(null);
@@ -553,10 +557,11 @@ export function Stats(props: Props) {
       table: setup.table, toCome: setup.toCome, playoffTeams: rules.teams,
       byes: rounds ? 2 ** rounds - Math.min(rules.teams, setup.table.length) : 0,
       rules, divisionOf, mostAGame: mostAGameFrom(season.map((t) => t.weekly)),
+      over,
     })), 50);
 
     return () => clearTimeout(soon);
-  }, [setup, rules, divisionOf, rounds, season]);
+  }, [setup, rules, divisionOf, rounds, season, over]);
 
   const { byWeek, bracket } = useMemo(
     () => splitAtPlayoffs(weekly, coming, lastRegular, rounds),
@@ -702,7 +707,8 @@ export function Stats(props: Props) {
   // the table as it stands, ranked by the league's own tiebreakers
   const now = setup
     ? standingsNow({
-      table: setup.table, playoffTeams: rules.teams, rules, divisionOf,
+      // this week's games that are over count, as they finished
+      table: withGames(setup.table, over), playoffTeams: rules.teams, rules, divisionOf,
       divisionNames: new Map((league.divisions ?? []).map((d) => [d.id, d.name])),
     })
     : null;
