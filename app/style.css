@@ -1937,6 +1937,9 @@
 
 /* the bracket: your road through it in a line, how far each team goes, and
    the games each round is likeliest to bring */
+.tiesnow + .tiesnow { margin-top: var(--s3); }
+.tiesnow li.mine { color: var(--ink); font-weight: 600; }
+.tiesnow b { color: var(--ink); font-weight: 600; }
 .tiesnow ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;
   gap: var(--s1); font-size: var(--t2); color: var(--muted); line-height: 1.45; }
 .brkme { font-size: var(--t2); color: var(--muted); line-height: 1.5; }

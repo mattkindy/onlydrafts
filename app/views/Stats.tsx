@@ -39,6 +39,9 @@ import {
 } from "../lib/shareStats.ts";
 import { ordinal, recordSays } from "./Standings.tsx";
 import { asItStands, whatIfSays, WhatIfTrades, type WhatIfState } from "./WhatIf.tsx";
+import {
+  clinching, mostAGameFrom, needsSays, type Clinching, type Standing, type TeamClinch,
+} from "../lib/clinching.ts";
 
 interface Props {
   league: League;
@@ -409,6 +412,54 @@ function Picker(
   );
 }
 
+/**
+ * What is settled and what the coming week can settle: the teams that
+ * have clinched or are out, then each team's result that would do it.
+ */
+function Clinches({ clinches, mine }: { clinches: Clinching; mine: string }) {
+  const settled = (pick: (t: TeamClinch) => Standing | undefined, standing: Standing) =>
+    clinches.teams.filter((t) => pick(t) === standing).map((t) => t.owner);
+  const lines: [string, string][] = [
+    ["clinched a bye", settled((t) => t.bye, "clinched").join(", ")],
+    ["won the division", settled((t) => t.division, "clinched").join(", ")],
+    // a division winner is in already, and said so above
+    ["clinched a playoff spot", clinches.teams
+      .filter((t) => t.playoffs === "clinched" && t.division !== "clinched")
+      .map((t) => t.owner).join(", ")],
+    ["out of the playoffs", settled((t) => t.playoffs, "out").join(", ")],
+  ];
+  // your own first, then everybody else's in table order
+  const needs = [...clinches.teams]
+    .sort((a, b) => Number(b.owner === mine) - Number(a.owner === mine))
+    .flatMap((t) => t.needs.map((need) => ({ owner: t.owner, line: needsSays(t.owner, need) })));
+
+  return (
+    <div class="tiesnow">
+      <h3 class="wisub">clinching</h3>
+      <ul>
+        {lines.filter(([, who]) => who).map(([what, who]) => (
+          <li key={what}><b>{what}:</b> {who}</li>
+        ))}
+      </ul>
+      {needs.length > 0 && (
+        <>
+          <h3 class="wisub">this week</h3>
+          <ul>
+            {needs.map(({ owner, line }) => (
+              <li key={line} class={owner === mine ? "mine" : ""}>{line}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p class="hint">
+        Every way the games left can go, ranked by the league's tiebreakers.
+        Where points could decide it, a team counts as in only if it would be
+        in however the points fall.
+      </p>
+    </div>
+  );
+}
+
 export function Stats(props: Props) {
   const { league, players, coming } = props;
   const { scenario, world, onScenario } = props.whatIf;
@@ -483,6 +534,30 @@ export function Stats(props: Props) {
    * and the playoff rounds after them, which give the bye and the title.
    */
   const rounds = playoffRounds(rules.teams);
+
+  /**
+   * Who has clinched what, worked out once the games left are few enough
+   * to try every way they can go. It takes the best part of a second on a
+   * phone, so the page draws first and the clinches arrive after.
+   */
+  const [clinches, setClinches] = useState<Clinching | null>(null);
+
+  useEffect(() => {
+    setClinches(null);
+
+    if (!setup) {
+      return;
+    }
+
+    const soon = setTimeout(() => setClinches(clinching({
+      table: setup.table, toCome: setup.toCome, playoffTeams: rules.teams,
+      byes: rounds ? 2 ** rounds - Math.min(rules.teams, setup.table.length) : 0,
+      rules, divisionOf, mostAGame: mostAGameFrom(season.map((t) => t.weekly)),
+    })), 50);
+
+    return () => clearTimeout(soon);
+  }, [setup, rules, divisionOf, rounds, season]);
+
   const { byWeek, bracket } = useMemo(
     () => splitAtPlayoffs(weekly, coming, lastRegular, rounds),
     [weekly, coming, lastRegular, rounds]);
@@ -834,6 +909,7 @@ export function Stats(props: Props) {
               </ul>
             </div>
           )}
+          {clinches?.worked && <Clinches clinches={clinches} mine={league.team} />}
           </div>
 
           {run.games && rounds > 0 && (

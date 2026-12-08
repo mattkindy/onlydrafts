@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import { clinching, mostAGameFrom, needsSays } from "./clinching.ts";
+import type { SeedRow } from "./seasonStats.ts";
+import type { SeedRules } from "./tiebreaks.ts";
+
+const row = (owner: string, wins: number, pf: number): SeedRow =>
+  ({ owner, wins, ties: 0, pf, pa: 0, versus: {} });
+const byPoints: SeedRules = { seedBy: "wins", ties: ["pf"], divisions: false };
+
+/** what each team's needs say, by team */
+function said(result: ReturnType<typeof clinching>) {
+  return Object.fromEntries(result.teams.map((t) =>
+    [t.owner, t.needs.map((need) => needsSays(t.owner, need))]));
+}
+
+describe("clinching", () => {
+  // four teams, two get in, one week left: ann v bo and cy v di. Points
+  // for breaks ties, and a team scores at most 200 a game
+  const table = [row("ann", 4, 1000), row("bo", 3, 900), row("cy", 3, 100), row("di", 0, 50)];
+  const run = (rows = table) => clinching({
+    table: rows, toCome: [[["ann", "bo"], ["cy", "di"]]], playoffTeams: 2, byes: 0,
+    rules: byPoints, mostAGame: 200,
+  });
+
+  it("says who is in and who is out whatever happens", () => {
+    const standing = Object.fromEntries(run().teams.map((t) => [t.owner, t.playoffs]));
+
+    // ann at 4 can only be caught by bo on points, and is still second at worst
+    expect(standing).toEqual({ ann: "clinched", bo: "open", cy: "open", di: "out" });
+  });
+
+  it("says what the coming week can settle, a team's own result first", () => {
+    expect(said(run())).toEqual({
+      ann: [],
+      bo: [
+        // a win leaves bo level with ann at worst, and ahead of cy on points
+        "bo clinches a playoff spot with a win",
+        // a loss still does it if cy loses too, since bo is ahead of cy on points
+        "bo clinches a playoff spot with a loss and di beating cy",
+        // and is out if cy wins, since cy then passes bo on record
+        "bo is out of the playoffs with a loss and cy beating di",
+      ],
+      cy: [
+        // a win needs ann to beat bo, or cy is third on points among three at 4
+        "cy clinches a playoff spot with a win and ann beating bo",
+        "cy is out of the playoffs with a loss",
+      ],
+      di: [],
+    });
+  });
+
+  it("does not call it clinched where points could still go either way", () => {
+    // one place, ann and bo both at 4 and fifty points apart, each playing
+    // somebody else: two wins leave them level, and a week can close fifty
+    const close = clinching({
+      table: [row("ann", 4, 1000), row("bo", 4, 950), row("cy", 0, 0), row("di", 0, 0)],
+      toCome: [[["ann", "cy"], ["bo", "di"]]], playoffTeams: 1, byes: 0,
+      rules: byPoints, mostAGame: 200,
+    });
+    const ann = close.teams.find((t) => t.owner === "ann")!;
+
+    expect(ann.playoffs).toBe("open");
+    expect(ann.needs.map((need) => needsSays("ann", need))).toEqual([
+      "ann clinches a playoff spot with a win and di beating bo",
+      "ann clinches a playoff spot with a win and enough points",
+      "ann is out of the playoffs with a loss and bo beating di",
+    ]);
+  });
+
+  it("works out divisions and byes by the league's own rules", () => {
+    const rules: SeedRules = { seedBy: "wins", ties: ["pf"], divisions: true };
+    const result = clinching({
+      table: [row("ann", 6, 900), row("bo", 2, 800), row("cy", 5, 700), row("di", 4, 600)],
+      toCome: [[["ann", "bo"], ["cy", "di"]]], playoffTeams: 3, byes: 1,
+      rules, divisionOf: new Map([["ann", 1], ["bo", 1], ["cy", 2], ["di", 2]]), mostAGame: 200,
+    });
+    const of = (who: string) => result.teams.find((t) => t.owner === who)!;
+
+    expect(of("ann")).toMatchObject({ playoffs: "clinched", division: "clinched", bye: "clinched" });
+    expect(of("bo")).toMatchObject({ playoffs: "out", division: "out" });
+    expect(of("cy").division).toBe("open");
+    expect(said(result)["cy"]).toContain("cy clinches the division with a win");
+  });
+
+  it("says nothing once too many games are left to try them all", () => {
+    const week: [string, string][] = [["ann", "bo"], ["cy", "di"]];
+
+    expect(clinching({
+      table, toCome: Array.from({ length: 7 }, () => week), playoffTeams: 2, byes: 0,
+      rules: byPoints, mostAGame: 200,
+    }).worked).toBe(false);
+  });
+});
+
+describe("the most a team could score", () => {
+  it("is the league's best week with a quarter on top", () => {
+    expect(mostAGameFrom([[100, 160, null], [120, 90]])).toBe(200);
+  });
+
+  it("is anything at all before anybody has played", () => {
+    expect(mostAGameFrom([[], [null]])).toBe(Infinity);
+  });
+});
