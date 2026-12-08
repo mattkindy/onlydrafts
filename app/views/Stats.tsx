@@ -1087,6 +1087,36 @@ export function Stats(props: Props) {
   return (
     <>
 
+      {/* the headline: where you stand and your chances, above every pane */}
+      {me && (
+        <section class="statcard compact" aria-label="your season">
+          <div class="shead">
+            <b>{league.team}</b>
+            <span>
+              {recordSays(recordsNow.get(me.owner) ?? me)} · {ordinal(placed.findIndex((t) => t.owner === me.owner) + 1)}
+            </span>
+          </div>
+          <div class="tiles key">
+            {myOdds && (
+              <Tile
+                label="playoffs"
+                value={pct(myOdds.playoffs)}
+                {...(run?.ifWin != null && run.ifLose != null
+                  ? { note: `win ${pct(run.ifWin)} · lose ${pct(run.ifLose)}` }
+                  : {})}
+              />
+            )}
+            {myOdds?.division !== undefined && (
+              <Tile label="division" value={pct(myOdds.division)} />
+            )}
+            {myOdds?.champion !== undefined
+              ? <Tile label="title" value={pct(myOdds.champion)} />
+              : <Tile label="points for" value={pts(me.pf)} />}
+          </div>
+          {inWhatIf && <p class="hint whatifnote">with the what-if in place</p>}
+        </section>
+      )}
+
       {run && (
         <PaneTabs pane={shownPane} onPane={setPane} hasBracket={Boolean(run.games && rounds > 0)} />
       )}

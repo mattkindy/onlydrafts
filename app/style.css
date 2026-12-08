@@ -1476,6 +1476,10 @@
    */
   .statcard { background: var(--panel); border: 1px solid var(--edge);
     border-radius: 12px; padding: var(--s4); }
+  .statcard.compact { padding: var(--s3) var(--s4); }
+  .statcard.compact .shead { margin-bottom: 0; }
+  .statcard.compact .tiles.key { margin: var(--s2) 0 0; }
+  .statcard.compact .whatifnote { margin: var(--s1) 0 0; }
   .shead { display: flex; justify-content: space-between; align-items: baseline;
     gap: var(--s2); margin-bottom: var(--s3); }
   .shead b { font-size: var(--t4); }
