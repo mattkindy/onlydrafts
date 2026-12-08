@@ -6,6 +6,7 @@
  * small tables rather than sentences, and the long lists open on a tap.
  */
 
+import { Fragment } from "preact";
 import { useMemo, useState } from "preact/hooks";
 
 import { SEASON_WEEKS } from "../lib/availability.ts";
@@ -125,9 +126,10 @@ function KeyTiles(
  * line, and how much he played, a column each. Points say what happened
  * and the work says whether it is likely to keep happening.
  */
-function PlayedWeeks({ rows }: { rows: WeekRow[] }) {
+function PlayedWeeks({ rows, position }: { rows: WeekRow[]; position: string }) {
   const newest = [...rows].reverse();
   const list = useOpening(newest);
+  const [open, setOpen] = useState<number | null>(null);
 
   if (!rows.length) {
     return null;
@@ -144,7 +146,8 @@ function PlayedWeeks({ rows }: { rows: WeekRow[] }) {
           </tr>
         </thead>
         <tbody>
-          {list.shown.map(({ week, band, got }) => {
+          {list.shown.map((row) => {
+            const { week, band, got } = row;
             const over = (got ?? 0) - band.pts;
             const use = week.use;
 
@@ -159,16 +162,31 @@ function PlayedWeeks({ rows }: { rows: WeekRow[] }) {
               );
             }
 
+            const toggle = () => setOpen((was) => (was === week.w ? null : week.w));
+
             return (
-              <tr key={week.w}>
-                <td>{week.w}</td>
-                <td class="opp">{week.opp}</td>
-                <td class={"pts " + (over >= 0 ? "up" : "down")}>{got.toFixed(1)}</td>
-                <td class="vs">{over >= 0 ? "+" : "−"}{Math.abs(over).toFixed(1)}</td>
-                <td>{use ? `${use[0]}%` : "–"}</td>
-                <td>{use ? use[1] : "–"}</td>
-                <td>{use ? use[2] : "–"}</td>
-              </tr>
+              <Fragment key={week.w}>
+                <tr
+                  class={"opens" + (open === week.w ? " on" : "")} tabIndex={0}
+                  aria-expanded={open === week.w} onClick={toggle}
+                  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), toggle())}
+                >
+                  <td>{week.w}</td>
+                  <td class="opp">{week.opp}</td>
+                  <td class={"pts " + (over >= 0 ? "up" : "down")}>{got.toFixed(1)}</td>
+                  <td class="vs">{over >= 0 ? "+" : "−"}{Math.abs(over).toFixed(1)}</td>
+                  <td>{use ? `${use[0]}%` : "–"}</td>
+                  <td>{use ? use[1] : "–"}</td>
+                  <td>{use ? use[2] : "–"}</td>
+                </tr>
+                {open === week.w && (
+                  <tr class="opened">
+                    <td colSpan={7}>
+                      <PastWeek row={row} position={position} onClose={() => setOpen(null)} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             );
           })}
         </tbody>
@@ -266,8 +284,10 @@ const NEXT_WEEKS = 4;
  * a bar of what he scored, green over and amber under, each with its
  * number on top. A missed week says so in place.
  */
-function RecentForm({ rows }: { rows: WeekRow[] }) {
+function RecentForm({ rows, position }: { rows: WeekRow[]; position: string }) {
   const recent = rows.slice(-FORM_WEEKS);
+  const [open, setOpen] = useState<number | null>(null);
+  const opened = recent.find((r) => r.week.w === open && r.got !== null);
 
   if (!recent.length) {
     return null;
@@ -280,8 +300,9 @@ function RecentForm({ rows }: { rows: WeekRow[] }) {
     <>
       <h2>last {recent.length === 1 ? "week" : `${recent.length} weeks`}</h2>
       <div class="form" style={{ gridTemplateColumns: `repeat(${FORM_WEEKS}, minmax(0, 1fr))` }}>
-        {recent.map(({ week, band, got }) => (
-          <div class="fweek" key={week.w}>
+        {recent.map(({ week, band, got }) => {
+          const inner = (
+            <>
             <div class="fbars">
               {got === null
                 ? <span class="fout">out</span>
@@ -300,13 +321,30 @@ function RecentForm({ rows }: { rows: WeekRow[] }) {
             </div>
             <span class="fwk">wk {week.w}</span>
             <span class="fopp">{shortOpp(week.opp)}</span>
-          </div>
-        ))}
+            </>
+          );
+
+          // a week he missed has nothing to set against its shape
+          return got === null
+            ? <div class="fweek" key={week.w}>{inner}</div>
+            : (
+              <button
+                class={"fweek" + (open === week.w ? " on" : "")} key={week.w}
+                aria-pressed={open === week.w}
+                aria-label={`week ${week.w}: how it could have gone`}
+                onClick={() => setOpen((was) => (was === week.w ? null : week.w))}
+              >
+                {inner}
+              </button>
+            );
+        })}
       </div>
       <p class="pkey">
         <span><i class="kseg k-box" />proj</span>
         <span><i class="kseg k-won" /><i class="kseg k-under" />scored, over or under</span>
+        <span class="ktap">tap a week to open it</span>
       </p>
+      {opened && <PastWeek row={opened} position={position} onClose={() => setOpen(null)} />}
     </>
   );
 }
@@ -438,9 +476,22 @@ const SITS_W = 34;
  * bars and that one add up to every week. A tap on a bar says how often he
  * lands there and how often he does at least that well.
  */
-function WeekShape({ row, position }: { row: WeekRow; position: string }) {
+function WeekShape({ row, position, title = "how his week could go", tiles = true }: {
+  row: WeekRow;
+  position: string;
+  title?: string;
+  /** the chance of the scores that matter, which a week gone by can leave off */
+  tiles?: boolean;
+}) {
   const got = row.got;
-  const [at, setAt] = useState<number | null>(null);
+  // a mouse reads a bar by resting on it; a finger taps it, and the
+  // reading stays until another tap, since a finger lifted is a pointer
+  // gone and a reading that vanished with it had to be held down
+  const [hover, setHover] = useState<number | null>(null);
+  const [pick, setPick] = useState<number | null>(null);
+  const at = hover ?? pick;
+  const byMouse = (e: PointerEvent) => e.pointerType === "mouse";
+  const tap = (i: number) => setPick((was) => (was === i ? null : i));
   const band = row.full ?? row.band;
   const chance = row.chance ?? 1;
 
@@ -492,12 +543,12 @@ function WeekShape({ row, position }: { row: WeekRow; position: string }) {
 
   return (
     <>
-      <h2>how his week could go</h2>
+      <h2>{title}</h2>
       <svg
         class="wshape" viewBox={`0 0 ${SHAPE_W} ${SHAPE_H}`} role="img"
         aria-label={`Half the time ${Math.round(q1)} to ${Math.round(q3)} points` +
           (showSits ? `, ${pct(sits)} he does not play` : "")}
-        onPointerLeave={() => setAt(null)}
+        onPointerLeave={(e) => byMouse(e) && setHover(null)}
       >
         <line class="wbase" x1={left} x2={SHAPE_W} y1={base} y2={base} />
         {showSits && (
@@ -526,11 +577,11 @@ function WeekShape({ row, position }: { row: WeekRow; position: string }) {
         {/* the targets a finger finds, the full height of the figure */}
         {showSits && (
           <rect class="whit" x={0} y={0} width={SITS_W - 4} height={base}
-            onPointerEnter={() => setAt(-1)} onPointerDown={() => setAt(-1)} />
+            onPointerEnter={(e) => byMouse(e) && setHover(-1)} onClick={() => tap(-1)} />
         )}
         {bins.map((b, i) => (
           <rect key={b.from} class="whit" x={x(b.from)} y={0} width={width} height={base}
-            onPointerEnter={() => setAt(i)} onPointerDown={() => setAt(i)} />
+            onPointerEnter={(e) => byMouse(e) && setHover(i)} onClick={() => tap(i)} />
         ))}
       </svg>
       <p class="wsays" aria-live="polite">{says}</p>
@@ -540,15 +591,34 @@ function WeekShape({ row, position }: { row: WeekRow; position: string }) {
         <span><i class="ktick" />proj</span>
         {got !== null && <span><i class="ktick k-ink" />scored</span>}
       </p>
-      <div class="tiles chance">
+      {tiles && <div class="tiles chance">
         {marks.map((m) => (
           <div class="tile" key={m}>
             <i>{m}+ pts</i>
             <b>{pct(atLeast(band, chance, m))}</b>
           </div>
         ))}
-      </div>
+      </div>}
     </>
+  );
+}
+
+/** a week gone by as the heading of its shape: "wk 12 v SEA, before the game" */
+const pastTitle = (row: WeekRow) =>
+  `wk ${row.week.w} ${row.week.opp}: how it could have gone`;
+
+/**
+ * A week gone by opened up: the shape we drew for it before the game,
+ * with what he scored marked on it, and a way to close it again.
+ */
+function PastWeek({ row, position, onClose }: {
+  row: WeekRow; position: string; onClose: () => void;
+}) {
+  return (
+    <div class="pastweek">
+      <WeekShape key={row.week.w} row={row} position={position} title={pastTitle(row)} tiles={false} />
+      <button class="textbtn" onClick={onClose}>close wk {row.week.w}</button>
+    </div>
   );
 }
 
@@ -639,6 +709,145 @@ function Why({ p, plus, minus }: { p: Player; plus: string[]; minus: string[] })
       {ifTheJobOpens && <div class="fact">as the starter: {ifTheJobOpens}</div>}
       {plus.map((f) => <div class="fact p" key={f}>{f}</div>)}
       {minus.map((f) => <div class="fact m" key={f}>{f}</div>)}
+    </>
+  );
+}
+
+/** the season figure's frame, in the units its viewBox draws in */
+const PATH_W = 320;
+const PATH_H = 150;
+const PATH_LEFT = 24;
+const PATH_RIGHT = 8;
+const PATH_BOTTOM = 18;
+const PATH_TOP = 6;
+
+/** a round number at or over the highest point, with a whole number halfway */
+function roundTop(v: number): number {
+  const step = v > 20 ? 10 : 4;
+
+  return Math.max(step * 2, Math.ceil(v / step) * step);
+}
+
+/** the weeks in runs with no gap, so a bye breaks a line rather than bridging it */
+function runsOf(rows: WeekRow[]): WeekRow[][] {
+  const runs: WeekRow[][] = [];
+
+  for (const r of rows) {
+    const run = runs[runs.length - 1];
+
+    if (run && r.week.w === run[run.length - 1]!.week.w + 1) {
+      run.push(r);
+    } else {
+      runs.push([r]);
+    }
+  }
+
+  return runs;
+}
+
+/**
+ * His season so far as a line: what he scored each week, joined up, over
+ * the ranges we drew for each week before it was played, with his
+ * projection dashed through them. A bye or a week he missed breaks the line. A tap
+ * on a week says its numbers and opens its shape under the figure.
+ */
+function SeasonPath({ rows, position }: { rows: WeekRow[]; position: string }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const [pick, setPick] = useState<number | null>(null);
+
+  if (rows.length < 2) {
+    return null;
+  }
+
+  const byMouse = (e: PointerEvent) => e.pointerType === "mouse";
+  const first = rows[0]!.week.w;
+  const last = rows[rows.length - 1]!.week.w;
+  const span = Math.max(1, last - first);
+  const plot = PATH_W - PATH_LEFT - PATH_RIGHT;
+  const gap = plot / span;
+  const top = roundTop(Math.max(...rows.map((r) => Math.max(r.band.high, r.got ?? 0))));
+  const base = PATH_H - PATH_BOTTOM;
+  const x = (w: number) => PATH_LEFT + (w - first) * gap;
+  const y = (v: number) => base - (Math.max(0, Math.min(top, v)) / top) * (base - PATH_TOP);
+  const pt = (w: number, v: number) => `${x(w).toFixed(1)},${y(v).toFixed(1)}`;
+  // a ribbon between two edges across a run, or a short bar for a lone week
+  const ribbon = (run: WeekRow[], lo: (r: WeekRow) => number, hi: (r: WeekRow) => number) =>
+    run.length === 1
+      ? `M${x(run[0]!.week.w) - 3},${y(hi(run[0]!))}h6V${y(lo(run[0]!))}h-6Z`
+      : "M" + run.map((r) => pt(r.week.w, hi(r))).join("L") +
+        "L" + [...run].reverse().map((r) => pt(r.week.w, lo(r))).join("L") + "Z";
+  const lineOf = (run: WeekRow[], v: (r: WeekRow) => number) =>
+    "M" + run.map((r) => pt(r.week.w, v(r))).join("L");
+  const runs = runsOf(rows);
+  // the scored line breaks at a missed week as well as at a bye
+  const scoredRuns = runsOf(rows.filter((r) => r.got !== null));
+  const at = hover ?? pick;
+  const shown = rows.find((r) => r.week.w === at);
+  const scored = rows.filter((r) => r.got !== null);
+  const over = scored.filter((r) => r.got! >= r.band.pts).length;
+  const labelEvery = span > 13 ? 2 : 1;
+  const says = shown
+    ? shown.got === null
+      ? `Wk ${shown.week.w} ${shown.week.opp}: did not play.`
+      : `Wk ${shown.week.w} ${shown.week.opp}: scored ${shown.got.toFixed(1)}, ` +
+        `proj ${shown.band.pts.toFixed(1)}, 80% range ${shown.band.low.toFixed(1)} to ${shown.band.high.toFixed(1)}.`
+    : `Over his proj in ${over} of ${scored.length} ${scored.length === 1 ? "game" : "games"}.`;
+  const opened = rows.find((r) => r.week.w === pick && r.got !== null);
+
+  return (
+    <>
+      <h2>week by week</h2>
+      <svg
+        class="spath" viewBox={`0 0 ${PATH_W} ${PATH_H}`} role="img"
+        aria-label={`What he scored each week against his projection. ${says}`}
+        onPointerLeave={(e) => byMouse(e) && setHover(null)}
+      >
+        {[0, top / 2, top].map((v) => (
+          <g key={v}>
+            <line class="sgrid" x1={PATH_LEFT} x2={PATH_W - PATH_RIGHT} y1={y(v)} y2={y(v)} />
+            <text class="wlab" x={PATH_LEFT - 4} y={y(v) + 3.5} text-anchor="end">{edge(v)}</text>
+          </g>
+        ))}
+        {at !== null && shown && (
+          <rect class="spick" x={x(at) - gap / 2} y={PATH_TOP} width={gap} height={base - PATH_TOP} rx={3} />
+        )}
+        {runs.map((run) => (
+          <g key={"r" + run[0]!.week.w}>
+            <path class="s80" d={ribbon(run, (r) => r.band.low, (r) => r.band.high)} />
+            <path class="s50" d={ribbon(run, (r) => r.band.q1, (r) => r.band.q3)} />
+            {run.length > 1 && <path class="sproj" d={lineOf(run, (r) => r.band.pts)} />}
+          </g>
+        ))}
+        {scoredRuns.filter((run) => run.length > 1).map((run) => (
+          <path key={"s" + run[0]!.week.w} class="sgot" d={lineOf(run, (r) => r.got!)} />
+        ))}
+        {rows.map((r) => r.got === null
+          ? <text key={r.week.w} class="sout" x={x(r.week.w)} y={base - 3} text-anchor="middle">out</text>
+          : (
+            <circle key={r.week.w} class={"sdot" + (r.week.w === at ? " on" : "")}
+              cx={x(r.week.w)} cy={y(r.got)} r={r.week.w === at ? 4.5 : 3.5} />
+          ))}
+        {rows.filter((r) => (r.week.w - first) % labelEvery === 0).map((r) => (
+          <text key={"x" + r.week.w} class={"wlab" + (r.week.w === at ? " son" : "")}
+            x={x(r.week.w)} y={PATH_H - 3} text-anchor="middle">{r.week.w}</text>
+        ))}
+        {/* a target for each week, the full height of the figure */}
+        {rows.map((r) => (
+          <rect key={"h" + r.week.w} class="whit" x={x(r.week.w) - gap / 2} y={0}
+            width={gap} height={base}
+            onPointerEnter={(e) => byMouse(e) && setHover(r.week.w)}
+            onClick={() => setPick((was) => (was === r.week.w ? null : r.week.w))} />
+        ))}
+      </svg>
+      <p class="wsays" aria-live="polite">{says}</p>
+      <p class="pkey">
+        <span><i class="kline" />scored</span>
+        <span><i class="kline median" />proj</span>
+        <span><i class="kseg k-rib80" />80% range</span>
+        <span><i class="kseg k-rib50" />50% range</span>
+        <span class="ktap">tap a week to open it</span>
+      </p>
+      {opened && <PastWeek row={opened} position={position} onClose={() => setPick(null)} />}
     </>
   );
 }
@@ -802,7 +1011,7 @@ export function PlayerSheet(props: Props) {
               {now
                 ? <WeekShape row={now} position={p.position} />
                 : <p class="hint">No game in week {props.thisWeek?.week}: his bye.</p>}
-              <RecentForm rows={played} />
+              <RecentForm rows={played} position={p.position} />
             </>
           )}
           {on === "ahead" && (
@@ -821,7 +1030,8 @@ export function PlayerSheet(props: Props) {
           {on === "behind" && (
             <>
               <SoFar rows={played} />
-              <PlayedWeeks rows={played} />
+              <SeasonPath rows={played} position={p.position} />
+              <PlayedWeeks rows={played} position={p.position} />
             </>
           )}
           {on === "why" && <Why p={p} plus={props.plus} minus={props.minus} />}

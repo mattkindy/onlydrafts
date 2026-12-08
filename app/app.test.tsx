@@ -1161,6 +1161,87 @@ describe("this week as a shape", () => {
     expect(chance).toBeLessThan(1);
     expect(ten).toBe(`${Math.round(chance * 50)}%`);
   });
+
+  const tap = async (el: Element) => {
+    el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await new Promise((settle) => setTimeout(settle, 0));
+  };
+
+  it("keeps a tapped bar's reading until the next tap, rather than while held", async () => {
+    render(
+      <PlayerSheet
+        p={p} plus={[]} minus={[]} teams={12} onClose={() => {}}
+        thisWeek={{ week: 14, row: undefined }}
+      />,
+      where,
+    );
+
+    const bars = where.querySelectorAll(".wshape .whit");
+
+    await tap(bars[4]!);
+    expect(where.querySelector(".wsays")!.textContent).toMatch(/points: \d+% of weeks/);
+    expect(where.querySelectorAll(".wshape .wbar.on").length).toBe(1);
+    await tap(bars[4]!);
+    expect(where.querySelector(".wsays")!.textContent).toBe("Half the time he scores 8 to 12.");
+  });
+
+  describe("a week gone by opens on a tap", () => {
+    const season: Player = {
+      ...p,
+      weeks: [
+        { w: 11, opp: "v MIN", of: 1, played: { receptions: 3, recYds: 40 } },
+        { w: 12, opp: "@ SEA", of: 1, played: { receptions: 7, recYds: 130, recTd: 1 } },
+        { w: 13, opp: "@ NYG", of: 1, played: { receptions: 5, recYds: 90 } },
+        { w: 14, opp: "v AAA", of: 1 },
+      ],
+    };
+    const sheet = () => render(
+      <PlayerSheet
+        p={season} plus={[]} minus={[]} teams={12} onClose={() => {}}
+        thisWeek={{ week: 14, row: undefined }}
+      />,
+      where,
+    );
+
+    it("from the last few weeks, with what he scored on its shape", async () => {
+      sheet();
+      const weeks = where.querySelectorAll("button.fweek");
+
+      expect(weeks.length).toBe(3);
+      await tap(weeks[1]!);
+
+      const past = where.querySelector(".pastweek")!;
+
+      expect(past.querySelector("h2")!.textContent).toBe("wk 12 @ SEA: how it could have gone");
+      expect(past.querySelector(".wgot")).not.toBeNull();
+      expect(past.querySelector(".wsays")!.textContent).toMatch(/^He scored 19\.0\. He does that well/);
+      expect(past.querySelector(".tiles.chance")).toBeNull();
+      await tap(past.querySelector("button.textbtn")!);
+      expect(where.querySelector(".pastweek")).toBeNull();
+    });
+
+    it("from the season so far, drawn as a line over the ranges", async () => {
+      sheet();
+      await openPane(where, "so far");
+
+      const chart = where.querySelector(".spath")!;
+
+      expect(chart.querySelectorAll(".sdot").length).toBe(3);
+      expect(where.querySelector(".ppane .wsays")!.textContent).toBe("Over his proj in 1 of 3 games.");
+      await tap(chart.querySelectorAll(".whit")[2]!);
+      expect(where.querySelector(".ppane .wsays")!.textContent)
+        .toBe("Wk 13 @ NYG: scored 9.0, proj 10.0, 80% range 5.0 to 15.0.");
+      expect(where.querySelector(".pastweek h2")!.textContent).toBe("wk 13 @ NYG: how it could have gone");
+    });
+
+    it("from a row of the weeks played, opened under the row", async () => {
+      sheet();
+      await openPane(where, "so far");
+      await tap(where.querySelector("table.played tr.opens")!);
+      expect(where.querySelector("table.played tr.opened .pastweek h2")!.textContent)
+        .toBe("wk 13 @ NYG: how it could have gone");
+    });
+  });
 });
 
 describe("the scoring in play is on screen", () => {

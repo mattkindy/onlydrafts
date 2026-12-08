@@ -628,7 +628,35 @@
   .wshape .wgot { fill: var(--ink); stroke: var(--panel); stroke-width: 2;
     paint-order: stroke; pointer-events: none; }
   .wshape .wlab { fill: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .wshape .whit { fill: transparent; cursor: pointer; }
+  .wshape .whit, .spath .whit { fill: transparent; cursor: pointer; }
+  /* the season so far: the ranges as ribbons, our line dashed, his points joined */
+  .spath { display: block; width: 100%; height: auto; margin-top: var(--s2);
+    touch-action: manipulation; }
+  .spath .sgrid { stroke: var(--edge); stroke-width: 1; }
+  .spath .s80 { fill: color-mix(in srgb, var(--go) 16%, var(--panel)); }
+  .spath .s50 { fill: color-mix(in srgb, var(--go) 34%, var(--panel)); }
+  .spath .sproj { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .spath .sgot { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+  .spath .sdot { fill: var(--ink); stroke: var(--panel); stroke-width: 2; }
+  .spath .spick { fill: color-mix(in srgb, var(--ink) 7%, transparent); }
+  .spath .sout { fill: var(--faint); font-size: 10px; font-weight: 700; }
+  .spath .wlab { fill: var(--faint); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .spath .wlab.son { fill: var(--ink); font-weight: 800; }
+  .pkey .kseg.k-rib80 { background: color-mix(in srgb, var(--go) 16%, var(--panel)); }
+  .pkey .kseg.k-rib50 { background: color-mix(in srgb, var(--go) 34%, var(--panel)); }
+  .pkey .ktap { color: var(--faint); }
+  /* a week gone by, opened under whatever was tapped to open it */
+  .pastweek { margin-top: var(--s2); padding: var(--s2) var(--s3) var(--s3);
+    border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); }
+  .pastweek h2 { margin-top: 0; }
+  .pastweek .textbtn { margin-top: var(--s2); }
+  button.fweek { background: none; border: 0; padding: var(--s1) 0; margin: 0; font: inherit;
+    color: inherit; cursor: pointer; border-radius: 8px; }
+  button.fweek.on { background: var(--chip); }
+  button.fweek:focus-visible { outline: 2px solid var(--go); outline-offset: 2px; }
+  table.played tr.opens { cursor: pointer; }
+  table.played tr.opens.on td { background: var(--chip); }
+  table.played tr.opened td { padding: 0 0 var(--s2); text-align: left; border-top: 0; }
   .wsays { margin: var(--s2) 0 0; font-size: var(--t2); color: var(--ink);
     font-variant-numeric: tabular-nums; min-height: 1.4em; }
   .tiles.chance { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: var(--s3) 0 var(--s1); }
