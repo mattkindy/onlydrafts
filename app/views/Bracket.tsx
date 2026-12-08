@@ -10,68 +10,31 @@
  * seasons, so the numbers here and the list above always agree.
  */
 
+import {
+  bracketField, likelyGames, roundName, shareCell as cell, usualSeed,
+} from "../lib/bracket.ts";
 import type { BracketGame, PlayoffOdds } from "../lib/seasonStats.ts";
 import { pct } from "./Advice.tsx";
+import { ShareButton } from "./ShareButton.tsx";
 
-/**
- * What a round is called, counted back from the final, since a league
- * calls its last game the final whether its bracket has two rounds or
- * four. The round a short field's top seeds sit out is the wild card
- * round, which is what most leagues call it.
- */
-export function roundName(round: number, rounds: number, byes: boolean): string {
-  const fromEnd = rounds - round;
+export { roundName };
 
-  if (fromEnd === 1) {
-    return "final";
-  }
-
-  if (fromEnd === 2) {
-    return "semifinal";
-  }
-
-  if (round === 0 && byes) {
-    return "wild card";
-  }
-
-  return fromEnd === 3 ? "quarterfinal" : `round ${round + 1}`;
-}
-
-/** a share as a cell, with nothing written where it never happens */
-const cell = (share: number | undefined) =>
-  share === undefined ? "" : share < 0.0005 ? "–" : pct(share);
-
-/** the seed a team lands on most often, and how often */
-function usualSeed(seeds: number[] | undefined): { seed: number; share: number } | null {
-  if (!seeds?.length) {
-    return null;
-  }
-
-  const best = seeds.reduce((top, share, k) => share > seeds[top]! ? k : top, 0);
-
-  return seeds[best]! > 0 ? { seed: best + 1, share: seeds[best]! } : null;
-}
-
-/** the likeliest games of a round worth a line, so a long tail is not a list */
-const SHOWN_GAMES = 3;
-const GAME_FLOOR = 0.05;
-
-export function Bracket({ odds, games, rounds, playoffTeams, reseed, mine }: {
+export function Bracket({ odds, games, rounds, playoffTeams, reseed, mine, onShareGames }: {
   odds: PlayoffOdds[];
   games: BracketGame[][];
   rounds: number;
   playoffTeams: number;
   reseed: boolean;
   mine: string;
+  /** turns the likeliest games into a picture for the league chat */
+  onShareGames?: (() => void) | undefined;
 }) {
   const byes = 2 ** rounds - playoffTeams;
   // reach[r] is alive at the start of round r, so the columns after the
   // first are the rounds a team plays its way into, and the last the title
   const columns = Array.from({ length: rounds }, (_, r) => r + 1);
   const withThird = odds.some((o) => o.third !== undefined);
-  const inIt = odds.filter((o) => o.playoffs >= 0.0005)
-    .sort((a, b) => (b.champion ?? 0) - (a.champion ?? 0) || b.playoffs - a.playoffs);
-  const out = odds.filter((o) => o.playoffs < 0.0005).map((o) => o.owner);
+  const { inIt, out } = bracketField(odds);
   const me = odds.find((o) => o.owner === mine);
   const named = (r: number) => r === rounds ? "title" : roundName(r, rounds, byes > 0);
 
@@ -141,9 +104,12 @@ export function Bracket({ odds, games, rounds, playoffTeams, reseed, mine }: {
       </div>
       {out.length > 0 && <p class="hint">Out in every season: {out.join(", ")}.</p>}
 
-      <h3>most likely matchups</h3>
+      <div class="brkhead">
+        <h3>most likely matchups</h3>
+        {onShareGames && <ShareButton label="share" onShare={onShareGames} />}
+      </div>
       {games.map((round, r) => {
-        const shown = round.filter((g) => g.share >= GAME_FLOOR).slice(0, SHOWN_GAMES);
+        const shown = likelyGames(round);
 
         return shown.length > 0 && (
           <div class="brkround" key={r}>

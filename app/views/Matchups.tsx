@@ -149,6 +149,8 @@ type Starter = Side["starters"][number];
 export interface ShareOf {
   league: string;
   week: number;
+  /** a week still to come, which the picture shows as projected */
+  ahead?: boolean | undefined;
 }
 
 /** one card's worth of the picture: the two sides as the card reads them */
@@ -298,7 +300,8 @@ export function Game(
           only
           label="share"
           onShare={() => shareLayout(layoutGame(
-            share.league, share.week, shareGameOf(game, odds, projected)))}
+            share.league, share.week, shareGameOf(game, odds, projected),
+            share.ahead))}
         />
       )}
       {folds && (
@@ -440,6 +443,7 @@ export function Matchups(
     shareLayout(layoutWeek({
       league,
       week,
+      ahead,
       games: ordered.map((game) => {
         const { odds, projected } = standingFor(
           game, { rows, states, lines, remainder });
@@ -491,7 +495,7 @@ export function Matchups(
             mine={game.sides.findIndex((s) => s.owner === mine)}
             remainder={remainder}
             onMore={onMore}
-            share={league ? { league, week } : undefined}
+            share={league ? { league, week, ahead } : undefined}
             folds={!game.sides.some((s) => s.owner === mine)}
           />
         ))}

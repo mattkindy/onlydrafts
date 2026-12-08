@@ -37,9 +37,13 @@ import { isNflStyle, NFL_DIVISION, NFL_SAYS, NFL_WILD, RulesPanel } from "./Rule
 import { deciderSays } from "../lib/tiebreaks.ts";
 import { ShareButton } from "./ShareButton.tsx";
 import {
-  layoutPlayoffs, layoutSeasonTable, sharePlayoffs, shareSeasonTable,
+  layoutPlayoffs, layoutSeasonTable, layoutWhatIf, sharePlayoffs, shareSeasonTable, shareWhatIf,
+  whatIfTag,
 } from "../lib/shareStats.ts";
 import { SeasonCharts } from "./OverTime.tsx";
+import { layoutBracket, layoutBracketGames, shareBracket } from "../lib/shareBracket.ts";
+import { layoutScenarios, shareScenarios } from "../lib/shareScenarios.ts";
+import { layoutStandings, shareStandings, type ClinchTag } from "../lib/shareStandings.ts";
 import { ordinal, recordSays } from "./Standings.tsx";
 import { asItStands, whatIfSays, WhatIfTrades, type WhatIfState } from "./WhatIf.tsx";
 import {
@@ -453,7 +457,7 @@ function PaneTabs(props: { pane: Pane; onPane: (pane: Pane) => void; hasBracket:
 }
 
 /** a team's clinch so far, in a word, the best it has */
-function clinchTag(t: TeamClinch | undefined): string | null {
+function clinchTag(t: TeamClinch | undefined): ClinchTag | null {
   if (!t) {
     return null;
   }
@@ -483,6 +487,9 @@ function DivisionTables(props: {
   rule: string;
   /** the coming week, so a scenario can say which week a result is in */
   coming: number;
+  /** the league's name and the what-if, for the pictures for the league chat */
+  league: string;
+  whatIf: string | undefined;
 }) {
   const [open, setOpen] = useState<string | null>(props.mine);
   const byDivision = props.divisions.length > 1 && props.divisionOf;
@@ -496,7 +503,28 @@ function DivisionTables(props: {
 
   return (
     <>
-      <div class="sectionhead"><h2>standings</h2></div>
+      <div class="sectionhead">
+        <h2>standings</h2>
+        <ShareButton
+          label="share"
+          onShare={() => shareStandings(layoutStandings({
+            league: props.league, week: props.coming, whatIf: props.whatIf, rule: props.rule,
+            seasons: SEASONS, byDivision: Boolean(byDivision),
+            groups: groups.map((g) => ({
+              name: g.name,
+              teams: g.teams.map((o) => {
+                const record = props.records.get(o.owner);
+
+                return {
+                  name: o.owner, record: record ? recordSays(record) : "–",
+                  wins: o.wins, division: o.division, playoffs: o.playoffs,
+                  tag: clinchTag(clinchOf.get(o.owner)), mine: o.owner === props.mine,
+                };
+              }),
+            })),
+          }))}
+        />
+      </div>
       <p class="hint">
         {props.rule}. Projected wins and chances from the simulated seasons. Tags: clinched a
         bye, the division or a spot; out. Tap a team for how it gets in.
@@ -541,6 +569,9 @@ function DivisionTables(props: {
                       ties={o.ties}
                       coming={props.coming}
                       pf={props.pf}
+                      league={props.league}
+                      mine={props.mine}
+                      whatIf={props.whatIf}
                     />
                   )}
                 </Fragment>
@@ -609,6 +640,10 @@ function TeamScenarios(props: {
   ties: TieOdds | undefined;
   coming: number;
   pf: Map<string, number>;
+  league: string;
+  mine: string;
+  /** the what-if in place, under which the ties line is left off the picture */
+  whatIf: string | undefined;
 }) {
   const found = useMemo(
     () => props.clinches?.scenariosFor?.(props.owner) ?? null,
@@ -685,6 +720,16 @@ function TeamScenarios(props: {
           {t.by[0] && <>, mostly on {deciderSays(t.by[0].by)}</>}.
         </p>
       )}
+      <ShareButton
+        label="share"
+        onShare={() => shareScenarios(layoutScenarios({
+          league: props.league, week: props.coming, team: props.owner, mine: props.mine,
+          clinch: props.clinch, scenarios: found, worked: Boolean(props.clinches?.worked),
+          pf: props.pf,
+          // the ties come from the seasons played out, which a what-if changes
+          ...(props.whatIf ? {} : { ties: props.ties }),
+        }))}
+      />
     </div>
   );
 }
@@ -1092,6 +1137,19 @@ export function Stats(props: Props) {
 
   const shownPane: Pane = pane === "bracket" && !(run?.games && rounds > 0) ? "chances" : pane;
 
+  // what a share picture says the what-if is, so it is never taken for the real odds
+  const whatIfTagged = inWhatIf
+    ? whatIfTag({ trades: world.applied.length, picks: forced.size, nudge })
+    : undefined;
+  // the bracket as its pictures take it: the pane's figures and today's seeds
+  const bracketShare = run?.games && rounds > 0
+    ? {
+      league: league.name, week: coming, whatIf: whatIfTagged, odds: run.odds,
+      games: run.games, rounds, playoffTeams, reseed: Boolean(rules.reseed),
+      mine: league.team, seeds: now?.seeds, final: coming > lastRegular, seasons: SEASONS,
+    }
+    : null;
+
   return (
     <>
 
@@ -1154,13 +1212,7 @@ export function Stats(props: Props) {
                 week: coming,
                 playoffTeams,
                 rule: rulesSay(rules, divisionCount),
-                ...(inWhatIf ? {
-                  whatIf: [
-                    moved ? `${world.applied.length} trade${world.applied.length === 1 ? "" : "s"}` : "",
-                    forced.size ? `${forced.size} pick${forced.size === 1 ? "" : "s"}` : "",
-                    nudge ? `you ${nudge > 0 ? "+" : ""}${Math.round(nudge * 100)}%` : "",
-                  ].filter(Boolean).join(", "),
-                } : {}),
+                ...(whatIfTagged ? { whatIf: whatIfTagged } : {}),
                 teams: run.odds.map((o) => {
                   const team = season.find((t) => t.owner === o.owner);
 
@@ -1278,6 +1330,8 @@ export function Stats(props: Props) {
             playoffTeams={playoffTeams}
             rule={rulesSay(rules, divisionCount)}
             coming={coming}
+            league={league.name}
+            whatIf={whatIfTagged}
           />
           {/* the ties that settled playoff spots in the simulated seasons,
               on their final records, picks included */}
@@ -1292,6 +1346,10 @@ export function Stats(props: Props) {
               the bracket
               {inWhatIf && <span class="tag">what if</span>}
             </h2>
+            <ShareButton
+              label="share"
+              onShare={() => bracketShare && shareBracket(layoutBracket(bracketShare))}
+            />
           </div>
           <Bracket
                   odds={run.odds}
@@ -1300,6 +1358,7 @@ export function Stats(props: Props) {
                   playoffTeams={playoffTeams}
                   reseed={Boolean(rules.reseed)}
                   mine={league.team}
+                  onShareGames={() => bracketShare && shareBracket(layoutBracketGames(bracketShare))}
                 />
         </div>
       )}
@@ -1311,9 +1370,23 @@ export function Stats(props: Props) {
               <div class="sectionhead">
                 <h2>what if</h2>
                 {inWhatIf && (
+                  <div class="headbtns">
                   <button class="textbtn" onClick={() => onScenario(asItStands(league, scenario))}>
                     reset
                   </button>
+                  <ShareButton
+                    label="share"
+                    onShare={() => shareWhatIf(layoutWhatIf({
+                      league: league.name, week: coming, whatIf: whatIfTagged ?? "",
+                      picks: forced, tie: TIE, trades: world.applied.map((m) => teamsIn(m)),
+                      mine: league.team, nudge, seasons: SEASONS,
+                      teams: run.odds.map((o) => ({
+                        name: o.owner, after: o.playoffs, wins: o.wins,
+                        before: baseline?.odds.find((b) => b.owner === o.owner)?.playoffs,
+                      })),
+                    }))}
+                  />
+                  </div>
                 )}
               </div>
               {run && (

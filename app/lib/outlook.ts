@@ -360,3 +360,88 @@ export function rankAhead(
     of: field.length,
   };
 }
+
+/** the scores the chances under a week's shape are asked at, by position */
+export const MARKS: Record<string, number[]> = {
+  QB: [15, 20, 25, 30],
+  RB: [10, 15, 20, 25],
+  WR: [10, 15, 20, 25],
+  TE: [5, 10, 15, 20],
+  K: [5, 8, 10, 12],
+  DEF: [5, 8, 10, 15],
+};
+
+/** a chance as the card says it: a whole percent, and under one said so */
+export const chanceSays = (share: number) =>
+  share > 0 && share < 0.005 ? "<1%" : `${Math.round(share * 100)}%`;
+
+/** points at a bar's edge, whole where they are whole */
+export const edgeSays = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+
+/** a run of weeks as the card names it: "wk 14" or "wk 14–17" */
+export const spanSays = (weeks: { w: number }[]) =>
+  weeks.length === 1
+    ? `wk ${weeks[0]!.w}`
+    : `wk ${weeks[0]!.w}–${weeks[weeks.length - 1]!.w}`;
+
+/** which of a week's ranges a bar sits in: the middle half, the 80%, or neither */
+export type BinKind = "in50" | "in80" | "rest";
+
+/** one week drawn as bars, which the card and its picture both draw */
+export interface WeekShape {
+  /** the week if he plays, and his chance of playing it */
+  band: WeekBands;
+  chance: number;
+  /** the points each bar covers, and where the last one starts its "or more" */
+  step: number;
+  top: number;
+  bins: (Bin & { kind: BinKind })[];
+  /** how often he sits, which gets a bar of its own where it is worth one */
+  sits: number;
+  showSits: boolean;
+  /** the middle half of all his weeks, the ones he sits counted as nothing */
+  q1: number;
+  q3: number;
+  /** his chance of at least each of his position's marks */
+  marks: { at: number; chance: number }[];
+}
+
+/**
+ * His week as bars: how often he lands in each run of scores, a round
+ * step wide, reaching far enough to hold all but his best few weeks. A
+ * bar is in the middle half where its middle is, else in the 80% range
+ * where its middle is. Nothing where he is not expected to play.
+ */
+export function weekShapeOf(row: WeekRow, position: string): WeekShape | null {
+  const band = row.full ?? row.band;
+  const chance = row.chance ?? 1;
+
+  if (chance <= 0 || band.high <= 0) {
+    return null;
+  }
+
+  const reach = weekQuantile(band, 1, 0.97);
+  const step = stepFor(reach);
+  const top = Math.max(step * 4, Math.ceil(reach / step) * step);
+  const kind = (from: number, to: number): BinKind => {
+    const mid = (from + to) / 2;
+
+    return mid >= band.q1 && mid <= band.q3 ? "in50"
+      : mid >= band.low && mid <= band.high ? "in80"
+      : "rest";
+  };
+  const sits = 1 - chance;
+
+  return {
+    band,
+    chance,
+    step,
+    top,
+    bins: binsOf(band, chance, step, top).map((b) => ({ ...b, kind: kind(b.from, b.to) })),
+    sits,
+    showSits: sits >= 0.01,
+    q1: weekQuantile(band, chance, 0.25),
+    q3: weekQuantile(band, chance, 0.75),
+    marks: (MARKS[position] ?? MARKS["WR"]!).map((at) => ({ at, chance: atLeast(band, chance, at) })),
+  };
+}

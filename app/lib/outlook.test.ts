@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   atLeast, binsOf, chancesFrom, expectedOf, gamesOf, rankAhead, stepFor,
-  weekQuantile, weekRowsOf, weeksAheadOf, type WeekBands,
+  weekQuantile, weekRowsOf, weeksAheadOf, weekShapeOf, type WeekBands,
 } from "./outlook.ts";
 import { playChance } from "./availability.ts";
 import type { Player } from "./scoring.ts";
@@ -176,5 +176,30 @@ describe("what the weeks add up to", () => {
     expect(rankAhead(totals, "b")).toEqual({ rank: 2, of: 2 });
     expect(rankAhead(totals, "c")).toEqual({ rank: 1, of: 1 });
     expect(rankAhead(totals, "d")).toBeNull();
+  });
+});
+
+describe("a week drawn as bars", () => {
+  const band: WeekBands = { pts: 18.4, low: 9, q1: 14, q3: 23, high: 29 };
+  const row = { week: { w: 13, opp: "@ NYG", of: 1 }, band, got: null };
+
+  it("adds the bars and the week he sits up to every week", () => {
+    const shape = weekShapeOf({ ...row, full: band, chance: 0.8 }, "QB")!;
+
+    expect(shape.bins.reduce((sum, b) => sum + b.share, 0) + shape.sits).toBeCloseTo(1, 6);
+    expect(shape.showSits).toBe(true);
+  });
+
+  it("marks the bars in his middle half and his 80% range, and asks his position's marks", () => {
+    const shape = weekShapeOf(row, "QB")!;
+    const middle = shape.bins.filter((b) => b.kind === "in50");
+
+    expect(middle.every((b) => (b.from + b.to) / 2 >= 14 && (b.from + b.to) / 2 <= 23)).toBe(true);
+    expect(shape.marks.map((m) => m.at)).toEqual([15, 20, 25, 30]);
+    expect(shape.marks[0]!.chance).toBeCloseTo(atLeast(band, 1, 15), 9);
+  });
+
+  it("has nothing to draw for a man ruled out", () => {
+    expect(weekShapeOf({ ...row, full: band, chance: 0 }, "QB")).toBeNull();
   });
 });

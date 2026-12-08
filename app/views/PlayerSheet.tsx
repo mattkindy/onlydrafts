@@ -19,10 +19,12 @@ import { lineOver, movedBy } from "../lib/statLine.ts";
 import { readOf } from "../lib/playerRead.ts";
 import { workOf } from "../lib/usage.ts";
 import {
-  atLeast, binsOf, expectedOf, gamesOf, rankAhead, stepFor,
-  weekQuantile, weekRowsOf, weeksAheadOf,
+  atLeast, chanceSays as pct, edgeSays as edge, expectedOf, gamesOf, rankAhead, spanSays,
+  weekRowsOf, weeksAheadOf, weekShapeOf,
   type ThisWeek, type WeekAhead, type WeekRow,
 } from "../lib/outlook.ts";
+import { layoutPlayer, sharePlayer } from "../lib/sharePlayer.ts";
+import { ShareButton } from "./ShareButton.tsx";
 import { useSheet } from "./useSheet.ts";
 
 export type { ThisWeek } from "../lib/outlook.ts";
@@ -54,6 +56,8 @@ interface Props {
   /** the league's first playoff week, where it has playoffs */
   playoffFrom?: number;
   field?: Field;
+  /** the league's name, whose scoring the card's picture says it is in */
+  league?: string | undefined;
   onClose: () => void;
 }
 
@@ -443,23 +447,6 @@ function RangeBar(
   );
 }
 
-/** the scores the chances under a week's shape are asked at, by position */
-const MARKS: Record<string, number[]> = {
-  QB: [15, 20, 25, 30],
-  RB: [10, 15, 20, 25],
-  WR: [10, 15, 20, 25],
-  TE: [5, 10, 15, 20],
-  K: [5, 8, 10, 12],
-  DEF: [5, 8, 10, 15],
-};
-
-/** a chance as the page says it: a whole percent, and under one said so */
-const pct = (share: number) =>
-  share > 0 && share < 0.005 ? "<1%" : `${Math.round(share * 100)}%`;
-
-/** points at a bar's edge, whole where they are whole */
-const edge = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
-
 /** the figure's frame, in the units its viewBox draws in */
 const SHAPE_W = 320;
 const SHAPE_H = 128;
@@ -492,19 +479,13 @@ function WeekShape({ row, position, title = "how his week could go", tiles = tru
   const at = hover ?? pick;
   const byMouse = (e: PointerEvent) => e.pointerType === "mouse";
   const tap = (i: number) => setPick((was) => (was === i ? null : i));
-  const band = row.full ?? row.band;
-  const chance = row.chance ?? 1;
+  const shape = weekShapeOf(row, position);
 
-  if (chance <= 0 || band.high <= 0) {
+  if (!shape) {
     return <p class="hint">Not expected to play this week.</p>;
   }
 
-  const reach = weekQuantile(band, 1, 0.97);
-  const step = stepFor(reach);
-  const top = Math.max(step * 4, Math.ceil(reach / step) * step);
-  const bins = binsOf(band, chance, step, top);
-  const sits = 1 - chance;
-  const showSits = sits >= 0.01;
+  const { band, chance, top, bins, sits, showSits, q1, q3, marks } = shape;
   const tallest = Math.max(...bins.map((b) => b.share), showSits ? sits : 0) || 1;
   const left = showSits ? SITS_W : 0;
   const plot = SHAPE_W - left;
@@ -512,13 +493,6 @@ function WeekShape({ row, position, title = "how his week could go", tiles = tru
   const x = (v: number) => left + (Math.max(0, Math.min(top, v)) / top) * plot;
   const tall = (share: number) => (share / tallest) * (base - SHAPE_TOP);
   const width = plot / bins.length;
-  const kind = (from: number, to: number) => {
-    const mid = (from + to) / 2;
-
-    return mid >= band.q1 && mid <= band.q3 ? "in50"
-      : mid >= band.low && mid <= band.high ? "in80"
-      : "rest";
-  };
   // a bar with a rounded top and a square foot on the baseline
   const barPath = (x0: number, w: number, h: number) => {
     const r = Math.min(4, w / 2, h);
@@ -527,8 +501,6 @@ function WeekShape({ row, position, title = "how his week could go", tiles = tru
     return `M${x0},${base}V${y + r}Q${x0},${y} ${x0 + r},${y}` +
       `H${x0 + w - r}Q${x0 + w},${y} ${x0 + w},${y + r}V${base}Z`;
   };
-  const q1 = weekQuantile(band, chance, 0.25);
-  const q3 = weekQuantile(band, chance, 0.75);
   const says = at === null
     ? got !== null
       ? `He scored ${got.toFixed(1)}. He does that well ${pct(atLeast(band, chance, got))} of the time.`
@@ -539,7 +511,6 @@ function WeekShape({ row, position, title = "how his week could go", tiles = tru
         ? `${edge(bins[at]!.from)} points or more: ${pct(bins[at]!.share)} of weeks.`
         : `${edge(bins[at]!.from)} to ${edge(bins[at]!.to)} points: ${pct(bins[at]!.share)} of weeks` +
           ` · ${edge(bins[at]!.from)} or more: ${pct(atLeast(band, chance, bins[at]!.from))}.`;
-  const marks = MARKS[position] ?? MARKS["WR"]!;
 
   return (
     <>
@@ -561,7 +532,7 @@ function WeekShape({ row, position, title = "how his week could go", tiles = tru
         {bins.map((b, i) => (
           <path
             key={b.from}
-            class={`wbar ${kind(b.from, b.to)}` + (at === i ? " on" : "")}
+            class={`wbar ${b.kind}` + (at === i ? " on" : "")}
             d={barPath(x(b.from) + 1, Math.max(1, width - 2), tall(b.share))}
           />
         ))}
@@ -593,9 +564,9 @@ function WeekShape({ row, position, title = "how his week could go", tiles = tru
       </p>
       {tiles && <div class="tiles chance">
         {marks.map((m) => (
-          <div class="tile" key={m}>
-            <i>{m}+ pts</i>
-            <b>{pct(atLeast(band, chance, m))}</b>
+          <div class="tile" key={m.at}>
+            <i>{m.at}+ pts</i>
+            <b>{pct(m.chance)}</b>
           </div>
         ))}
       </div>}
@@ -621,12 +592,6 @@ function PastWeek({ row, position, onClose }: {
     </div>
   );
 }
-
-/** a run of weeks as the page names it: "wk 14" or "wk 14–17" */
-const spanSays = (weeks: { w: number }[]) =>
-  weeks.length === 1
-    ? `wk ${weeks[0]!.w}`
-    : `wk ${weeks[0]!.w}–${weeks[weeks.length - 1]!.w}`;
 
 /**
  * What the weeks still to come add up to: the weekly lines below added
@@ -993,7 +958,18 @@ export function PlayerSheet(props: Props) {
           </svg>
         </button>
         <h3>{p.name}</h3>
-        <div class="sub">{p.position} &middot; {p.team ?? "no team"}</div>
+        <div class="psub">
+          <div class="sub">{p.position} &middot; {p.team ?? "no team"}</div>
+          <ShareButton
+            label="share"
+            onShare={() => sharePlayer(layoutPlayer({
+              name: p.name, position: p.position, team: p.team, league: props.league,
+              thisWeek: props.thisWeek ? { week: props.thisWeek.week, row: now } : undefined,
+              ppg: p.ppg, ahead: underWay ? ahead : undefined, rank,
+              playoffFrom: props.playoffFrom,
+            }))}
+          />
+        </div>
         {read.length > 0 && (
           <div class="read" aria-label="the read">
             {read.map((chip) => (

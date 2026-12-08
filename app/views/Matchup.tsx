@@ -1146,7 +1146,7 @@ export function MyMatchup(props: Props) {
             remainder={remainder}
             onMore={onMore}
             share={props.league && props.picked
-              ? { league: props.league, week: props.picked.week }
+              ? { league: props.league, week: props.picked.week, ahead }
               : undefined}
             withAdvice={false}
           />

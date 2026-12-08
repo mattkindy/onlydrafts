@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layoutPlayoffs, layoutSeasonTable } from "./shareStats.ts";
+import { layoutPlayoffs, layoutSeasonTable, layoutWhatIf, whatIfTag } from "./shareStats.ts";
 
 describe("the playoff picture", () => {
   const picture = layoutPlayoffs({
@@ -52,6 +52,75 @@ describe("the playoff picture with the bracket played out", () => {
 
   it("says a what-if is one", () => {
     expect(picture.subtitle).toBe("what if 2 picks, week 9");
+  });
+});
+
+describe("the what-if picture", () => {
+  const TIE = "\u0000tie";
+  const input = {
+    league: "Test League",
+    week: 13,
+    whatIf: "2 picks",
+    picks: new Map([["1:al|me", TIE], ["0:me|sam", "me"]]),
+    tie: TIE,
+    trades: [["me", "al"]],
+    mine: "me",
+    nudge: 0.1,
+    seasons: 5000,
+    teams: [
+      { name: "sam", before: 1, after: 0.999, wins: 9 },
+      { name: "me", before: 0.1, after: 0.41, wins: 7 },
+      { name: "al", before: 0.3, after: 0.12, wins: 6 },
+      { name: "bo", before: 0.12, after: 0.12, wins: 6.5 },
+    ],
+  };
+  const picture = layoutWhatIf(input);
+
+  it("tags the what-if in the subtitle", () => {
+    expect(picture.subtitle).toBe("playoff chances, what if 2 picks, week 13");
+    expect(picture.footer).toBe("onlydrafts · 5,000 seasons simulated each way");
+  });
+
+  it("says what the what-if is: each pick by its week, each trade, and your scoring", () => {
+    expect(picture.says.map((s) => s.text)).toEqual([
+      "wk 13: me beats sam",
+      "wk 14: al and me tie",
+      "trade: me ⇄ al",
+      "me scores 10% over projection",
+    ]);
+  });
+
+  it("lists every team by its chance with the what-if, against as it stands, and the move", () => {
+    expect(picture.rows.map((r) => [r.name, r.before, r.after, r.change, r.way])).toEqual([
+      ["sam", "100%", "99.9%", "0", "flat"],
+      ["me", "10%", "41%", "+31", "up"],
+      ["bo", "12%", "12%", "0", "flat"],
+      ["al", "30%", "12%", "−18", "down"],
+    ]);
+    expect(picture.key.text).toContain("10% to 22% is +12");
+  });
+
+  it("marks your team, and puts the rows under the heads and the key under the rows", () => {
+    expect(picture.rows.filter((r) => r.mine).map((r) => r.name)).toEqual(["me"]);
+    expect(picture.heads).toBeGreaterThan(picture.says.at(-1)!.y);
+    expect(picture.rows[0]!.y).toBeGreaterThan(picture.heads + 24);
+    expect(picture.key.y).toBeGreaterThanOrEqual(picture.rows.at(-1)!.y + 68);
+    expect(picture.height).toBeGreaterThan(picture.key.y + 60);
+  });
+
+  it("says nothing moved for a team with no figure as it stands", () => {
+    const fresh = layoutWhatIf({ ...input, teams: [{ name: "new", before: undefined, after: 0.5, wins: 7 }] });
+
+    expect(fresh.rows[0]!.before).toBe("–");
+    expect(fresh.rows[0]!.change).toBe("0");
+  });
+});
+
+describe("what a what-if is called on a picture", () => {
+  it("counts the trades and the picks and says how you are scoring", () => {
+    expect(whatIfTag({ trades: 1, picks: 2, nudge: 0.05 })).toBe("1 trade, 2 picks, you +5%");
+    expect(whatIfTag({ trades: 2, picks: 1, nudge: -0.1 })).toBe("2 trades, 1 pick, you -10%");
+    expect(whatIfTag({ trades: 0, picks: 0, nudge: 0 })).toBe("");
   });
 });
 

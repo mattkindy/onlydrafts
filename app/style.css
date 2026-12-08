@@ -509,6 +509,10 @@
   .close:hover, .close:focus-visible { background: var(--edge); }
   .sheet .sub { color: var(--faint); font-size: var(--t2);
     margin-bottom: var(--s3); }
+  /* the player's position and team, with the button that turns the card into a picture */
+  .sheet .psub { display: flex; align-items: center; justify-content: space-between;
+    gap: var(--s2); margin-bottom: var(--s2); }
+  .sheet .psub .sub { margin-bottom: 0; }
   .wk { display: grid; grid-template-columns: 2.2rem 3.2rem 1fr 3.6rem;
     gap: var(--s2); align-items: center; font-size: var(--t2);
     color: var(--muted); padding: .26rem 0; }
@@ -1647,6 +1651,8 @@
   .dwhy .scenpts { margin: var(--s2) 0 0; font-size: var(--t2); color: var(--muted); }
   .dwhy .scenpts b { color: var(--ink); }
   .dwhy .scentie { margin: var(--s2) 0 0; font-size: var(--t1); color: var(--faint); }
+  /* the team's ways in as a picture, at the foot of them */
+  .dwhy button.share { align-self: flex-end; }
   .tietable .drow { grid-template-columns: minmax(0, 1fr) 3.2rem 3.2rem 7rem; cursor: default; }
   .tietable .dby { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tietable .tiecap { margin: var(--s2) 0 0; font-size: var(--t1); color: var(--faint); }
@@ -2145,6 +2151,9 @@
 .brkodds td:first-child, .brkodds th:first-child { text-align: left; }
 /* how often the usual seed comes up, under it, so every row is the same shape */
 .brkodds small { display: block; color: var(--muted); font-size: var(--t1); }
+/* the games' heading, with the button that turns them into a picture */
+.brkhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.brkhead h3 { margin: 0; }
 .brkround { display: flex; flex-direction: column; gap: var(--s1); }
 .brkround > i { font-style: normal; font-size: var(--t1); font-weight: 700; letter-spacing: .08em;
   text-transform: uppercase; color: var(--faint); }

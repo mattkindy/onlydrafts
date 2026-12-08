@@ -51,6 +51,12 @@ export interface ShareWeek {
   league: string;
   week: number;
   games: ShareGame[];
+  /**
+   * A week still to come: nobody has scored, so the big figure is the
+   * projection and the subtitle says so, where 0.00 against 0.00 read
+   * as a final score.
+   */
+  ahead?: boolean | undefined;
 }
 
 /** what the app calls itself, the same word the nav shows */
@@ -114,12 +120,14 @@ export function pctPairText(odds: number): [string, string] {
   return wholePair(odds).map((n) => n + "%") as [string, string];
 }
 
-function sideText(side: ShareSide, odds: string, favoured: boolean): SideText {
+function sideText(
+  side: ShareSide, odds: string, favoured: boolean, ahead: boolean,
+): SideText {
   return {
     name: side.name,
     owner: side.owner && side.owner !== side.name ? side.owner : null,
-    points: scoredSays(side.points),
-    projected: scoredSays(side.projected) + " proj",
+    points: scoredSays(ahead ? side.projected : side.points),
+    projected: ahead ? "projected" : scoredSays(side.projected) + " proj",
     odds,
     favoured,
   };
@@ -141,8 +149,8 @@ export function layoutWeek(week: ShareWeek): Layout {
       y,
       height,
       sides: [
-        sideText(home, homeOdds, home.odds > away.odds),
-        sideText(away, awayOdds, away.odds > home.odds),
+        sideText(home, homeOdds, home.odds > away.odds, Boolean(week.ahead)),
+        sideText(away, awayOdds, away.odds > home.odds, Boolean(week.ahead)),
       ],
       fill: Math.min(1, Math.max(0, home.odds)),
     };
@@ -156,7 +164,7 @@ export function layoutWeek(week: ShareWeek): Layout {
     width: WIDTH,
     height: y - (cards.length ? CARD_GAP : 0) + FOOT,
     title: week.league,
-    subtitle: "week " + week.week,
+    subtitle: "week " + week.week + (week.ahead ? ", projected" : ""),
     footer: SITE,
     cards,
   };
@@ -164,9 +172,9 @@ export function layoutWeek(week: ShareWeek): Layout {
 
 /** one game on its own, so a single card shares the same way a week does */
 export function layoutGame(
-  league: string, week: number, game: ShareGame,
+  league: string, week: number, game: ShareGame, ahead?: boolean,
 ): Layout {
-  return layoutWeek({ league, week, games: [game] });
+  return layoutWeek({ league, week, games: [game], ahead });
 }
 
 /** every word the picture shows, in reading order, for tests */
@@ -188,6 +196,58 @@ export function textOf(layout: Layout): string[] {
   words.push(layout.footer);
 
   return words;
+}
+
+/**
+ * What a picture's subtitle says: what it shows and the week, with a
+ * what-if named between them so a picture of one is never taken for the
+ * real odds once it is out of the app and in the chat.
+ */
+export function subtitleFor(what: string, week: number, whatIf?: string): string {
+  return whatIf ? `${what}, what if ${whatIf}, week ${week}` : `${what}, week ${week}`;
+}
+
+/**
+ * A line of words broken at its spaces into lines of at most `fits`
+ * characters. Laying out happens where there is no canvas to measure
+ * with, so the count stands in for the width; a size's `fits` is set
+ * well under what the picture holds, and painting still shortens a line
+ * that somehow runs long rather than letting it off the edge.
+ */
+export function wrapWords(text: string, fits: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    if (line && line.length + 1 + word.length > fits) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? line + " " + word : word;
+    }
+  }
+
+  return line ? [...lines, line] : lines;
+}
+
+/** a section's heading in small capitals, the way the pictures head their columns */
+export function paintLabel(
+  ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
+  align: CanvasTextAlign = "left",
+) {
+  ctx.fillStyle = SHADES.faint;
+  ctx.font = "700 20px " + FONT;
+  ctx.textAlign = align;
+  ctx.fillText(text.toUpperCase(), x, y);
+}
+
+/** the band behind your own team's row, as the playoff picture marks it */
+export function paintMine(
+  ctx: CanvasRenderingContext2D, width: number, y: number, height: number,
+) {
+  ctx.fillStyle = SHADES.panel;
+  roundRect(ctx, PAD, y, width - PAD * 2, height, 14);
+  ctx.fill();
 }
 
 /** shortens a name that would run past the space it has */
@@ -284,7 +344,8 @@ export function drawPicture<P extends Picture>(
 
   ctx.fillStyle = SHADES.muted;
   ctx.font = "600 28px " + FONT;
-  ctx.fillText(layout.subtitle, PAD, PAD + 86);
+  // a what-if names its picks and trades here, which can run long
+  ctx.fillText(fitted(ctx, layout.subtitle, layout.width - PAD * 2), PAD, PAD + 86);
 
   paint(ctx, layout);
 
@@ -360,7 +421,10 @@ export function pngOf<P extends Picture>(
 
 /** a file name the chat app will show, like onlydrafts-week-3.png */
 export function fileNameFor(layout: Picture): string {
-  return SITE + "-" + layout.subtitle.replace(/\s+/g, "-") + ".png";
+  // commas and dots in a subtitle make a file name that reads as broken
+  const said = layout.subtitle.replace(/[^\w+]+/g, "-").replace(/^-+|-+$/g, "");
+
+  return SITE + "-" + said + ".png";
 }
 
 /**
