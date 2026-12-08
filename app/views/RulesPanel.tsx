@@ -20,6 +20,7 @@ interface LeagueSays {
   divisions?: { id: number; name: string }[] | null;
   medianGame?: boolean | null;
   seedTiebreak?: Tiebreak | null;
+  reseed?: boolean | null;
 }
 
 export function RulesPanel({ league, rules, onRules, onDone }: {
@@ -53,6 +54,11 @@ export function RulesPanel({ league, rules, onRules, onDone }: {
 
     if (!next.wildTies?.length) {
       delete next.wildTies;
+    }
+
+    // a fixed bracket is the rules without the field, as the league's own are
+    if (!next.reseed) {
+      delete next.reseed;
     }
 
     onRules(next);
@@ -120,6 +126,23 @@ export function RulesPanel({ league, rules, onRules, onDone }: {
           </div>
         </div>
       )}
+      <div class="rrow">
+        <i>bracket</i>
+        <div class="chips flow">
+          <button
+            class={rules.reseed ? "" : "on"} aria-pressed={!rules.reseed}
+            onClick={() => set({ reseed: undefined })}
+          >
+            fixed
+          </button>
+          <button
+            class={rules.reseed ? "on" : ""} aria-pressed={Boolean(rules.reseed)}
+            onClick={() => set({ reseed: true })}
+          >
+            reseeded each round
+          </button>
+        </div>
+      </div>
       <div class="rrow">
         <i>{ownWild && rules.wildTies ? "tiebreakers in a division" : "tiebreakers"}</i>
         <div class="chips flow">

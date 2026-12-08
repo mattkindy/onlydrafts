@@ -17,8 +17,8 @@ import { rescore, roomFor } from "./lib/board.ts";
 import { keep, stored, normalizeName } from "./lib/store.ts";
 import { landingTab } from "./lib/tabs.ts";
 import {
-  NeedsEspnCookies, listedPlayers, listedPlayersWith, PROVIDERS, sleeperPlayers,
-  type League, type Matchup, type SleeperPlayers,
+  NeedsEspnCookies, listedPlayers, listedPlayersWith, pairedByBracket, PROVIDERS, sleeperPlayers,
+  type League, type Matchup, type PlayoffPair, type SleeperPlayers,
 } from "./lib/providers.ts";
 import type { Listed } from "./lib/availability.ts";
 import { markedKeepers, saveMarkedKeepers } from "./lib/keepers.ts";
@@ -49,11 +49,12 @@ import {
 import type { Deal } from "./lib/trade.ts";
 import { useWeekPoll } from "./views/scoreboard.ts";
 import {
-  listedOnSlate, loadSlate, onTheBooks, rosterKeys, slateUnder, weekRefs,
+  catchShiftOf, listedOnSlate, loadSlate, onTheBooks, rosterKeys, slateUnder, weekRefs,
   weekRowsOf,
   type Slate, type WeekRef,
 } from "./lib/slate.ts";
-import { gameStates, type GameState } from "./lib/matchups.ts";
+import { gameStates, lineFor, linesFor, type GameState } from "./lib/matchups.ts";
+import { lastWeekOf, projectedGames, slateAhead, weeksAhead } from "./lib/weekAhead.ts";
 import { readRecapWeek, weekBefore } from "./lib/recapWeek.ts";
 
 export type Order = "war" | "rank" | "adp";
@@ -394,7 +395,7 @@ function App() {
   const [marks, setMarks] = useState(0);
   const [weeks, setWeeks] = useState<WeekRef[]>([]);
   const [week, setWeek] = useState<WeekRef | null>(null);
-  const [built, setSlate] = useState<Slate | null>(null);
+  const [loaded, setSlate] = useState<Slate | null>(null);
   const [weekStatus, setWeekStatus] = useState("");
   const [games, setGames] = useState<Matchup[]>([]);
   const [gamesStatus, setGamesStatus] = useState("");
@@ -406,8 +407,11 @@ function App() {
     (WEEK_VIEWS.includes(view) || (view === "leagues" && leagues.length > 0) ||
       (view === "team" && teamMode === "trade"))
     ? week : null;
+  // a week ahead has nothing on the scoreboard yet, so it is not polled:
+  // every game in it is still to kick off
   const scoreboard = useWeekPoll(
-    openWeek?.season, openWeek?.week, active?.provider);
+    openWeek?.ahead ? undefined : openWeek?.season,
+    openWeek?.ahead ? undefined : openWeek?.week, active?.provider);
   const gamesKey = useRef("");
   const [rereading, setRereading] = useState(false);
   /** who the injury report has listed, for the week's pages as well as the draft */
@@ -478,7 +482,8 @@ function App() {
 
   /** the week itself is only fetched once you ask for a tab that reads one */
   useEffect(() => {
-    if (!SLATE_VIEWS.includes(view) || !week) {
+    // a week ahead has no file; it is laid out from the board below
+    if (!SLATE_VIEWS.includes(view) || !week || week.ahead) {
       return;
     }
 
@@ -552,20 +557,6 @@ function App() {
   }, [openWeek, active, scoreboard.tick]);
 
   /**
-   * The week in this league's scoring. The build scored it once, and
-   * a league that pays a catch differently moves every player by his
-   * catches. Without a league, or one saved before its scoring was
-   * kept, it reads as built.
-   */
-  const slate = useMemo(() => {
-    if (!built || !active?.pays) {
-      return built;
-    }
-
-    return slateUnder(built, active.pays["rec"] ?? 0);
-  }, [built, active]);
-
-  /**
    * Every player's week, for the free agents the week in review picks out.
    * A provider that will not say leaves the section out altogether.
    */
@@ -591,6 +582,47 @@ function App() {
   );
 
   /**
+   * The week on screen as the build wrote it, or for a week after the
+   * coming one, laid out from the board's line for each player's week,
+   * with a man the injury report keeps out for weeks at his chance of
+   * being back by then.
+   */
+  const built = useMemo(() => {
+    const coming = weeks[weeks.length - 1];
+
+    if (!week?.ahead) {
+      return loaded;
+    }
+
+    if (!board || !coming) {
+      return null;
+    }
+
+    return slateAhead({
+      players: board.players,
+      season: week.season,
+      week: week.week,
+      coming: coming.week,
+      perCatch: board.perCatch,
+      listed,
+    });
+  }, [week, loaded, board, weeks, listed]);
+
+  /**
+   * The week in this league's scoring. The build scored it once, and
+   * a league that pays a catch differently moves every player by his
+   * catches. Without a league, or one saved before its scoring was
+   * kept, it reads as built.
+   */
+  const slate = useMemo(() => {
+    if (!built || !active?.pays) {
+      return built;
+    }
+
+    return slateUnder(built, active.pays["rec"] ?? 0);
+  }, [built, active]);
+
+  /**
    * The week's projections, under the same key a lineup uses for a player,
    * with a zero where the injury report says he is not playing. Every page that
    * prices a week reads this map, so the ruling is applied once here
@@ -611,6 +643,47 @@ function App() {
     () => weekRowsOf(slate, books, board?.schedule, comingWeek ? listed : undefined),
     [slate, books, board, listed, comingWeek],
   );
+
+  /** every week the matchup and league tabs can show: those built, then the weeks ahead */
+  const pickable = useMemo(
+    () => [...weeks, ...weeksAhead(weeks, lastWeekOf(active))], [weeks, active]);
+
+  /**
+   * The playoff bracket as the provider has it, read once the week on
+   * screen is a playoff week, since a provider's own games for a playoff
+   * week can be the schedule it drew up in the summer.
+   */
+  const lastRegular = active?.lastRegularWeek ?? null;
+  const inPlayoffs = Boolean(week && lastRegular !== null && week.week > lastRegular);
+  /**
+   * Whether the regular season is over, so the bracket the provider shows
+   * is the real one. Sleeper fills its bracket in from the standings as
+   * they stand all through December, and in week 13 of 2026 that put a
+   * 5-7 team in against a division leader who would not meet it; until the
+   * last regular week is played those pairings are a guess and the page
+   * does not show them as games.
+   */
+  const builtThrough = weeks[weeks.length - 1]?.week ?? 0;
+  const bracketSet = lastRegular !== null && builtThrough > lastRegular;
+  const [bracketPairs, setBracketPairs] = useState<PlayoffPair[] | null>(null);
+
+  useEffect(() => {
+    const asks = active && PROVIDERS[active.provider]?.playoffBracket;
+
+    if (!inPlayoffs || !active || !asks) {
+      setBracketPairs(null);
+      return;
+    }
+
+    let stale = false;
+
+    asks(active)
+      .then((got) => { if (!stale) { setBracketPairs(got.pairs); } })
+      .catch(() => { if (!stale) { setBracketPairs(null); } });
+
+    return () => { stale = true; };
+  }, [active?.provider, active?.leagueId, inPlayoffs, week?.week]);
+
 
   /**
    * This week as the stats tab plays it out: its games, lineups and the
@@ -688,6 +761,42 @@ function App() {
   }, [board, active]);
 
   const byKey = useMemo(() => new Map(players.map((p) => [p.key, p])), [players]);
+
+  /**
+   * The week's games as the matchup and league tabs show them. A playoff
+   * week pairs the teams the way the bracket does, where the bracket names
+   * both sides. A week ahead sets each side the way that week would want,
+   * since the provider hands back today's lineup for a week nobody has set.
+   */
+  const shownGames = useMemo(() => {
+    if (!week || !active) {
+      return games;
+    }
+
+    const round = lastRegular !== null ? week.week - lastRegular - 1 : -1;
+    const named = bracketSet && bracketPairs?.some((pair) => pair.round === round);
+    // a week ahead in the playoffs with nobody named waits on the round before
+    const paired = round >= 0 && bracketPairs
+      ? (named ? pairedByBracket(games, bracketPairs, round) : week.ahead ? [] : games)
+      : games;
+
+    if (!week.ahead) {
+      return paired;
+    }
+
+    const lines = linesFor(players, week.week, catchShiftOf(active.pays ?? {}, board?.perCatch));
+
+    return projectedGames(
+      paired, active.slots ?? null, (player) => lineFor(player, slateRows, lines));
+  }, [games, week, active, bracketPairs, bracketSet, lastRegular, players, board, slateRows]);
+
+  /** what the matchup tab says where a week ahead in the playoffs has no game yet */
+  const playoffNote = week?.ahead && inPlayoffs && shownGames.length === 0
+    ? (bracketSet
+      ? `Week ${week.week}'s games wait on the round before. `
+      : `The bracket is set once week ${lastRegular} is played. `) +
+      "The bracket under stats has who each team is likely to meet."
+    : "";
   const marked = active ? markedKeepers(active.leagueId) : {};
 
   /**
@@ -936,12 +1045,14 @@ function App() {
 
   // the stats tab plays the season out from today, so it reads the week
   // being played, whichever week another tab was looking back at, and the
-  // trade tab plays out the same season
+  // trade tab plays out the same season. A week ahead belongs to the two
+  // tabs that show games, so every other tab goes back to the coming week.
   useEffect(() => {
     const latest = weeks[weeks.length - 1];
     const playsOut = view === "stats" || (view === "team" && teamMode === "trade");
+    const offAhead = week?.ahead && view !== "matchup" && view !== "league";
 
-    if (playsOut && latest && week?.week !== latest.week) {
+    if ((playsOut || offAhead) && latest && week?.week !== latest.week) {
       setWeek(latest);
     }
   }, [view, weeks, teamMode]);
@@ -1336,11 +1447,11 @@ function App() {
 
         {view === "matchup" && (
           <MyMatchup
-            weeks={weeks}
+            weeks={pickable}
             picked={week}
             onWeek={setWeek}
             slate={slate}
-            games={games}
+            games={shownGames}
             rows={slateRows}
             players={players}
             listed={listed}
@@ -1352,7 +1463,7 @@ function App() {
             boardPerCatch={board?.perCatch}
             provider={active?.provider}
             scoreboard={scoreboard}
-            status={gamesStatus || weekStatus}
+            status={gamesStatus || weekStatus || playoffNote}
             onMore={openKey}
             teams={active?.allRosters ?? []}
             onFind={findAt}
@@ -1369,7 +1480,7 @@ function App() {
             {week
               ? (
                 <Matchups
-                  games={games}
+                  games={shownGames}
                   rows={slateRows}
                   players={players}
                   mine={active.team}
@@ -1381,11 +1492,11 @@ function App() {
                   season={week.season}
                   week={week.week}
                   league={active.name}
-                  status={gamesStatus || weekStatus}
+                  status={gamesStatus || weekStatus || playoffNote}
                   rosters={active.allRosters}
                   weekPointsFor={weekPointsFor}
                   lastWeek={lastWeek}
-                  picker={{ weeks, picked: week, onWeek: setWeek }}
+                  picker={{ weeks: pickable, picked: week, onWeek: setWeek }}
                   onMore={openKey}
                 />
               )

@@ -1673,6 +1673,11 @@
   .picks .side.mine { font-weight: 800; }
   .picks .side.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   .picks .side.off { color: var(--faint); }
+  .picker .hold { font: inherit; font-size: var(--t2); font-weight: 600; text-align: left;
+    padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: 8px;
+    background: none; color: var(--ink); }
+  .picker .hold.on { border-color: var(--ink); }
+  .picker .hold .hint { font-weight: 400; }
 
   /* the table is the width of the page, so the numbers line up at its edge */
   table.rating.standings { display: table; }
@@ -1929,6 +1934,22 @@
 
 /* how the odds are worked out, under the list: small, out of the way */
 .onote { font-size: var(--t1); line-height: 1.45; max-width: 62ch; }
+
+/* the bracket: your road through it in a line, how far each team goes, and
+   the games each round is likeliest to bring */
+.brkme { font-size: var(--t2); color: var(--muted); line-height: 1.5; }
+.brkme b { color: var(--ink); }
+.brkodds td, .brkodds th { text-align: right; font-variant-numeric: tabular-nums; }
+.brkodds td:first-child, .brkodds th:first-child { text-align: left; }
+/* how often the usual seed comes up, under it, so every row is the same shape */
+.brkodds small { display: block; color: var(--muted); font-size: var(--t1); }
+.brkround { display: flex; flex-direction: column; gap: var(--s1); }
+.brkround > i { font-style: normal; font-size: var(--t1); font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--faint); }
+.brkgame { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2);
+  padding: var(--s1) var(--s2); border-radius: 6px; font-size: var(--t2); }
+.brkgame.on { background: var(--chip); }
+.brkgame small { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* where the deal stands on value, and one more thing that would even it */
 .tbalance { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3);

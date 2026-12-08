@@ -18,7 +18,7 @@ import { keep, stored } from "../lib/store.ts";
 import type { GameState } from "../lib/matchups.ts";
 import type { League, Matchup } from "../lib/providers.ts";
 import {
-  HOW_ODDS_WORK, HOW_ODDS_WORK_IN_FULL, leavingOut, liveWeek, splitAtPlayoffs, useSeasonSim,
+  HOW_ODDS_WORK, HOW_ODDS_WORK_IN_FULL, ifScoresHold, leavingOut, liveWeek, splitAtPlayoffs, useSeasonSim,
 } from "../lib/seasonSim.ts";
 import type { Player } from "../lib/scoring.ts";
 import { nudged, resultKey, resultsFrom, teamsIn, type Move } from "../lib/scenario.ts";
@@ -29,6 +29,7 @@ import {
 } from "../lib/seasonStats.ts";
 import type { SlateRow } from "../lib/slate.ts";
 import { pct } from "./Advice.tsx";
+import { Bracket } from "./Bracket.tsx";
 import { Skeleton } from "./Reading.tsx";
 import { RulesPanel } from "./RulesPanel.tsx";
 import { ShareButton } from "./ShareButton.tsx";
@@ -325,16 +326,23 @@ function PathChart(
  * is played out again with the picks in place.
  */
 function Picker(
-  { toCome, coming, mine, forced, onPick }: {
+  { toCome, coming, mine, forced, onPick, standing, onHold }: {
     toCome: [string, string][][];
     coming: number;
     mine: string;
     forced: Map<string, string>;
     onPick: (week: number, a: string, b: string, winner: string) => void;
+    /** this week's games under way, each to whoever leads now, once any has kicked off */
+    standing: Map<string, string>;
+    /** picks this week's games as they stand, or takes those picks back */
+    onHold: (hold: boolean) => void;
   },
 ) {
   const [w, setW] = useState(0);
   const pairs = toCome[w] ?? [];
+  // held when every game under way is picked for whoever leads it now
+  const held = standing.size > 0 &&
+    [...standing].every(([key, winner]) => forced.get(key) === winner);
   const picksIn = (week: number) =>
     (toCome[week] ?? []).filter(([a, b]) => forced.has(pairKey(week, a, b))).length;
 
@@ -350,6 +358,19 @@ function Picker(
           </button>
         ))}
       </div>
+      {w === 0 && standing.size > 0 && (
+        <button
+          class={"hold" + (held ? " on" : "")} aria-pressed={held}
+          onClick={() => onHold(!held)}
+        >
+          {held ? "✓ " : ""}if current scores hold
+          <span class="hint">
+            {" "}· {standing.size === pairs.length
+              ? "every game"
+              : `${standing.size} of ${pairs.length} games under way`} to whoever leads now
+          </span>
+        </button>
+      )}
       <ul class="picks">
         {pairs.map(([a, b]) => {
           const key = pairKey(w, a, b);
@@ -393,7 +414,7 @@ export function Stats(props: Props) {
   // the rosters after the trades in the what-if, where any went in
   const moved = world.applied.length > 0;
   const {
-    weeks, trouble, played, season, strength, weekly, setup, lastRegular, standing,
+    weeks, trouble, played, season, strength, weekly, setup, lastRegular, standing, decided,
   } = useSeasonSim({
     league, players, coming, listed: props.listed,
     rosters: moved ? world.league.allRosters : undefined,
@@ -420,6 +441,8 @@ export function Stats(props: Props) {
    */
   const forced = useMemo(
     () => resultsFrom(scenario.results, coming), [scenario.results, coming]);
+  // this week's games under way, as they stand, for the picker's "if current scores hold"
+  const leading = useMemo(() => ifScoresHold(thisWeek), [thisWeek]);
   const nudge = scenario.nudge;
   const setNudge = (next: number) => onScenario({ ...scenario, nudge: next });
   // whether anything here is other than as things stand
@@ -433,6 +456,13 @@ export function Stats(props: Props) {
   const [rules, setRulesNow] = useState<PlayoffRules>(() =>
     readRules(stored(rulesKey(league), null), league));
   const [showRules, setShowRules] = useState(false);
+  /**
+   * The bracket, open on its own once the regular season is down to its
+   * last three weeks, when who you are likely to meet is the question,
+   * and behind a tap before that.
+   */
+  const [bracketAsked, setBracketOpen] = useState<boolean | null>(null);
+  const bracketOpen = bracketAsked ?? coming >= lastRegular - 2;
 
   useEffect(() => {
     setRulesNow(readRules(stored(rulesKey(league), null), league));
@@ -480,6 +510,8 @@ export function Stats(props: Props) {
       strength: using.strength,
       byWeek: using.byWeek,
       bracket: using.bracket,
+      ...(rules.reseed ? { reseed: true } : {}),
+      ...(decided.length ? { decided } : {}),
       playoffTeams: rules.teams,
       rules,
       divisionOf,
@@ -497,7 +529,7 @@ export function Stats(props: Props) {
    */
   const runs = useMemo(
     () => new Map<string, PlayoffRun>(),
-    [setup, adjusted, league, thisWeek, rules, divisionOf],
+    [setup, adjusted, league, thisWeek, rules, divisionOf, decided],
   );
 
   const run = useMemo(() => {
@@ -523,7 +555,7 @@ export function Stats(props: Props) {
     const as = playOut(new Map(), SEASONS, asProjected, thisWeekAsItStands);
 
     return as?.odds.find((o) => o.owner === league.team)?.playoffs ?? null;
-  }, [setup, asProjected, league, thisWeekAsItStands, rules, divisionOf]);
+  }, [setup, asProjected, league, thisWeekAsItStands, rules, divisionOf, decided]);
 
   /**
    * Your chance week by week as the tab would tell it if the season goes
@@ -784,6 +816,39 @@ export function Stats(props: Props) {
           </p>
           </div>
 
+          {run.games && rounds > 0 && (
+            <div class="sbracket rhythm">
+              <button
+                class="fold" aria-expanded={bracketOpen}
+                onClick={() => setBracketOpen(!bracketOpen)}
+              >
+                <h2>
+                  the bracket
+                  {inWhatIf && <span class="tag">what if</span>}
+                </h2>
+                <svg
+                  class={"chev" + (bracketOpen ? " open" : "")}
+                  viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"
+                >
+                  <path
+                    d="M4 6l4 4 4-4" fill="none" stroke="currentColor"
+                    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              {bracketOpen && (
+                <Bracket
+                  odds={run.odds}
+                  games={run.games}
+                  rounds={rounds}
+                  playoffTeams={playoffTeams}
+                  reseed={Boolean(rules.reseed)}
+                  mine={league.team}
+                />
+              )}
+            </div>
+          )}
+
           {setup && path && path.cols.length > 0 && (
             <div class="swhatif rhythm" id="whatif">
               <div class="sectionhead">
@@ -842,6 +907,23 @@ export function Stats(props: Props) {
                     next.delete(key);
                   } else {
                     next.set(key, winner);
+                  }
+
+                  onScenario({ ...scenario, results: next });
+                }}
+                standing={leading}
+                onHold={(hold) => {
+                  const next = new Map(scenario.results);
+
+                  for (const [key, winner] of leading) {
+                    // the coming week's key for the same pair: its place, 0, becomes its week
+                    const at = coming + key.slice(key.indexOf(":"));
+
+                    if (hold) {
+                      next.set(at, winner);
+                    } else if (next.get(at) === winner) {
+                      next.delete(at);
+                    }
                   }
 
                   onScenario({ ...scenario, results: next });

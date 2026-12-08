@@ -19,6 +19,11 @@ export interface WeekRef {
   season: number;
   week: number;
   file: string;
+  /**
+   * A week after the newest one built, which has no file: the page prices
+   * it off the board's line for each player's week instead.
+   */
+  ahead?: boolean;
 }
 
 export interface SlateRow {
@@ -102,6 +107,8 @@ export interface Slate {
   /** what a catch paid when the rows were scored */
   perCatch: number;
   rows: SlateRow[];
+  /** laid out from the board for a week nobody has built, rather than read from a file */
+  ahead?: boolean;
 }
 
 /** what the scheduled build scores, for a slate written before it said */

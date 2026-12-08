@@ -5,9 +5,9 @@ import {
   applyMoves, dealToMove, isOn, moveToDeal, NO_SCENARIO, nudged, resultKey, resultsFrom,
   scenarioLeague, teamsIn, toggled, whoGetsWhat, type Move,
 } from "./scenario.ts";
-import { pairKey } from "./seasonStats.ts";
+import { pairKey, TIE } from "./seasonStats.ts";
 import { pickId } from "./trade.ts";
-import { leavingOut } from "./seasonSim.ts";
+import { ifScoresHold, leavingOut } from "./seasonSim.ts";
 
 const p = (key: string) => ({ key, name: key.toUpperCase(), pos: "RB" });
 
@@ -227,7 +227,7 @@ describe("Sleeper's trades still to go through", () => {
 
 describe("this week's games in a what-if", () => {
   const game = (a: string, b: string, started: boolean) =>
-    ({ a, b, odds: 0.5, projected: [100, 100] as [number, number], started });
+    ({ a, b, odds: 0.5, projected: [100, 100] as [number, number], started, points: [0, 0] as [number, number] });
 
   it("play a team a trade touches from its new roster, unless its game has kicked off", () => {
     const live = [game("me", "bo", false), game("cy", "di", true), game("ed", "fa", false)];
@@ -235,5 +235,19 @@ describe("this week's games in a what-if", () => {
     expect(leavingOut(live, ["me", "cy"])!.map((g) => g.a)).toEqual(["cy", "ed"]);
     expect(leavingOut(live, [])).toBe(live);
     expect(leavingOut(undefined, ["me"])).toBeUndefined();
+  });
+
+  it("give each game under way to whoever leads it, if the scores hold", () => {
+    const scored = (a: string, b: string, points: [number, number], started = true) =>
+      ({ ...game(a, b, started), points });
+    const held = ifScoresHold([
+      scored("me", "bo", [61.4, 48]), scored("cy", "di", [30, 52.2]),
+      scored("ed", "fa", [40.04, 40]), scored("gu", "hal", [0, 0], false),
+    ]);
+
+    expect([...held]).toEqual([
+      [pairKey(0, "me", "bo"), "me"], [pairKey(0, "cy", "di"), "di"], [pairKey(0, "ed", "fa"), TIE],
+    ]);
+    expect(ifScoresHold(undefined).size).toBe(0);
   });
 });

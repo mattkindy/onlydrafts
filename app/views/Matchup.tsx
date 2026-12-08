@@ -32,7 +32,7 @@ import { injuryBadge, WORRYING } from "./Draft.tsx";
 import { PlayerName } from "./PlayerName.tsx";
 import { Game } from "./Matchups.tsx";
 import { Reading, Skeleton } from "./Reading.tsx";
-import { useLiveWeek, type WeekPoll } from "./scoreboard.ts";
+import { NOTHING_KICKED_OFF, useLiveWeek, type WeekPoll } from "./scoreboard.ts";
 import { GoLink } from "./GoLink.tsx";
 import { lineupLink, playersLink, PROVIDER_NAME } from "../lib/deepLinks.ts";
 import { standingSays } from "./Standings.tsx";
@@ -908,9 +908,13 @@ function worriesOf(
 
 export function MyMatchup(props: Props) {
   const { mine, mineId, rows, slots, slate, onMore } = props;
-  const { states, remainder, trouble } = useLiveWeek(
+  const live = useLiveWeek(
     props.picked?.season, props.picked?.week, props.pays ?? {},
     props.provider, props.scoreboard);
+  // a week ahead is not polled, and every game in it is still to kick off
+  const ahead = Boolean(props.picked?.ahead);
+  const states = ahead ? NOTHING_KICKED_OFF : live.states;
+  const { remainder, trouble } = live;
 
   const shift = catchShiftOf(props.pays ?? {}, props.boardPerCatch);
   const lines = useMemo(
@@ -1066,6 +1070,14 @@ export function MyMatchup(props: Props) {
         </p>
       )}
 
+      {ahead && (
+        <p class="hint ahead">
+          <b>Projected.</b> Both lineups are each roster's best for week{" "}
+          {props.picked?.week}, from our line for each player that week. The
+          injury report counts only where it keeps a player out for weeks.
+        </p>
+      )}
+
       {ours && states && !waiting && (
         <>
           {standing && odds !== undefined && (
@@ -1141,7 +1153,8 @@ export function MyMatchup(props: Props) {
         <Skeleton saying="loading your week" />
       )}
 
-      {!ours && !waiting && (
+      {/* a playoff week with nobody named says why in the status line instead */}
+      {!ours && !waiting && !(ahead && props.status) && (
         <p class="hint">
           No game this week. Rankings are under <b>players</b>.
         </p>

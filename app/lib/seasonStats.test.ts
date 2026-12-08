@@ -537,6 +537,66 @@ describe("the playoffs played out after the season", () => {
     expect(run.odds.reduce((sum, o) => sum + (o.bye ?? 0), 0)).toBeCloseTo(2, 5);
   });
 
+  it("draws the bracket again after each round where the league reseeds", () => {
+    // the 6 seed and the 4 seed win the first round for certain, then all
+    // are level: reseeded, the top seed meets the worst seed left, the 6;
+    // on a fixed bracket it meets whoever came out of the 4 against the 5
+    const sure = new Map(even);
+
+    sure.set("cy", { mean: 50, sd: 1 });
+    sure.set("fy", { mean: 150, sd: 1 });
+    sure.set("di", { mean: 150, sd: 1 });
+    sure.set("ed", { mean: 50, sd: 1 });
+
+    const settled = { table, weeks: [], strength: even, playoffTeams: 6, draws: 2000 };
+    const second = (reseed: boolean) => playoffOdds({
+      ...settled, bracket: [sure, even, even], reseed,
+    }).games![1]!.map((g) => g.a + "-" + g.b).sort();
+
+    expect(second(true)).toEqual(["ann-fy", "bo-di"]);
+    expect(second(false)).toEqual(["ann-di", "bo-fy"]);
+  });
+
+  it("settles a playoff game already played as it went", () => {
+    // fy, the 6 seed, beat cy in the first round; every other game is drawn
+    const run = playoffOdds({
+      table, weeks: [], strength: even, bracket: [even, even, even], playoffTeams: 6,
+      draws: 2000, reseed: true, decided: [{ round: 0, winner: "fy", loser: "cy" }],
+    });
+    const of = (owner: string) => run.odds.find((o) => o.owner === owner)!;
+
+    expect(of("cy").reach![1]).toBe(0);
+    expect(of("fy").reach![1]).toBeCloseTo(1, 5);
+    // reseeded, fy is the worst seed left and meets ann every time
+    expect(run.games![1]!.find((g) => g.b === "fy" || g.a === "fy")!.share).toBeCloseTo(1, 5);
+  });
+
+  it("says where each team finishes, and the shares add up", () => {
+    const run = playoffOdds({
+      table, weeks, strength: even, bracket: [even, even, even], playoffTeams: 6,
+      draws: 3000, reseed: true,
+    });
+    const sum = (f: (o: (typeof run.odds)[number]) => number) =>
+      run.odds.reduce((total, o) => total + f(o), 0);
+
+    for (const o of run.odds) {
+      // every team that makes it holds one seed and starts the playoffs alive
+      expect(o.seeds!.reduce((a, b) => a + b, 0)).toBeCloseTo(o.playoffs, 5);
+      expect(o.reach![0]).toBeCloseTo(o.playoffs, 5);
+      expect(o.reach![3]).toBeCloseTo(o.champion!, 5);
+    }
+
+    // one champion, one runner-up and one third a season, and each seed filled once
+    expect(sum((o) => o.champion!)).toBeCloseTo(1, 5);
+    expect(sum((o) => o.second!)).toBeCloseTo(1, 5);
+    expect(sum((o) => o.third!)).toBeCloseTo(1, 5);
+    run.odds[0]!.seeds!.forEach((_, k) =>
+      expect(sum((o) => o.seeds![k]!)).toBeCloseTo(1, 5));
+    // three rounds of games, two in the first and the last has one a season
+    expect(run.games!.length).toBe(3);
+    expect(run.games![2]!.reduce((total, g) => total + g.share, 0)).toBeCloseTo(1, 5);
+  });
+
   it("draws each week from that week's strengths", () => {
     // bo is out the first week and ann wins it; the second week they are level
     const hurt: Map<string, Strength> = new Map(even);

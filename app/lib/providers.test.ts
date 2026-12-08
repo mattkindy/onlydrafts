@@ -20,6 +20,7 @@ import {
   espnCookiesFrom, espnLeagueIdFrom, espnPays, espnPlayedOf, espnSlotsOf,
   listedPlayers, picksHeld, playerFileGoodFor,
   roundsOfPicks, seasonsOfPicks, sleeperOnBoard, sleeperPlayedOf, sleeperPointsOf,
+  sleeperResultsOf,
   type EspnScoringItem, type EspnStatRecord, type League,
 } from "./providers.ts";
 import { knownSlot, slotTakes, type Pays } from "./scoring.ts";
@@ -964,5 +965,39 @@ describe("an ESPN league id out of whatever was typed", () => {
     expect(espnLeagueIdFrom("madison")).toBe("");
     // the season in an address is not the league
     expect(espnLeagueIdFrom("https://fantasy.espn.com/football/?seasonId=2026")).toBe("");
+  });
+});
+
+describe("sleeperResultsOf", () => {
+  // a six-team reseeded bracket the way Sleeper sends it: the first round
+  // played, the second round's sides waiting on it, the final and the game
+  // for third named only by where their sides come from
+  const bracket = [
+    { m: 1, r: 1, l: 6, w: 5, t1: 5, t2: 6 },
+    { m: 2, r: 1, l: 10, w: 1, t1: 10, t2: 1 },
+    { m: 3, r: 2, l: null, w: null, t1: 8, t2: null },
+    { m: 4, r: 2, l: null, w: null, t1: 12, t2: null },
+    { p: 5, m: 5, r: 2, l: 10, w: 6, t1: 6, t2: 10 },
+    { p: 1, m: 6, r: 3, l: null, w: null, t1: null, t2: null, t1_from: { w: 3 } },
+    { p: 3, m: 7, r: 3, l: null, w: null, t1: null, t2: null, t1_from: { l: 3 } },
+  ];
+  const ownerOf = (id: number) => "team" + id;
+
+  it("keeps the games played on the road to the title, the first round 0", () => {
+    expect(sleeperResultsOf(bracket, ownerOf)).toEqual([
+      { round: 0, winner: "team5", loser: "team6" },
+      { round: 0, winner: "team1", loser: "team10" },
+    ]);
+  });
+
+  it("counts the final once it is played, and never the game for fifth or third", () => {
+    const done = bracket.map((g) => g.m === 6 ? { ...g, w: 8, l: 12 }
+      : g.m === 7 ? { ...g, w: 5, l: 1 } : g);
+
+    expect(sleeperResultsOf(done, ownerOf)).toContainEqual(
+      { round: 2, winner: "team8", loser: "team12" });
+    expect(sleeperResultsOf(done, ownerOf).some((g) => g.winner === "team6")).toBe(false);
+    expect(sleeperResultsOf(done, ownerOf).some((g) => g.winner === "team5" && g.round === 2))
+      .toBe(false);
   });
 });

@@ -278,6 +278,34 @@ export interface PlayoffOdds {
   champion?: number;
   /** how often it sits out the first round, where a short field gives byes */
   bye?: number;
+  /**
+   * How often it lands on each seed, the top seed first, where the playoff
+   * weeks were handed in. Missing the playoffs is what is left over.
+   */
+  seeds?: number[];
+  /**
+   * How often it is still alive at the start of each playoff round, the
+   * first round first, and last how often it wins the final. A team with a
+   * bye is alive in the first round, since it has not been knocked out.
+   */
+  reach?: number[];
+  /** how often it loses the final */
+  second?: number;
+  /** how often it wins the game for third, between the semifinal losers */
+  third?: number;
+}
+
+/** one playoff game as it came up across the seasons played out */
+export interface BracketGame {
+  /** the round, the first round 0 */
+  round: number;
+  /** the higher seed first */
+  a: string;
+  b: string;
+  /** how often the two met in that round */
+  share: number;
+  /** how often `a` won when they did */
+  aWins: number;
 }
 
 /**
@@ -343,6 +371,12 @@ export interface PlayoffRun {
    * from there. Empty without a team of yours in the table.
    */
   path: PathOutcome[][];
+  /**
+   * The playoff games that came up in each round, the likeliest first,
+   * where the playoff weeks were handed in. The third place game is not
+   * among them.
+   */
+  games?: BracketGame[][];
 }
 
 /** your playoff chance across all the ways a week can leave you */
@@ -440,6 +474,17 @@ export function playoffOdds(input: {
   byWeek?: Map<string, Strength>[];
   /** each playoff round's strengths, the first round first */
   bracket?: Map<string, Strength>[];
+  /**
+   * Whether the bracket is drawn again after each round, the best seed left
+   * meeting the worst, rather than each winner going on along a fixed path.
+   */
+  reseed?: boolean;
+  /**
+   * Playoff games already played, by round, the first round 0. A game
+   * that comes up between the same two teams in the same round is settled
+   * as it went rather than drawn.
+   */
+  decided?: { round: number; winner: string; loser: string }[];
   playoffTeams: number;
   /** how the table is ranked; by record, then points for, without */
   rules?: SeedRules;
@@ -467,6 +512,8 @@ export function playoffOdds(input: {
   const winsSum = new Array<number>(n).fill(0);
   const champions = new Array<number>(n).fill(0);
   const byes = new Array<number>(n).fill(0);
+  const seconds = new Array<number>(n).fill(0);
+  const thirds = new Array<number>(n).fill(0);
   const me = input.mine !== undefined ? at.get(input.mine) : undefined;
   let wonRuns = 0, wonMade = 0, lostRuns = 0, lostMade = 0;
   const next = seeded(n * 7919 + input.weeks.length * 104729 + draws);
@@ -537,6 +584,26 @@ export function playoffOdds(input: {
   const byeCount = rounds ? 2 ** rounds - Math.min(input.playoffTeams, n) : 0;
   const playoffDice = seeded(n * 31 + input.playoffTeams * 7 + draws);
   const seeds: number[] = [];
+  const seedAt = owners.map(() => new Array<number>(Math.min(input.playoffTeams, n)).fill(0));
+  const reached = owners.map(() => new Array<number>(rounds + 1).fill(0));
+  // each round's games, by the two teams' places in the table, to how
+  // often they met and how often the first of them won
+  const met = Array.from({ length: rounds }, () => new Map<string, [number, number]>());
+  // where each team sits in this season's seeding, for reseeding
+  const seedOf = new Array<number>(n).fill(-1);
+  // the playoff games already played, by round and pair, to the winner
+  const gameKey = (round: number, a: number, b: number) =>
+    round + ":" + Math.min(a, b) + "|" + Math.max(a, b);
+  const settledGames = new Map<string, number>();
+
+  for (const g of input.decided ?? []) {
+    const w = at.get(g.winner);
+    const l = at.get(g.loser);
+
+    if (w !== undefined && l !== undefined) {
+      settledGames.set(gameKey(g.round, w, l), w);
+    }
+  }
   const plan = input.weeks.map((pairs, w) => pairs.flatMap(([a, b]) => {
     const ia = at.get(a);
     const ib = at.get(b);
@@ -930,11 +997,28 @@ export function playoffOdds(input: {
         byes[seeds[k]!]!++;
       }
 
+      seedOf.fill(-1);
+      seeds.forEach((i, k) => {
+        seedOf[i] = k;
+        seedAt[i]![k]!++;
+        reached[i]![0]!++;
+      });
+
       // the bracket by seed, a seed nobody holds being a bye
       let alive = slots.map((s) => seeds[s - 1] ?? -1);
+      let semiLosers: number[] = [];
 
       for (let r = 0; r < rounds; r++) {
         const on: number[] = [];
+        const lost: number[] = [];
+
+        // drawn again, the best seed left in the top slot and the worst
+        // against it, laid out the way the first round was
+        if (input.reseed && r > 0) {
+          const left = alive.filter((i) => i >= 0).sort((x, y) => seedOf[x]! - seedOf[y]!);
+
+          alive = bracketSlots(alive.length).map((s) => left[s - 1] ?? -1);
+        }
 
         for (let k = 0; k < alive.length; k += 2) {
           const a = alive[k]!;
@@ -944,11 +1028,54 @@ export function playoffOdds(input: {
           const db = normal(playoffDice);
           const sa = a < 0 ? 0 : roundMean[r]![a]! + roundSd[r]![a]! * da;
           const sb = b < 0 ? 0 : roundMean[r]![b]! + roundSd[r]![b]! * db;
+          const played = a >= 0 && b >= 0 ? settledGames.get(gameKey(r, a, b)) : undefined;
+          const winner = played ?? (b < 0 ? a : a < 0 ? b : sa >= sb ? a : b);
 
-          on.push(b < 0 ? a : a < 0 ? b : sa >= sb ? a : b);
+          on.push(winner);
+
+          if (a >= 0 && b >= 0) {
+            const [x, y] = a < b ? [a, b] : [b, a];
+            const key = x + "|" + y;
+            const seen = met[r]!.get(key) ?? [0, 0];
+
+            met[r]!.set(key, [seen[0] + 1, seen[1] + Number(winner === x)]);
+            lost.push(winner === a ? b : a);
+          }
+        }
+
+        for (const i of on) {
+          if (i >= 0) {
+            reached[i]![r + 1]!++;
+          }
+        }
+
+        if (r === rounds - 1 && on[0]! >= 0) {
+          const loser = lost[0];
+
+          if (loser !== undefined) {
+            seconds[loser]!++;
+          }
+        }
+
+        if (r === rounds - 2) {
+          semiLosers = lost;
         }
 
         alive = on;
+      }
+
+      // the two semifinal losers play for third in the final week, drawn
+      // every season so the stream stays in step whether or not they meet
+      const da = normal(playoffDice);
+      const db = normal(playoffDice);
+
+      if (semiLosers.length === 2) {
+        const [a, b] = semiLosers as [number, number];
+        const last = rounds - 1;
+        const sa = roundMean[last]![a]! + roundSd[last]![a]! * da;
+        const sb = roundMean[last]![b]! + roundSd[last]![b]! * db;
+
+        thirds[sa >= sb ? a : b]!++;
       }
 
       if (alive[0]! >= 0) {
@@ -994,6 +1121,14 @@ export function playoffOdds(input: {
       ...(byDivision ? { division: titles[i]! / draws } : {}),
       ...(rounds ? { champion: champions[i]! / draws } : {}),
       ...(byeCount > 0 ? { bye: byes[i]! / draws } : {}),
+      ...(rounds
+        ? {
+          seeds: seedAt[i]!.map((c) => c / draws),
+          reach: reached[i]!.map((c) => c / draws),
+          second: seconds[i]! / draws,
+          ...(rounds >= 2 ? { third: thirds[i]! / draws } : {}),
+        }
+        : {}),
     })),
     ifWin: wonRuns ? wonMade / wonRuns : null,
     ifLose: lostRuns ? lostMade / lostRuns : null,
@@ -1007,6 +1142,29 @@ export function playoffOdds(input: {
           playoffs: waysMade[w]![won]! / seasons,
         }]
         : [])),
+    ...(rounds
+      ? {
+        games: met.map((games, round) => [...games]
+          .map(([key, [count, xWins]]): BracketGame => {
+            const [x, y] = key.split("|").map(Number) as [number, number];
+            // the team usually seeded higher goes first
+            const usual = (i: number) =>
+              seedAt[i]!.reduce((sum, c, k) => sum + c * k, 0) /
+              Math.max(1, seedAt[i]!.reduce((sum, c) => sum + c, 0));
+            const xFirst = usual(x) <= usual(y);
+            const wins = count ? xWins / count : 0;
+
+            return {
+              round,
+              a: owners[xFirst ? x : y]!,
+              b: owners[xFirst ? y : x]!,
+              share: count / draws,
+              aWins: xFirst ? wins : 1 - wins,
+            };
+          })
+          .sort((x, y) => y.share - x.share)),
+      }
+      : {}),
   };
 }
 

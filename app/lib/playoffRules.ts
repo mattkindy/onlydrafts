@@ -33,6 +33,11 @@ export interface PlayoffRules {
    * Without them one table is ranked by `ties` alone.
    */
   wildTies?: Tiebreak[];
+  /**
+   * Whether the bracket is drawn again after each round, the best seed left
+   * meeting the worst. Left off for a fixed bracket.
+   */
+  reseed?: boolean;
 }
 
 export const SEED_SAYS: Record<SeedBy, string> = {
@@ -64,6 +69,7 @@ interface LeagueSays {
   divisions?: { id: number; name: string }[] | null;
   medianGame?: boolean | null;
   seedTiebreak?: Tiebreak | null;
+  reseed?: boolean | null;
 }
 
 /** what the league's own settings say, with points for after any tiebreaker it names */
@@ -75,6 +81,7 @@ export function leagueRules(league: LeagueSays): PlayoffRules {
     seedBy: league.medianGame ? "median" : "wins",
     ties: first && first !== "pf" ? [first, "pf"] : ["pf"],
     divisions: (league.divisions?.length ?? 0) > 1,
+    ...(league.reseed ? { reseed: true } : {}),
   };
 }
 
@@ -111,6 +118,7 @@ export function readRules(saved: unknown, league: LeagueSays): PlayoffRules {
       ? said.divisions && (league.divisions?.length ?? 0) > 1
       : own.divisions,
     ...(wildTies ? { wildTies } : {}),
+    ...((typeof said.reseed === "boolean" ? said.reseed : own.reseed) ? { reseed: true } : {}),
   };
 }
 

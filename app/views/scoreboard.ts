@@ -210,6 +210,12 @@ export function useScoreboard(
   return { states, trouble };
 }
 
+/**
+ * A week after the coming one, where every game is still to kick off and
+ * nothing is polled: an empty board reads every team as not started.
+ */
+export const NOTHING_KICKED_OFF: Map<string, GameState> = new Map();
+
 export interface LiveWeek {
   states: Map<string, GameState> | null;
   /** what the engine says a player in a live game still has to come */

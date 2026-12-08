@@ -11,7 +11,9 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { playChance, SEASON_WEEKS, statusOf, type Listed } from "./availability.ts";
-import { PROVIDERS, type League, type Matchup, type RosterPlayer } from "./providers.ts";
+import {
+  PROVIDERS, type League, type Matchup, type PlayoffResult, type RosterPlayer,
+} from "./providers.ts";
 import type { Player } from "./scoring.ts";
 import { forTheWeeksLeft, statusesOn } from "./waiversSeason.ts";
 import {
@@ -20,7 +22,7 @@ import {
 import { catchShiftOf, type SlateRow } from "./slate.ts";
 import type { Pays } from "./scoring.ts";
 import {
-  bestLineupPoints, seasonOf, startingSlots, weeklySpread,
+  bestLineupPoints, pairKey, seasonOf, startingSlots, TIE, weeklySpread,
   type SeedRow, type Strength, type TeamSeason,
 } from "./seasonStats.ts";
 
@@ -294,14 +296,16 @@ export function seasonSetup(input: {
 }): { toCome: [string, string][][]; table: SeedRow[] } | null {
   const { weeks, coming, lastRegular, season } = input;
 
-  if (!weeks || coming > lastRegular) {
+  if (!weeks) {
     return null;
   }
 
+  // once the regular season is over nothing is left to play before the
+  // bracket, and the table is the one it finished on
   const pairsOf = (week: number): [string, string][] =>
     (weeks.get(week) ?? []).map((g) => [g.sides[0].owner, g.sides[1].owner]);
   const toCome = Array.from(
-    { length: lastRegular - coming + 1 }, (_, i) => pairsOf(coming + i));
+    { length: Math.max(0, lastRegular - coming + 1) }, (_, i) => pairsOf(coming + i));
   const owners = new Set([...input.owners, ...season.map((t) => t.owner)]);
   const table = [...owners].map((owner) => {
     const team = season.find((t) => t.owner === owner);
@@ -362,9 +366,10 @@ export function useSeasonSim(input: {
       return [];
     }
 
-    return Array.from({ length: coming - 1 }, (_, i) => i + 1)
+    // a playoff week is no part of the regular season's table
+    return Array.from({ length: Math.min(coming - 1, lastRegular) }, (_, i) => i + 1)
       .map((week) => ({ week, games: weeks.get(week) ?? [] }));
-  }, [weeks, coming]);
+  }, [weeks, coming, lastRegular]);
 
   const season = useMemo(
     () => seasonOf(played, league.slots, positionOf),
@@ -397,12 +402,51 @@ export function useSeasonSim(input: {
   const setup = useMemo(() => seasonSetup({
     weeks, coming, lastRegular, season, owners: league.allRosters.map((r) => r.owner),
   }), [weeks, coming, lastRegular, season, league]);
+  const decided = usePlayoffResults(league, coming > lastRegular + 1);
 
   return {
-    weeks, trouble, byKey, played, season, strength, weekly, setup, lastRegular,
+    weeks, trouble, byKey, played, season, strength, weekly, setup, lastRegular, decided,
     /** the strengths as the rosters stand, the same as above outside a what-if */
     standing: { strength: standingStrength, weekly: standingWeekly },
   };
+}
+
+/** the playoff games decided so far, by league, read once a session */
+const decidedKept = new Map<string, PlayoffResult[]>();
+
+/**
+ * The playoff games the provider has a result for, once a round has been
+ * played. Nothing is asked for before then, and a provider that keeps no
+ * bracket leaves every round to be drawn.
+ */
+export function usePlayoffResults(league: League, under: boolean): PlayoffResult[] {
+  const key = [league.provider, league.leagueId].join("/");
+  const [results, setResults] = useState<PlayoffResult[]>(() => decidedKept.get(key) ?? []);
+
+  useEffect(() => {
+    const asks = PROVIDERS[league.provider]?.playoffBracket;
+
+    if (!under || !asks) {
+      setResults([]);
+      return;
+    }
+
+    let stale = false;
+
+    asks(league)
+      .then(({ results: got }) => {
+        decidedKept.set(key, got);
+
+        if (!stale) {
+          setResults(got);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => { stale = true; };
+  }, [key, under]);
+
+  return results;
 }
 
 /** a bracket of sixteen, the most a league runs */
@@ -416,8 +460,17 @@ export function splitAtPlayoffs(
   weekly: Map<string, Strength>[], coming: number, lastRegular: number, rounds: number,
 ): { byWeek: Map<string, Strength>[]; bracket: Map<string, Strength>[] } {
   const regular = Math.max(0, lastRegular - coming + 1);
+  // once the playoffs are under way the rounds already played come first,
+  // settled by their results, so the round being played lines up with the
+  // coming week; they take the coming week's strengths, which nothing reads
+  const gone = Math.min(rounds, Math.max(0, coming - lastRegular - 1));
+  const first = weekly[0];
+  const filler = first ? Array.from({ length: gone }, () => first) : [];
 
-  return { byWeek: weekly.slice(0, regular), bracket: weekly.slice(regular, regular + rounds) };
+  return {
+    byWeek: weekly.slice(0, regular),
+    bracket: [...filler, ...weekly.slice(regular, regular + rounds - gone)],
+  };
 }
 
 /** one of this week's games with its odds as the matchup tab has them, a beating b */
@@ -428,6 +481,8 @@ export interface LiveGame {
   projected: [number, number];
   /** whether either side has a starter whose game has kicked off, or any points */
   started: boolean;
+  /** what each side's starters have scored so far, a then b */
+  points: [number, number];
 }
 
 /**
@@ -459,7 +514,13 @@ export function liveWeek(input: {
     const started = game.sides.some((side) => side.points > 0 || side.starters.some((p) =>
       p.points !== 0 || (starterState(p, now.rows, now.states!, lines)?.where ?? "pre") !== "pre"));
 
-    return { a: game.sides[0].owner, b: game.sides[1].owner, odds: odds[0], projected, started };
+    const [pa, pb] = game.sides.map((side) =>
+      side.starters.reduce((total, p) => total + p.points, 0));
+
+    return {
+      a: game.sides[0].owner, b: game.sides[1].owner, odds: odds[0], projected, started,
+      points: [pa!, pb!],
+    };
   });
 }
 
@@ -469,6 +530,29 @@ export function liveWeek(input: {
  * roster, like every week after it. A game under way or finished stands
  * as it is, since no trade changes a lineup that has already played.
  */
+/**
+ * This week's games settled as they stand: each game under way goes to
+ * whoever leads, or is a tie where the scores are level, keyed as the
+ * result picker keys the coming week. A game nobody has played in yet
+ * has no result to hold, so it is left to the draws.
+ */
+export function ifScoresHold(live: LiveGame[] | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+
+  for (const g of live ?? []) {
+    if (!g.started) {
+      continue;
+    }
+
+    // to the tenth of a point, as the scoreboard shows it
+    const gap = Math.round((g.points[0] - g.points[1]) * 10);
+
+    out.set(pairKey(0, g.a, g.b), gap > 0 ? g.a : gap < 0 ? g.b : TIE);
+  }
+
+  return out;
+}
+
 export function leavingOut(live: LiveGame[] | undefined, teams: Iterable<string>): LiveGame[] | undefined {
   const touched = new Set(teams);
 

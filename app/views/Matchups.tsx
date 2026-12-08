@@ -33,7 +33,7 @@ import { Advice, nameOf, pct, pctPair } from "./Advice.tsx";
 import { useLastWeekReport } from "./lastWeekReport.ts";
 import { PlayerName } from "./PlayerName.tsx";
 import { Reading } from "./Reading.tsx";
-import { useLiveWeek, type WeekPoll } from "./scoreboard.ts";
+import { NOTHING_KICKED_OFF, useLiveWeek, type WeekPoll } from "./scoreboard.ts";
 import { ShareButton } from "./ShareButton.tsx";
 import { WeekPicker } from "./WeekPicker.tsx";
 import { WeekReport } from "./WeekReport.tsx";
@@ -347,8 +347,11 @@ export function Matchups(
   const shift = catchShiftOf(pays, boardPerCatch);
   const lines = useMemo(
     () => linesFor(players, week, shift), [players, week, shift]);
-  const { states, remainder, read, trouble } =
-    useLiveWeek(season, week, pays, provider, scoreboard);
+  const live = useLiveWeek(season, week, pays, provider, scoreboard);
+  // a week ahead is not polled, and every game in it is still to kick off
+  const ahead = Boolean(picker?.picked?.ahead && picker.picked.week === week);
+  const states = ahead ? NOTHING_KICKED_OFF : live.states;
+  const { remainder, read, trouble } = live;
   const games = useMemo(
     () => settledGames(asRead, rows, states, lines),
     [asRead, rows, states, lines],
@@ -398,8 +401,9 @@ export function Matchups(
     [games, rows, lines],
   );
 
-  // a week before the newest one is over, whatever the scoreboard says
-  const newest = picker?.weeks[picker.weeks.length - 1]?.week;
+  // a week before the newest one built is over, whatever the scoreboard says
+  const built = picker?.weeks.filter((w) => !w.ahead);
+  const newest = built?.[built.length - 1]?.week;
   const over = newest !== undefined && week < newest;
   const report = useMemo(
     () => states && league && games.length
@@ -420,7 +424,8 @@ export function Matchups(
     Boolean(report) && !thisWeekDone, lastWeek,
     { league, season, week, players, catchShift: shift, slots, rostered },
   );
-  const recap = thisWeekDone ? report : before;
+  // a week ahead has nothing to look back on, this week's or last
+  const recap = ahead ? null : thisWeekDone ? report : before;
 
   const shareWeek = () => {
     if (!states || !league) {
@@ -450,7 +455,9 @@ export function Matchups(
       )}
 
       <div class="sharebar">
-        {read
+        {ahead
+          ? <p class="hint">projected: each roster's best lineup for week {week}</p>
+          : read
           ? (
             <p class="hint">
               as of {read.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}

@@ -2,6 +2,9 @@
  * The week stepper. The matchup and league tabs share one picked week,
  * so either tab can move it.
  *
+ * The weeks after the coming one are offered too, marked as projected,
+ * since nobody has built them: they are priced off the board.
+ *
  * It used to be a dropdown alone in a bordered panel, a full row of a
  * phone for one number, and going back a week meant opening a list and
  * aiming at the line above. The arrows do the common move in one tap;
@@ -20,8 +23,11 @@ export function WeekPicker(
   const at = picked ? weeks.findIndex((w) => w.week === picked.week) : -1;
   const before = at > 0 ? weeks[at - 1] : undefined;
   const after = at >= 0 && at < weeks.length - 1 ? weeks[at + 1] : undefined;
-  // the newest week built is the one coming up, which is the one people mean
-  const latest = at >= 0 && at === weeks.length - 1;
+  // the newest week built is the one coming up, which is the one people
+  // mean; the weeks after it are projections, and come after it in the list
+  const built = weeks.filter((w) => !w.ahead);
+  const coming = built[built.length - 1];
+  const latest = Boolean(picked && coming && picked.week === coming.week);
 
   return (
     <span class="weekstep">
@@ -50,8 +56,8 @@ export function WeekPicker(
           }}
         >
           {weeks.map((w) => (
-            <option key={w.file} value={String(w.week)}>
-              week {w.week}
+            <option key={w.week} value={String(w.week)}>
+              week {w.week}{w.ahead ? " · projected" : ""}
             </option>
           ))}
         </select>
@@ -67,10 +73,10 @@ export function WeekPicker(
             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
       </button>
-      {!latest && after && (
+      {!latest && coming && (
         <button
           class="quiet now"
-          onClick={() => onWeek(weeks[weeks.length - 1]!)}
+          onClick={() => onWeek(coming)}
         >
           this week
         </button>

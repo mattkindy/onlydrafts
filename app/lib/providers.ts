@@ -98,6 +98,11 @@ export interface League {
   /** the first thing the provider says breaks a tie in the standings */
   seedTiebreak?: Tiebreak | null;
   /**
+   * Whether the playoff bracket is drawn again after each round, so the
+   * best seed left always meets the worst, when the provider says.
+   */
+  reseed?: boolean | null;
+  /**
    * Every pick still to be made that a trade can move, with who holds
    * it: next season's, the two after in a dynasty league, and this
    * season's while its draft is still to come. Nothing where the league
@@ -125,6 +130,109 @@ export interface Provider {
   matchupsFor?: (league: League, week: number) => Promise<Matchup[]>;
   /** every player's week, for the ones nobody in the league had */
   weekPointsFor?: (league: League, week: number) => Promise<PlayerWeek[]>;
+  /**
+   * The playoff bracket as the provider has it, where it keeps one: the
+   * games decided so far and the games whose two sides are known.
+   */
+  playoffBracket?: (league: League) => Promise<PlayoffBracket>;
+}
+
+/** one playoff game that has been played, by the round it was in */
+export interface PlayoffResult {
+  /** the first round 0 */
+  round: number;
+  winner: string;
+  loser: string;
+}
+
+/** a playoff game whose two sides are known, played or not */
+export interface PlayoffPair {
+  /** the first round 0 */
+  round: number;
+  a: string;
+  b: string;
+}
+
+export interface PlayoffBracket {
+  results: PlayoffResult[];
+  pairs: PlayoffPair[];
+}
+
+/** one game of Sleeper's winners bracket, as much of it as a result needs */
+interface SleeperBracketGame {
+  r: number;
+  m: number;
+  t1?: number | null;
+  t2?: number | null;
+  w?: number | null;
+  l?: number | null;
+  /** a placement game, such as the one for third, which is not on the road to the title */
+  p?: number | null;
+}
+
+/**
+ * The games of the winners bracket Sleeper has a result for, the teams
+ * named the way the rest of the league is. A placement game is left out,
+ * the one for first place apart, since it is the final: the game for third
+ * sits in the last round beside it and is no part of who wins.
+ */
+export function sleeperResultsOf(
+  bracket: SleeperBracketGame[], ownerOf: (rosterId: number) => string,
+): PlayoffResult[] {
+  return bracket
+    .filter((g) => g.w != null && g.l != null && (g.p == null || g.p === 1))
+    .map((g) => ({ round: g.r - 1, winner: ownerOf(g.w!), loser: ownerOf(g.l!) }));
+}
+
+/**
+ * The games of the winners bracket whose two sides Sleeper has named,
+ * played or not. Before the playoffs Sleeper fills the first round from
+ * the standings as they are, so it reads as the bracket if the season
+ * ended today; a later round fills in as the games feeding it finish.
+ */
+export function sleeperPairsOf(
+  bracket: SleeperBracketGame[], ownerOf: (rosterId: number) => string,
+): PlayoffPair[] {
+  return bracket
+    .filter((g) => g.t1 != null && g.t2 != null && (g.p == null || g.p === 1))
+    .map((g) => ({ round: g.r - 1, a: ownerOf(g.t1!), b: ownerOf(g.t2!) }));
+}
+
+async function sleeperPlayoffBracket(league: League): Promise<PlayoffBracket> {
+  const [bracket, rosters] = await Promise.all([
+    askFresh("/league/" + league.leagueId + "/winners_bracket"),
+    ask("/league/" + league.leagueId + "/rosters"),
+  ]);
+  const ownerOf = new Map((rosters as SleeperRoster[] ?? []).map((r) => [
+    r.roster_id, league.members[r.owner_id] ?? r.owner_id,
+  ]));
+  const games = (bracket ?? []) as SleeperBracketGame[];
+  const named = (id: number) => ownerOf.get(id) ?? String(id);
+
+  return { results: sleeperResultsOf(games, named), pairs: sleeperPairsOf(games, named) };
+}
+
+/**
+ * A playoff week's games, paired the way the bracket pairs them. A
+ * provider's own pairing for a playoff week can be the schedule it drew
+ * up in the summer, so each side is taken from that week and set against
+ * the side the bracket names. A team the bracket does not name that week
+ * has no game in it: knocked out, out of the playoffs, or waiting on a
+ * game still to be played to learn who it meets.
+ */
+export function pairedByBracket(
+  games: Matchup[], pairs: PlayoffPair[], round: number,
+): Matchup[] {
+  const sideOf = new Map(games.flatMap((g) => g.sides.map((side) => [side.owner, side] as const)));
+
+  return pairs
+    .filter((pair) => pair.round === round)
+    .flatMap((pair): Matchup[] => {
+      const a = sideOf.get(pair.a);
+      const b = sideOf.get(pair.b);
+
+      return a && b ? [{ sides: [a, b] }] : [];
+    });
 }
 
 export interface Matchup {
@@ -884,6 +992,9 @@ async function sleeperLeagues(username: string): Promise<League[]> {
         ? Number(lg["settings"]["playoff_week_start"]) - 1
         : null,
       divisions: sleeperDivisions(lg),
+      // Sleeper's re-seed setting; its bracket then names no first-round
+      // game as where a second-round side comes from
+      reseed: Number(lg["settings"]?.["playoff_seed_type"]) === 1,
       medianGame: Number(lg["settings"]?.["league_average_match"]) === 1,
       picks: tradesPicks
         ? picksHeld({
@@ -1979,6 +2090,7 @@ export const PROVIDERS: Record<string, Provider> = {
     draftNow: sleeperDraft,
     matchupsFor: sleeperMatchups,
     weekPointsFor: sleeperWeekPoints,
+    playoffBracket: sleeperPlayoffBracket,
   },
   espn: {
     label: "ESPN",

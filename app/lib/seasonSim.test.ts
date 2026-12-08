@@ -64,6 +64,17 @@ describe("each team's strength week by week", () => {
     expect(bracket).toHaveLength(3);
     expect(bracket[0]!.get("ann")!.mean).toBeCloseTo(20);
   });
+
+  it("lines the round being played up with the coming week once the playoffs start", () => {
+    // week 16 coming after a week 14 regular season: the first round is
+    // behind, so the second round reads week 16, the first of the strengths
+    const { byWeek, bracket } = splitAtPlayoffs(weekly, 16, 14, 3);
+
+    expect(byWeek).toHaveLength(0);
+    expect(bracket).toHaveLength(3);
+    expect(bracket[1]).toBe(weekly[0]);
+    expect(bracket[2]).toBe(weekly[1]);
+  });
 });
 
 describe("a slot the roster cannot fill", () => {
