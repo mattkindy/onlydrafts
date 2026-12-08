@@ -37,8 +37,9 @@ import { isNflStyle, NFL_DIVISION, NFL_SAYS, NFL_WILD, RulesPanel } from "./Rule
 import { deciderSays } from "../lib/tiebreaks.ts";
 import { ShareButton } from "./ShareButton.tsx";
 import {
-  layoutPlayoffs, layoutSeasonTable, sharePlayoffs, shareSeasonTable,
+  layoutPlayoffs, layoutSeasonTable, sharePlayoffs, shareSeasonTable, whatIfTag,
 } from "../lib/shareStats.ts";
+import { layoutBracket, layoutBracketGames, shareBracket } from "../lib/shareBracket.ts";
 import { ordinal, recordSays } from "./Standings.tsx";
 import { asItStands, whatIfSays, WhatIfTrades, type WhatIfState } from "./WhatIf.tsx";
 import {
@@ -1091,6 +1092,19 @@ export function Stats(props: Props) {
 
   const shownPane: Pane = pane === "bracket" && !(run?.games && rounds > 0) ? "chances" : pane;
 
+  // what a share picture says the what-if is, so it is never taken for the real odds
+  const whatIfTagged = inWhatIf
+    ? whatIfTag({ trades: world.applied.length, picks: forced.size, nudge })
+    : undefined;
+  // the bracket as its pictures take it: the pane's figures and today's seeds
+  const bracketShare = run?.games && rounds > 0
+    ? {
+      league: league.name, week: coming, whatIf: whatIfTagged, odds: run.odds,
+      games: run.games, rounds, playoffTeams, reseed: Boolean(rules.reseed),
+      mine: league.team, seeds: now?.seeds, final: coming > lastRegular, seasons: SEASONS,
+    }
+    : null;
+
   return (
     <>
 
@@ -1153,13 +1167,7 @@ export function Stats(props: Props) {
                 week: coming,
                 playoffTeams,
                 rule: rulesSay(rules, divisionCount),
-                ...(inWhatIf ? {
-                  whatIf: [
-                    moved ? `${world.applied.length} trade${world.applied.length === 1 ? "" : "s"}` : "",
-                    forced.size ? `${forced.size} pick${forced.size === 1 ? "" : "s"}` : "",
-                    nudge ? `you ${nudge > 0 ? "+" : ""}${Math.round(nudge * 100)}%` : "",
-                  ].filter(Boolean).join(", "),
-                } : {}),
+                ...(whatIfTagged ? { whatIf: whatIfTagged } : {}),
                 teams: run.odds.map((o) => {
                   const team = season.find((t) => t.owner === o.owner);
 
@@ -1291,6 +1299,10 @@ export function Stats(props: Props) {
               the bracket
               {inWhatIf && <span class="tag">what if</span>}
             </h2>
+            <ShareButton
+              label="share"
+              onShare={() => bracketShare && shareBracket(layoutBracket(bracketShare))}
+            />
           </div>
           <Bracket
                   odds={run.odds}
@@ -1299,6 +1311,7 @@ export function Stats(props: Props) {
                   playoffTeams={playoffTeams}
                   reseed={Boolean(rules.reseed)}
                   mine={league.team}
+                  onShareGames={() => bracketShare && shareBracket(layoutBracketGames(bracketShare))}
                 />
         </div>
       )}

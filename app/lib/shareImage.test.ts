@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  fileNameFor, layoutGame, layoutWeek, pctPairText, textOf, WIDTH,
+  fileNameFor, layoutGame, layoutWeek, pctPairText, subtitleFor, textOf, WIDTH, wrapWords,
   type ShareGame,
 } from "./shareImage.ts";
 
@@ -122,5 +122,31 @@ describe("pctPairText", () => {
 describe("fileNameFor", () => {
   it("names the file after the site and the week", () => {
     expect(fileNameFor(layoutWeek(week))).toBe("onlydrafts-week-3.png");
+  });
+
+  it("leaves the commas of a subtitle out", () => {
+    expect(fileNameFor({ ...layoutWeek(week), subtitle: "the bracket, what if 2 picks, week 9" }))
+      .toBe("onlydrafts-the-bracket-what-if-2-picks-week-9.png");
+  });
+});
+
+describe("subtitleFor", () => {
+  it("names a what-if between what the picture shows and the week", () => {
+    expect(subtitleFor("the bracket", 9)).toBe("the bracket, week 9");
+    expect(subtitleFor("the bracket", 9, "1 trade")).toBe("the bracket, what if 1 trade, week 9");
+  });
+});
+
+describe("wrapWords", () => {
+  it("breaks a line at its spaces, never past the count", () => {
+    const lines = wrapWords("Out in every season: TurboTommy, VABeachWarriors7, Kaifeng.", 24);
+
+    expect(lines).toEqual(["Out in every season:", "TurboTommy,", "VABeachWarriors7,", "Kaifeng."]);
+    expect(lines.every((l) => l.length <= 24)).toBe(true);
+  });
+
+  it("keeps a short line whole and says nothing for nothing", () => {
+    expect(wrapWords("a game", 24)).toEqual(["a game"]);
+    expect(wrapWords("  ", 24)).toEqual([]);
   });
 });

@@ -57,6 +57,20 @@ function pctText(share: number): string {
   return percent.toFixed(0) + "%";
 }
 
+/**
+ * What a what-if has in it, in a few words for a picture's subtitle,
+ * "1 trade, 2 picks, you +5%", so every picture of one names it the same.
+ */
+export function whatIfTag(input: { trades: number; picks: number; nudge: number }): string {
+  const { trades, picks, nudge } = input;
+
+  return [
+    trades ? `${trades} trade${trades === 1 ? "" : "s"}` : "",
+    picks ? `${picks} pick${picks === 1 ? "" : "s"}` : "",
+    nudge ? `you ${nudge > 0 ? "+" : ""}${Math.round(nudge * 100)}%` : "",
+  ].filter(Boolean).join(", ");
+}
+
 export function layoutPlayoffs(input: {
   league: string;
   week: number;

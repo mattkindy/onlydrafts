@@ -2075,6 +2075,9 @@
 .brkodds td:first-child, .brkodds th:first-child { text-align: left; }
 /* how often the usual seed comes up, under it, so every row is the same shape */
 .brkodds small { display: block; color: var(--muted); font-size: var(--t1); }
+/* the games' heading, with the button that turns them into a picture */
+.brkhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.brkhead h3 { margin: 0; }
 .brkround { display: flex; flex-direction: column; gap: var(--s1); }
 .brkround > i { font-style: normal; font-size: var(--t1); font-weight: 700; letter-spacing: .08em;
   text-transform: uppercase; color: var(--faint); }

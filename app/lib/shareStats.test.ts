@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layoutPlayoffs, layoutSeasonTable } from "./shareStats.ts";
+import { layoutPlayoffs, layoutSeasonTable, whatIfTag } from "./shareStats.ts";
 
 describe("the playoff picture", () => {
   const picture = layoutPlayoffs({
@@ -52,6 +52,14 @@ describe("the playoff picture with the bracket played out", () => {
 
   it("says a what-if is one", () => {
     expect(picture.subtitle).toBe("what if 2 picks, week 9");
+  });
+});
+
+describe("what a what-if is called on a picture", () => {
+  it("counts the trades and the picks and says how you are scoring", () => {
+    expect(whatIfTag({ trades: 1, picks: 2, nudge: 0.05 })).toBe("1 trade, 2 picks, you +5%");
+    expect(whatIfTag({ trades: 2, picks: 1, nudge: -0.1 })).toBe("2 trades, 1 pick, you -10%");
+    expect(whatIfTag({ trades: 0, picks: 0, nudge: 0 })).toBe("");
   });
 });
 
