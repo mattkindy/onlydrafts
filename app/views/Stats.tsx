@@ -37,7 +37,8 @@ import { isNflStyle, NFL_DIVISION, NFL_SAYS, NFL_WILD, RulesPanel } from "./Rule
 import { deciderSays } from "../lib/tiebreaks.ts";
 import { ShareButton } from "./ShareButton.tsx";
 import {
-  layoutPlayoffs, layoutSeasonTable, sharePlayoffs, shareSeasonTable, whatIfTag,
+  layoutPlayoffs, layoutSeasonTable, layoutWhatIf, sharePlayoffs, shareSeasonTable, shareWhatIf,
+  whatIfTag,
 } from "../lib/shareStats.ts";
 import { layoutBracket, layoutBracketGames, shareBracket } from "../lib/shareBracket.ts";
 import { layoutScenarios, shareScenarios } from "../lib/shareScenarios.ts";
@@ -1368,9 +1369,23 @@ export function Stats(props: Props) {
               <div class="sectionhead">
                 <h2>what if</h2>
                 {inWhatIf && (
+                  <div class="headbtns">
                   <button class="textbtn" onClick={() => onScenario(asItStands(league, scenario))}>
                     reset
                   </button>
+                  <ShareButton
+                    label="share"
+                    onShare={() => shareWhatIf(layoutWhatIf({
+                      league: league.name, week: coming, whatIf: whatIfTagged ?? "",
+                      picks: forced, tie: TIE, trades: world.applied.map((m) => teamsIn(m)),
+                      mine: league.team, nudge, seasons: SEASONS,
+                      teams: run.odds.map((o) => ({
+                        name: o.owner, after: o.playoffs, wins: o.wins,
+                        before: baseline?.odds.find((b) => b.owner === o.owner)?.playoffs,
+                      })),
+                    }))}
+                  />
+                  </div>
                 )}
               </div>
               {run && (

@@ -8,9 +8,10 @@
  * the only part that needs one.
  */
 
+import { pct } from "./pctPair.ts";
 import {
-  FONT, fitted, FOOT, HEAD, PAD, roundRect, SHADES, sharePicture, SITE, WIDTH,
-  type Picture,
+  FONT, fitted, FOOT, HEAD, PAD, paintLabel, paintMine, roundRect, SHADES, sharePicture,
+  SITE, subtitleFor, WIDTH, type Picture,
 } from "./shareImage.ts";
 
 /** how tall one team's row is, and the gap a column header takes */
@@ -299,3 +300,161 @@ export function paintSeasonTable(ctx: CanvasRenderingContext2D, layout: TablePic
 
 export const shareSeasonTable = (layout: TablePicture) =>
   sharePicture(layout, paintSeasonTable);
+
+/** a what-if's row: a team's chance as it stands, with the what-if, and the move */
+export interface MoveRowText {
+  y: number;
+  name: string;
+  before: string;
+  after: string;
+  /** how far it moved, in whole points of chance, as the page counts it */
+  change: string;
+  /** which way, for the colour */
+  way: "up" | "down" | "flat";
+  mine: boolean;
+}
+
+export interface WhatIfPicture extends Picture {
+  /** what the what-if has in it, a line each, under the header */
+  says: { y: number; text: string }[];
+  /** where the column heads go */
+  heads: number;
+  rows: MoveRowText[];
+  /** the line under the table saying what a change is */
+  key: { y: number; text: string };
+}
+
+/** a short line for the what-if's lines and the key */
+const SAYS = 40;
+/** the right edge of each column after the name */
+const MOVE_AT = [690, 860, 1016];
+
+/**
+ * Every team's playoff chance with the what-if in place against the
+ * chance as things stand, and how far each moved, as the what-if pane
+ * lists them, under a line for each result picked and trade made, so the
+ * picture says what the what-if is as well as that it is one.
+ */
+export function layoutWhatIf(input: {
+  league: string;
+  week: number;
+  /** what the subtitle calls the what-if */
+  whatIf: string;
+  /** the results picked, by each week's place from the coming one, to the winner or the tie */
+  picks: Map<string, string>;
+  /** what a picked tie is called among the picks */
+  tie: string;
+  /** the teams in each trade */
+  trades: string[][];
+  mine: string;
+  nudge: number;
+  /** how many seasons each side was played out over */
+  seasons: number;
+  teams: { name: string; before: number | undefined; after: number; wins: number }[];
+}): WhatIfPicture {
+  const says: WhatIfPicture["says"] = [];
+  let y = HEAD;
+  const say = (text: string) => {
+    says.push({ y, text });
+    y += SAYS;
+  };
+
+  // the picks in the order of their weeks
+  [...input.picks]
+    .map(([key, winner]) => {
+      const at = key.indexOf(":");
+      const [a, b] = key.slice(at + 1).split("|") as [string, string];
+
+      return { week: input.week + Number(key.slice(0, at)), a, b, winner };
+    })
+    .sort((x, z) => x.week - z.week)
+    .forEach((p) => say(`wk ${p.week}: ` + (p.winner === input.tie
+      ? `${p.a} and ${p.b} tie`
+      : `${p.winner} beats ${p.winner === p.a ? p.b : p.a}`)));
+  input.trades.forEach((teams) => say(`trade: ${teams.join(" ⇄ ")}`));
+
+  if (input.nudge) {
+    say(`${input.mine} scores ${Math.round(Math.abs(input.nudge) * 100)}% ` +
+      `${input.nudge > 0 ? "over" : "under"} projection`);
+  }
+
+  y += 16;
+
+  const heads = y;
+  const top = y + COLUMNS;
+  const rows = [...input.teams]
+    .sort((a, b) => b.after - a.after || b.wins - a.wins)
+    .map((team, at): MoveRowText => {
+      const moved = team.before === undefined ? 0 : Math.round((team.after - team.before) * 100);
+
+      return {
+        y: top + at * ROW,
+        name: team.name,
+        before: team.before === undefined ? "–" : pct(team.before),
+        after: pct(team.after),
+        change: moved > 0 ? `+${moved}` : moved < 0 ? `−${-moved}` : "0",
+        way: moved > 0 ? "up" : moved < 0 ? "down" : "flat",
+        mine: team.name === input.mine,
+      };
+    });
+  const end = top + rows.length * ROW;
+
+  return {
+    width: WIDTH,
+    height: end + SAYS + FOOT + PAD,
+    title: input.league,
+    subtitle: subtitleFor("playoff chances", input.week, input.whatIf),
+    footer: `${SITE} · ${input.seasons.toLocaleString("en-US")} seasons simulated each way`,
+    says,
+    heads,
+    rows,
+    key: { y: end + 4, text: "Change: how far each chance moved, so 10% to 22% is +12." },
+  };
+}
+
+export function paintWhatIf(ctx: CanvasRenderingContext2D, layout: WhatIfPicture) {
+  const left = PAD + 24;
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = SHADES.ink;
+  ctx.font = "600 26px " + FONT;
+
+  for (const line of layout.says) {
+    ctx.fillText(fitted(ctx, line.text, MOVE_AT[2]! - left), left, line.y + 28);
+  }
+
+  paintLabel(ctx, "team", left, layout.heads + 24);
+  ["as it stands", "what if", "change"]
+    .forEach((head, i) => paintLabel(ctx, head, MOVE_AT[i]!, layout.heads + 24, "right"));
+
+  for (const row of layout.rows) {
+    if (row.mine) {
+      paintMine(ctx, layout.width, row.y, ROW - 8);
+    }
+
+    const mid = row.y + ROW / 2 + 6;
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = SHADES.ink;
+    ctx.font = (row.mine ? "800 " : "600 ") + "30px " + FONT;
+    ctx.fillText(fitted(ctx, row.name, MOVE_AT[0]! - 200 - left), left, mid);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = SHADES.muted;
+    ctx.font = "600 28px " + FONT;
+    ctx.fillText(row.before, MOVE_AT[0]!, mid);
+    ctx.fillStyle = SHADES.ink;
+    ctx.font = "800 30px " + FONT;
+    ctx.fillText(row.after, MOVE_AT[1]!, mid);
+    ctx.fillStyle = row.way === "up" ? SHADES.go : row.way === "down" ? SHADES.no : SHADES.faint;
+    ctx.font = "800 28px " + FONT;
+    ctx.fillText(row.change, MOVE_AT[2]!, mid);
+  }
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = SHADES.muted;
+  ctx.font = "500 22px " + FONT;
+  ctx.fillText(layout.key.text, left, layout.key.y + 26);
+}
+
+export const shareWhatIf = (layout: WhatIfPicture) => sharePicture(layout, paintWhatIf);
