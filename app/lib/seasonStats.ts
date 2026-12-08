@@ -13,7 +13,7 @@
 
 import type { Matchup, Side } from "./providers.ts";
 import type { Tiebreak } from "./playoffRules.ts";
-import { seedTable, type SeedRules, type TableNumbers } from "./tiebreaks.ts";
+import { placeSays, seedTable, type SeedRules, type TableNumbers } from "./tiebreaks.ts";
 
 /** the slots a lineup starts, leaving the bench and the reserve out */
 export const startingSlots = (slots: string[] | null) =>
@@ -454,7 +454,9 @@ export function standingsNow(input: {
   playoffTeams: number;
   rules?: SeedRules;
   divisionOf?: Map<string, number>;
-}): { order: string[]; seeds: string[]; winners: string[] } {
+  /** each division's name, for saying how a tie in one was broken */
+  divisionNames?: Map<number, string>;
+}): { order: string[]; seeds: string[]; winners: string[]; ties: string[] } {
   const rules = input.rules ?? PLAIN_RULES;
   const owners = input.table.map((t) => t.owner);
   const n = owners.length;
@@ -486,10 +488,20 @@ export function standingsNow(input: {
   const placed = seedTable({
     primary, wins, pf, pa: input.table.map((t) => t.pa ?? 0), allWon, allGames,
     pairWon, pairGames, division: owners.map((o) => input.divisionOf?.get(o) ?? null),
-  }, rules, input.playoffTeams, () => 0);
+  }, rules, input.playoffTeams, () => 0, true);
   const names = (list: number[]) => list.map((i) => owners[i]!);
+  // the divisions' ties first, in division order, then the league's
+  const notes = [...placed.notes ?? []].sort((a, b) =>
+    (a.division === null ? 1 : 0) - (b.division === null ? 1 : 0) ||
+    (a.division ?? 0) - (b.division ?? 0) || a.place - b.place);
 
-  return { order: names(placed.order), seeds: names(placed.seeds), winners: names(placed.winners) };
+  return {
+    order: names(placed.order),
+    seeds: names(placed.seeds),
+    winners: names(placed.winners),
+    ties: notes.map((note) => placeSays(
+      note, (i) => owners[i]!, (id) => input.divisionNames?.get(id) ?? `division ${id}`)),
+  };
 }
 
 /**

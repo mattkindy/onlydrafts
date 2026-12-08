@@ -1,601 +1,601 @@
 {
- "about": "A 12-team, 3-division league after 12 weeks of 2026, names replaced by division and a letter",
+ "about": "The Mildred League after 12 weeks of 2026, three divisions of four, as Sleeper has it",
  "table": [
   {
-   "owner": "d2b",
+   "owner": "mballen31",
    "division": 2,
    "wins": 10,
    "ties": 0,
    "pf": 1366.1,
    "pa": 1167.58,
    "versus": {
-    "d2c": {
+    "Mildred": {
      "won": 2,
      "games": 2
     },
-    "d1d": {
+    "Tarpstone": {
      "won": 0,
      "games": 1
     },
-    "d1c": {
+    "Kaifeng": {
      "won": 1,
      "games": 1
     },
-    "d3a": {
+    "mattkindy": {
      "won": 0,
      "games": 1
     },
-    "d3d": {
+    "VABeachWarriors7": {
      "won": 1,
      "games": 1
     },
-    "d2d": {
+    "TurboTommy": {
      "won": 2,
      "games": 2
     },
-    "d1b": {
+    "BradSticks": {
      "won": 1,
      "games": 1
     },
-    "d2a": {
+    "jakercasado": {
      "won": 1,
      "games": 1
     },
-    "d1a": {
+    "AlwaysBrave7": {
      "won": 1,
      "games": 1
     },
-    "d3b": {
+    "SendSick": {
      "won": 1,
      "games": 1
     }
    }
   },
   {
-   "owner": "d3c",
+   "owner": "Sprg",
    "division": 3,
    "wins": 10,
    "ties": 0,
    "pf": 1275.6,
    "pa": 1078.6,
    "versus": {
-    "d3a": {
+    "mattkindy": {
      "won": 2,
      "games": 2
     },
-    "d1b": {
+    "BradSticks": {
      "won": 0,
      "games": 1
     },
-    "d1a": {
+    "AlwaysBrave7": {
      "won": 1,
      "games": 1
     },
-    "d2c": {
+    "Mildred": {
      "won": 1,
      "games": 1
     },
-    "d3b": {
+    "SendSick": {
      "won": 2,
      "games": 2
     },
-    "d1d": {
+    "Tarpstone": {
      "won": 1,
      "games": 1
     },
-    "d3d": {
+    "VABeachWarriors7": {
      "won": 1,
      "games": 1
     },
-    "d1c": {
+    "Kaifeng": {
      "won": 1,
      "games": 1
     },
-    "d2d": {
+    "TurboTommy": {
      "won": 1,
      "games": 1
     },
-    "d2a": {
+    "jakercasado": {
      "won": 0,
      "games": 1
     }
    }
   },
   {
-   "owner": "d2c",
+   "owner": "Mildred",
    "division": 2,
    "wins": 8,
    "ties": 0,
    "pf": 1223.55,
    "pa": 1193.27,
    "versus": {
-    "d2b": {
+    "mballen31": {
      "won": 0,
      "games": 2
     },
-    "d1c": {
+    "Kaifeng": {
      "won": 1,
      "games": 1
     },
-    "d1b": {
+    "BradSticks": {
      "won": 1,
      "games": 1
     },
-    "d3c": {
+    "Sprg": {
      "won": 0,
      "games": 1
     },
-    "d1d": {
+    "Tarpstone": {
      "won": 1,
      "games": 1
     },
-    "d1a": {
+    "AlwaysBrave7": {
      "won": 1,
      "games": 1
     },
-    "d3b": {
+    "SendSick": {
      "won": 1,
      "games": 1
     },
-    "d3d": {
+    "VABeachWarriors7": {
      "won": 1,
      "games": 1
     },
-    "d2a": {
+    "jakercasado": {
      "won": 2,
      "games": 2
     },
-    "d2d": {
+    "TurboTommy": {
      "won": 0,
      "games": 1
     }
    }
   },
   {
-   "owner": "d1d",
+   "owner": "Tarpstone",
    "division": 1,
    "wins": 7,
    "ties": 0,
    "pf": 1224.06,
    "pa": 1136.13,
    "versus": {
-    "d1a": {
+    "AlwaysBrave7": {
      "won": 1,
      "games": 2
     },
-    "d2b": {
+    "mballen31": {
      "won": 1,
      "games": 1
     },
-    "d2d": {
+    "TurboTommy": {
      "won": 1,
      "games": 1
     },
-    "d3d": {
+    "VABeachWarriors7": {
      "won": 1,
      "games": 1
     },
-    "d2c": {
+    "Mildred": {
      "won": 0,
      "games": 1
     },
-    "d3c": {
+    "Sprg": {
      "won": 0,
      "games": 1
     },
-    "d2a": {
+    "jakercasado": {
      "won": 0,
      "games": 1
     },
-    "d3a": {
+    "mattkindy": {
      "won": 1,
      "games": 1
     },
-    "d1b": {
+    "BradSticks": {
      "won": 1,
      "games": 2
     },
-    "d3b": {
+    "SendSick": {
      "won": 1,
      "games": 1
     }
    }
   },
   {
-   "owner": "d3b",
+   "owner": "SendSick",
    "division": 3,
    "wins": 6,
    "ties": 0,
    "pf": 1235.56,
    "pa": 1180.52,
    "versus": {
-    "d3d": {
+    "VABeachWarriors7": {
      "won": 1,
      "games": 2
     },
-    "d3a": {
+    "mattkindy": {
      "won": 1,
      "games": 1
     },
-    "d2a": {
+    "jakercasado": {
      "won": 1,
      "games": 1
     },
-    "d1a": {
+    "AlwaysBrave7": {
      "won": 1,
      "games": 1
     },
-    "d3c": {
+    "Sprg": {
      "won": 0,
      "games": 2
     },
-    "d1b": {
+    "BradSticks": {
      "won": 1,
      "games": 1
     },
-    "d2c": {
+    "Mildred": {
      "won": 0,
      "games": 1
     },
-    "d1c": {
+    "Kaifeng": {
      "won": 1,
      "games": 1
     },
-    "d1d": {
+    "Tarpstone": {
      "won": 0,
      "games": 1
     },
-    "d2b": {
+    "mballen31": {
      "won": 0,
      "games": 1
     }
    }
   },
   {
-   "owner": "d2a",
+   "owner": "jakercasado",
    "division": 2,
    "wins": 5,
    "ties": 0,
    "pf": 1178.49,
    "pa": 1183.43,
    "versus": {
-    "d2d": {
+    "TurboTommy": {
      "won": 1,
      "games": 2
     },
-    "d3b": {
+    "SendSick": {
      "won": 0,
      "games": 1
     },
-    "d1c": {
+    "Kaifeng": {
      "won": 0,
      "games": 1
     },
-    "d3a": {
+    "mattkindy": {
      "won": 1,
      "games": 1
     },
-    "d3d": {
+    "VABeachWarriors7": {
      "won": 0,
      "games": 1
     },
-    "d1d": {
+    "Tarpstone": {
      "won": 1,
      "games": 1
     },
-    "d1b": {
+    "BradSticks": {
      "won": 1,
      "games": 1
     },
-    "d2b": {
+    "mballen31": {
      "won": 0,
      "games": 1
     },
-    "d2c": {
+    "Mildred": {
      "won": 0,
      "games": 2
     },
-    "d3c": {
+    "Sprg": {
      "won": 1,
      "games": 1
     }
    }
   },
   {
-   "owner": "d1b",
+   "owner": "BradSticks",
    "division": 1,
    "wins": 5,
    "ties": 0,
    "pf": 1132.71,
    "pa": 1188.78,
    "versus": {
-    "d1c": {
+    "Kaifeng": {
      "won": 2,
      "games": 2
     },
-    "d3c": {
+    "Sprg": {
      "won": 1,
      "games": 1
     },
-    "d2c": {
+    "Mildred": {
      "won": 0,
      "games": 1
     },
-    "d2d": {
+    "TurboTommy": {
      "won": 0,
      "games": 1
     },
-    "d1a": {
+    "AlwaysBrave7": {
      "won": 0,
      "games": 1
     },
-    "d3b": {
+    "SendSick": {
      "won": 0,
      "games": 1
     },
-    "d2b": {
+    "mballen31": {
      "won": 0,
      "games": 1
     },
-    "d2a": {
+    "jakercasado": {
      "won": 0,
      "games": 1
     },
-    "d1d": {
+    "Tarpstone": {
      "won": 1,
      "games": 2
     },
-    "d3a": {
+    "mattkindy": {
      "won": 1,
      "games": 1
     }
    }
   },
   {
-   "owner": "d3a",
+   "owner": "mattkindy",
    "division": 3,
    "wins": 5,
    "ties": 0,
    "pf": 1076.87,
    "pa": 1054.04,
    "versus": {
-    "d3c": {
+    "Sprg": {
      "won": 0,
      "games": 2
     },
-    "d3b": {
+    "SendSick": {
      "won": 0,
      "games": 1
     },
-    "d3d": {
+    "VABeachWarriors7": {
      "won": 2,
      "games": 2
     },
-    "d2b": {
+    "mballen31": {
      "won": 1,
      "games": 1
     },
-    "d2a": {
+    "jakercasado": {
      "won": 0,
      "games": 1
     },
-    "d1c": {
+    "Kaifeng": {
      "won": 1,
      "games": 1
     },
-    "d2d": {
+    "TurboTommy": {
      "won": 0,
      "games": 1
     },
-    "d1d": {
+    "Tarpstone": {
      "won": 0,
      "games": 1
     },
-    "d1a": {
+    "AlwaysBrave7": {
      "won": 1,
      "games": 1
     },
-    "d1b": {
+    "BradSticks": {
      "won": 0,
      "games": 1
     }
    }
   },
   {
-   "owner": "d1c",
+   "owner": "Kaifeng",
    "division": 1,
    "wins": 4,
    "ties": 0,
    "pf": 1099.31,
    "pa": 1193.06,
    "versus": {
-    "d1b": {
+    "BradSticks": {
      "won": 0,
      "games": 2
     },
-    "d2c": {
+    "Mildred": {
      "won": 0,
      "games": 1
     },
-    "d2b": {
+    "mballen31": {
      "won": 0,
      "games": 1
     },
-    "d2a": {
+    "jakercasado": {
      "won": 1,
      "games": 1
     },
-    "d2d": {
+    "TurboTommy": {
      "won": 1,
      "games": 1
     },
-    "d3a": {
+    "mattkindy": {
      "won": 0,
      "games": 1
     },
-    "d1a": {
+    "AlwaysBrave7": {
      "won": 2,
      "games": 2
     },
-    "d3c": {
+    "Sprg": {
      "won": 0,
      "games": 1
     },
-    "d3b": {
+    "SendSick": {
      "won": 0,
      "games": 1
     },
-    "d3d": {
+    "VABeachWarriors7": {
      "won": 0,
      "games": 1
     }
    }
   },
   {
-   "owner": "d1a",
+   "owner": "AlwaysBrave7",
    "division": 1,
    "wins": 4,
    "ties": 0,
    "pf": 1096.36,
    "pa": 1287.84,
    "versus": {
-    "d1d": {
+    "Tarpstone": {
      "won": 1,
      "games": 2
     },
-    "d3d": {
+    "VABeachWarriors7": {
      "won": 1,
      "games": 1
     },
-    "d3c": {
+    "Sprg": {
      "won": 0,
      "games": 1
     },
-    "d3b": {
+    "SendSick": {
      "won": 0,
      "games": 1
     },
-    "d1b": {
+    "BradSticks": {
      "won": 1,
      "games": 1
     },
-    "d2c": {
+    "Mildred": {
      "won": 0,
      "games": 1
     },
-    "d1c": {
+    "Kaifeng": {
      "won": 0,
      "games": 2
     },
-    "d2d": {
+    "TurboTommy": {
      "won": 1,
      "games": 1
     },
-    "d3a": {
+    "mattkindy": {
      "won": 0,
      "games": 1
     },
-    "d2b": {
+    "mballen31": {
      "won": 0,
      "games": 1
     }
    }
   },
   {
-   "owner": "d2d",
+   "owner": "TurboTommy",
    "division": 2,
    "wins": 4,
    "ties": 0,
    "pf": 1040,
    "pa": 1116.7,
    "versus": {
-    "d2a": {
+    "jakercasado": {
      "won": 1,
      "games": 2
     },
-    "d1d": {
+    "Tarpstone": {
      "won": 0,
      "games": 1
     },
-    "d1b": {
+    "BradSticks": {
      "won": 1,
      "games": 1
     },
-    "d1c": {
+    "Kaifeng": {
      "won": 0,
      "games": 1
     },
-    "d2b": {
+    "mballen31": {
      "won": 0,
      "games": 2
     },
-    "d3a": {
+    "mattkindy": {
      "won": 1,
      "games": 1
     },
-    "d1a": {
+    "AlwaysBrave7": {
      "won": 0,
      "games": 1
     },
-    "d3c": {
+    "Sprg": {
      "won": 0,
      "games": 1
     },
-    "d3d": {
+    "VABeachWarriors7": {
      "won": 0,
      "games": 1
     },
-    "d2c": {
+    "Mildred": {
      "won": 1,
      "games": 1
     }
    }
   },
   {
-   "owner": "d3d",
+   "owner": "VABeachWarriors7",
    "division": 3,
    "wins": 4,
    "ties": 0,
    "pf": 1030.27,
    "pa": 1198.93,
    "versus": {
-    "d3b": {
+    "SendSick": {
      "won": 1,
      "games": 2
     },
-    "d1a": {
+    "AlwaysBrave7": {
      "won": 0,
      "games": 1
     },
-    "d3a": {
+    "mattkindy": {
      "won": 0,
      "games": 2
     },
-    "d1d": {
+    "Tarpstone": {
      "won": 0,
      "games": 1
     },
-    "d2b": {
+    "mballen31": {
      "won": 0,
      "games": 1
     },
-    "d2a": {
+    "jakercasado": {
      "won": 1,
      "games": 1
     },
-    "d3c": {
+    "Sprg": {
      "won": 0,
      "games": 1
     },
-    "d2c": {
+    "Mildred": {
      "won": 0,
      "games": 1
     },
-    "d2d": {
+    "TurboTommy": {
      "won": 1,
      "games": 1
     },
-    "d1c": {
+    "Kaifeng": {
      "won": 1,
      "games": 1
     }
@@ -603,17 +603,17 @@
   }
  ],
  "order": [
-  "d2b",
-  "d3c",
-  "d1d",
-  "d2c",
-  "d3b",
-  "d2a",
-  "d1b",
-  "d3a",
-  "d3d",
-  "d1c",
-  "d1a",
-  "d2d"
+  "mballen31",
+  "Sprg",
+  "Tarpstone",
+  "Mildred",
+  "SendSick",
+  "jakercasado",
+  "BradSticks",
+  "mattkindy",
+  "VABeachWarriors7",
+  "Kaifeng",
+  "AlwaysBrave7",
+  "TurboTommy"
  ]
 }

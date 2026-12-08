@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import week12 from "../fixtures/standings-2026-week12.json";
 import { standingsNow, type SeedRow } from "./seasonStats.ts";
 import type { Tiebreak } from "./playoffRules.ts";
-import { seedTable, type SeedRules, type TableNumbers } from "./tiebreaks.ts";
+import { placeSays, seedTable, type SeedRules, type TableNumbers } from "./tiebreaks.ts";
 
 /**
  * A table from the games that made it: each team's division and points,
@@ -202,5 +202,51 @@ describe("a real league's table", () => {
     });
 
     expect(placed.order).toEqual(week12.order);
+  });
+
+  it("says how each tie was broken, the way the league's site does", () => {
+    const table = week12.table as unknown as (SeedRow & { division: number })[];
+    const placed = standingsNow({
+      table, playoffTeams: 6, rules: MILDRED,
+      divisionOf: new Map(table.map((t) => [t.owner, t.division])),
+      divisionNames: new Map([[1, "Nats Park"], [2, "Hot Takes"], [3, "AFC Eastish"]]),
+    });
+
+    expect(placed.ties).toEqual([
+      "3rd in Nats Park: Kaifeng over AlwaysBrave7, by head-to-head",
+      "1st: mballen31 over Sprg, by points for (no game between them)",
+      "6th: jakercasado over BradSticks and mattkindy, by a 3-team head-to-head sweep",
+      "7th: BradSticks over mattkindy, by head-to-head",
+      "9th: VABeachWarriors7 over Kaifeng and TurboTommy, by a 3-team head-to-head sweep. " +
+        "AlwaysBrave7 waits behind Kaifeng, ranked above it in their division",
+      "10th: Kaifeng over TurboTommy, by head-to-head. " +
+        "AlwaysBrave7 waits behind Kaifeng, ranked above it in their division",
+      "11th: AlwaysBrave7 over TurboTommy, by head-to-head",
+    ]);
+  });
+});
+
+describe("a tie in words", () => {
+  it("says when nobody swept, and what decided it instead", () => {
+    const { table, at } = tableOf([
+      { name: "ann", wins: 8, pf: 800 }, { name: "bo", wins: 8, pf: 1000 },
+      { name: "cy", wins: 8, pf: 1100 },
+    ], [["ann", "bo"], ["bo", "cy"], ["cy", "ann"]]);
+    const names = ["ann", "bo", "cy"];
+    const placed = seedTable(table, { seedBy: "wins", ties: WILD, divisions: false }, 3, neverFlip, true);
+    const said = placed.notes!.map((note) => placeSays(note, (i) => names[i]!));
+
+    expect(at("cy")).toBe(2);
+    expect(said).toEqual([
+      "1st: cy over ann and bo, by points for (no 3-team head-to-head sweep)",
+      "2nd: ann over bo, by head-to-head",
+    ]);
+  });
+
+  it("says nothing where nobody was level", () => {
+    const { table } = tableOf([{ name: "ann", wins: 9 }, { name: "bo", wins: 8 }], []);
+
+    expect(seedTable(table, { seedBy: "wins", ties: WILD, divisions: false }, 2, neverFlip, true).notes)
+      .toEqual([]);
   });
 });

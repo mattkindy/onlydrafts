@@ -625,9 +625,13 @@ export function Stats(props: Props) {
   const hasTitle = Boolean(run?.odds.some((o) => o.champion !== undefined));
   const hasBye = Boolean(run?.odds.some((o) => o.bye !== undefined));
   // the table as it stands, ranked by the league's own tiebreakers
-  const ranked = setup
-    ? standingsNow({ table: setup.table, playoffTeams: rules.teams, rules, divisionOf }).order
+  const now = setup
+    ? standingsNow({
+      table: setup.table, playoffTeams: rules.teams, rules, divisionOf,
+      divisionNames: new Map((league.divisions ?? []).map((d) => [d.id, d.name])),
+    })
     : null;
+  const ranked = now?.order ?? null;
   const placed = ranked
     ? ranked.flatMap((owner) => season.filter((t) => t.owner === owner))
     : [...season].sort((a, b) => (b.wins + b.ties / 2) - (a.wins + a.ties / 2) || b.pf - a.pf);
@@ -820,6 +824,16 @@ export function Stats(props: Props) {
           <p class="hint onote" title={HOW_ODDS_WORK_IN_FULL}>
             {SEASONS.toLocaleString()} simulated seasons. {HOW_ODDS_WORK}
           </p>
+          {/* how each tie in the table as it stands was broken, by the
+              league's own tiebreakers, where any had to be */}
+          {now && now.ties.length > 0 && (
+            <div class="tiesnow">
+              <h3 class="wisub">tiebreakers as it stands</h3>
+              <ul>
+                {now.ties.map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            </div>
+          )}
           </div>
 
           {run.games && rounds > 0 && (

@@ -42,6 +42,37 @@ export interface TableNumbers {
   division: (number | null)[];
 }
 
+/** one tiebreaker tried on the teams still level, and the ones it left on top */
+export interface TieStep {
+  by: Tiebreak | "coin";
+  among: number[];
+  kept: number[];
+  /** a head-to-head among teams that have not played each other at all */
+  unplayed?: true;
+}
+
+/**
+ * How a place that more than one team was level for was settled: who
+ * was level, who had to wait behind a team their own division ranked
+ * higher, and each tiebreaker that moved anything, in order. A head-to-head
+ * that left everybody level is listed too, since "nobody swept" is the
+ * reason points decided it.
+ */
+export interface PlaceNote {
+  /** the place, one being top, in the league or in `division` */
+  place: number;
+  /** the division ranked, where this is a place in one; null for the league */
+  division: number | null;
+  team: number;
+  /** every team level on record for the place, those waiting included */
+  level: number[];
+  /** level teams left out because their division ranked one of the others higher */
+  waiting: number[];
+  /** for each team waiting, the one from its division it waits behind */
+  behind: number[];
+  steps: TieStep[];
+}
+
 export interface Seeding {
   /** the teams that made it, the top seed first */
   seeds: number[];
@@ -49,11 +80,15 @@ export interface Seeding {
   winners: number[];
   /** every team, best first, the way the league's rules rank them */
   order: number[];
+  /** how each tied place was settled, where asked for */
+  notes?: PlaceNote[];
 }
 
 export function seedTable(
   table: TableNumbers, rules: SeedRules, playoffTeams: number, next: () => number,
+  explain = false,
 ): Seeding {
+  const notes: PlaceNote[] = [];
   const { primary, wins, pf, pa, allWon, allGames, pairWon, pairGames, division } = table;
   const n = primary.length;
   const divisionIds = rules.divisions
@@ -128,20 +163,33 @@ export function seedTable(
    * leaves them all level passes them to the next. A tie through every
    * tiebreaker is a coin flip.
    */
-  const firstOf = (group: number[], chain: Tiebreak[], layer = 0): number => {
+  const firstOf = (
+    group: number[], chain: Tiebreak[], layer = 0, steps?: TieStep[],
+  ): number => {
     if (group.length === 1) {
       return group[0]!;
     }
 
     if (layer >= chain.length) {
-      return group[Math.floor(next() * group.length)]!;
+      const pick = group[Math.floor(next() * group.length)]!;
+
+      steps?.push({ by: "coin", among: group, kept: [pick] });
+
+      return pick;
     }
 
-    const keys = group.map((i) => keyOf(chain[layer]!, i, group));
+    const by = chain[layer]!;
+    const keys = group.map((i) => keyOf(by, i, group));
     const best = Math.max(...keys);
     const top = group.filter((_, k) => keys[k] === best);
 
-    return firstOf(top, chain, top.length < group.length ? 0 : layer + 1);
+    if (steps && (top.length < group.length || by === "h2h" || by === "sweep")) {
+      const met = group.some((i) => group.some((j) => j !== i && pairGames[i * n + j]! > 0));
+
+      steps.push({ by, among: group, kept: top, ...(by === "h2h" || by === "sweep") && !met ? { unplayed: true as const } : {} });
+    }
+
+    return firstOf(top, chain, top.length < group.length ? 0 : layer + 1, steps);
   };
 
   // each team's place in its own division, -1 where it has none
@@ -152,7 +200,10 @@ export function seedTable(
    * by `chain`. With `bestOfDivision`, only each division's best of the
    * tied teams takes part.
    */
-  const rankOut = (teams: number[], chain: Tiebreak[], bestOfDivision = false): number[] => {
+  const rankOut = (
+    teams: number[], chain: Tiebreak[], bestOfDivision = false,
+    where: { division: number | null; offset: number } = { division: null, offset: 0 },
+  ): number[] => {
     const left = [...teams];
     const out: number[] = [];
 
@@ -163,14 +214,26 @@ export function seedTable(
         top = Math.max(top, primary[i]!);
       }
 
-      let tied = left.filter((i) => primary[i] === top);
+      const level = left.filter((i) => primary[i] === top);
+      let tied = level;
 
       if (bestOfDivision) {
         tied = tied.filter((i) => inDivision[i]! < 0 || !tied.some((j) =>
           division[j] === division[i] && inDivision[j]! < inDivision[i]!));
       }
 
-      const pick = firstOf(tied, chain);
+      const steps: TieStep[] | undefined = explain && level.length > 1 ? [] : undefined;
+      const pick = firstOf(tied, chain, 0, steps);
+
+      if (steps) {
+        const waiting = level.filter((i) => !tied.includes(i));
+
+        notes.push({
+          place: where.offset + out.length + 1, division: where.division, team: pick,
+          level, waiting, steps,
+          behind: waiting.map((i) => tied.find((j) => division[j] === division[i])!),
+        });
+      }
 
       out.push(pick);
       left.splice(left.indexOf(pick), 1);
@@ -181,14 +244,17 @@ export function seedTable(
 
   const everyone = Array.from({ length: n }, (_, i) => i);
 
+  const told = explain ? { notes } : {};
+
   if (!byDivision) {
     const order = rankOut(everyone, rules.ties);
 
-    return { seeds: order.slice(0, playoffTeams), winners: [], order };
+    return { seeds: order.slice(0, playoffTeams), winners: [], order, ...told };
   }
 
   const winners = divisionIds.map((d) => {
-    const ranked = rankOut(everyone.filter((i) => division[i] === d), rules.ties);
+    const ranked = rankOut(
+      everyone.filter((i) => division[i] === d), rules.ties, false, { division: d, offset: 0 });
 
     ranked.forEach((i, place) => { inDivision[i] = place; });
 
@@ -196,12 +262,83 @@ export function seedTable(
   });
   const wildChain = rules.wildTies ?? rules.ties;
   const seededWinners = rankOut(winners, wildChain);
-  const rest = rankOut(everyone.filter((i) => !winners.includes(i)), wildChain, true);
+  const rest = rankOut(
+    everyone.filter((i) => !winners.includes(i)), wildChain, true,
+    { division: null, offset: winners.length });
   const wild = rest.slice(0, Math.max(0, playoffTeams - winners.length));
 
   return {
     seeds: [...seededWinners, ...wild],
     winners,
     order: [...seededWinners, ...rest],
+    ...told,
   };
+}
+
+const ordinal = (n: number) => {
+  const tens = n % 100;
+  const end = tens >= 11 && tens <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th";
+
+  return n + end;
+};
+
+const listOf = (names: string[]) => names.length < 2
+  ? names.join("")
+  : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+
+const STEP_SAYS: Record<Tiebreak, string> = {
+  h2h: "head-to-head",
+  sweep: "head-to-head",
+  pf: "points for",
+  paMost: "most points against",
+  paFewest: "fewest points against",
+  allplay: "all-play",
+  division: "division record",
+  wins: "record",
+};
+
+/**
+ * A tied place in words, the way a league's own standings page explains
+ * it: "6th: ann, by a 3-team head-to-head sweep over bo and cy".
+ */
+export function placeSays(
+  note: PlaceNote, nameOf: (team: number) => string, divisionName?: (id: number) => string,
+): string {
+  const others = note.level.filter((i) => i !== note.team && !note.waiting.includes(i));
+  // a tiebreaker that left everybody level says why the next one decided
+  const aside: string[] = [];
+  const how: string[] = [];
+
+  for (const { by, among, kept, unplayed } of note.steps) {
+    // how many were level only matters to a head-to-head
+    const size = among.length > 2 && (by === "h2h" || by === "sweep") ? `${among.length}-team ` : "";
+
+    if (by === "coin") {
+      how.push("a coin flip");
+    } else if (unplayed) {
+      aside.push(among.length > 2 ? "no games among them" : "no game between them");
+    } else if (kept.length === among.length) {
+      aside.push(by === "sweep" && among.length > 2
+        ? `no ${size}head-to-head sweep`
+        : `${STEP_SAYS[by]} level`);
+    } else {
+      const said = by === "sweep" && among.length > 2
+        ? kept.length === 1 ? `a ${size}head-to-head sweep` : `${size}head-to-head, one lost to all`
+        : `${size}${STEP_SAYS[by]}`;
+
+      how.push(kept.length > 1 ? `${said}, leaving ${listOf(kept.map(nameOf))}` : said);
+    }
+  }
+
+  const where = note.division !== null && divisionName
+    ? ` in ${divisionName(note.division)}`
+    : "";
+  const ahead = others.length ? ` over ${listOf(others.map(nameOf))}` : "";
+  const waits = note.waiting
+    .map((i, k) => `. ${nameOf(i)} waits behind ${nameOf(note.behind[k]!)}, ranked above it in their division`)
+    .join("");
+
+  return `${ordinal(note.place)}${where}: ${nameOf(note.team)}${ahead}, by ` +
+    `${how.length ? how.join(", then ") : "record"}` +
+    `${aside.length ? ` (${aside.join("; ")})` : ""}${waits}`;
 }
