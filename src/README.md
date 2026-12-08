@@ -208,7 +208,7 @@ when you want to measure it again.
 | The constant or decision | Where it lives | What measured it |
 | --- | --- | --- |
 | `DEALT_WIDER`, how much wider a player's week runs than the walk deals it | `features/walkWeek.ts` | `scripts/walkBandEval.ts` |
-| `SLEEPER_QB_BIAS`, and the blend weight beside it | `features/sleeperBlend.ts` | the Sleeper blend finding in `scripts/README.md`, measured again by `scripts/qbLineBiasEval.ts` |
+| `SLEEPER_QB_PRIOR`, `SLEEPER_QB_PRIOR_WEEKS`, and the blend weight beside them | `features/sleeperBlend.ts` | the Sleeper blend finding in `scripts/README.md`, measured again by `scripts/qbLineBiasEval.ts` |
 | The season level pulling a short season toward what his snap share pays | `features/seasonModel.ts` | `scripts/seasonShrinkEval.ts` |
 | The two point and extra point tables | `features/afterTouchdown.ts` | `scripts/twoPointEval.ts` |
 | Which board source ships, the fitted one or the walked one | `features/boardSource.ts` | `scripts/sourceCompare.ts` |

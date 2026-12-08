@@ -4987,7 +4987,14 @@ quarterback weeks in front of it. It takes the 2026 level from 1.33 low
 to 0.44 low and the band to 9.5% under and 11.3% over, it leaves 2024 and
 2025 where they were, and it would follow Sleeper the next time it moves.
 A refitted weight does not hold up, and a refitted constant cannot be
-right for 2024, 2025 and 2026 at once. Nothing ships from this bench.
+right for 2024, 2025 and 2026 at once.
+
+Shipped on 8 December 2026: `sleeperQbBias` in `src/features/sleeperBlend.ts`
+takes off Sleeper's over-projection at quarterback on this season's weeks
+before the one being priced, with `SLEEPER_QB_PRIOR` (2.88) counted as
+`SLEEPER_QB_PRIOR_WEEKS` (32) quarterback weeks in front of it. The build
+measures it from the season's box scores on every refresh. The bench keeps
+the flat three as its shipped row, so its tables read as they did.
 
 ## What to try next
 

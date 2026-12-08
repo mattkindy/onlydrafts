@@ -32,17 +32,40 @@ const BLEND_WEIGHTS: readonly number[] = Array.from(
 export const SHIPPED_BLEND_WEIGHT = 0.5;
 
 /**
- * Sleeper gives a quarterback about three points a week more than he
- * scores, on both test seasons, and no other position more than half a
- * point. Taking the three off before the blend wins a quarter of a point
- * of error at quarterback and leaves every other position where it was.
- * A per-position bias fitted on the other season did no better.
+ * Sleeper gives a quarterback more points a week than he scores, and no
+ * other position more than half a point, so its quarterback number has
+ * that taken off before the blend.
+ *
+ * How much is measured on the season's own weeks. A flat three was right
+ * for 2024 and 2025, but Sleeper cut every quarterback by about 2.4 points
+ * on the night of the 2026 opener, and three then put the blend 1.3 points
+ * low. So each week takes off what Sleeper has over-projected quarterbacks
+ * by in the weeks already played, starting from the 2024 and 2025 figure
+ * and counting it as about one week of quarterbacks. qbLineBiasEval.ts
+ * has it taking the 2026 bias from -1.33 to -0.44 with the error flat, and
+ * leaving 2024 and 2025 where they were.
  */
-const SLEEPER_QB_BIAS = 3;
+export const SLEEPER_QB_PRIOR = 2.88;
+
+/** how many quarterback weeks the prior counts as */
+export const SLEEPER_QB_PRIOR_WEEKS = 32;
+
+/**
+ * What to take off Sleeper's quarterback number, from what it projected
+ * less what each quarterback scored, over the season's weeks played so far.
+ */
+export function sleeperQbBias(misses: readonly number[]): number {
+  const over = misses.reduce((sum, miss) => sum + miss, 0);
+
+  return (SLEEPER_QB_PRIOR_WEEKS * SLEEPER_QB_PRIOR + over) /
+    (SLEEPER_QB_PRIOR_WEEKS + misses.length);
+}
 
 /** Sleeper's number with his level bias off, which is what the blend reads */
-export function debiasedSleeper(position: string, points: number): number {
-  return position === "QB" ? points - SLEEPER_QB_BIAS : points;
+export function debiasedSleeper(
+  position: string, points: number, qbBias = SLEEPER_QB_PRIOR,
+): number {
+  return position === "QB" ? points - qbBias : points;
 }
 
 /**

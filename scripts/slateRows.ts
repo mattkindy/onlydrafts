@@ -72,6 +72,8 @@ export function slateRow(
   quiet: boolean,
   sky?: Sky,
   from: LineFrom = "model",
+  /** what Sleeper's quarterback number has over-projected by this season */
+  qbBias?: number,
 ) {
   const said = projection
     ? sleeperPointsUnder(projection, scoring().receptions)
@@ -89,7 +91,7 @@ export function slateRow(
       : sleeper === 0
         ? 0
         : blendPoints(
-          level, debiasedSleeper(e.position, sleeper), SHIPPED_BLEND_WEIGHT);
+          level, debiasedSleeper(e.position, sleeper, qbBias), SHIPPED_BLEND_WEIGHT);
   // a player who is not playing has no week to draw around
   const quantile = (q: number) =>
     average === 0 ? 0 : outcomeQuantile(residuals, e.position, average, q);
@@ -173,6 +175,8 @@ export interface BoardWeek {
   statusOf: (playerId: string) => WeekStatus | undefined;
   projections: Map<string, SleeperProjection>;
   quiet: Set<string>;
+  /** what Sleeper's quarterback number has over-projected by before this week */
+  qbBias?: number;
   /** how many of his side's recent game weeks he did not play in */
   missedOf: (playerId: string, team: string) => number;
   skyOf: (team: string, position: string, catchShare: number) => Sky;
@@ -246,6 +250,7 @@ export function boardSlateRows(
       at.quiet.has(said),
       sky,
       "board",
+      at.qbBias,
     ));
   }
 

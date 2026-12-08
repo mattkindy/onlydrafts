@@ -43,6 +43,7 @@ import {
 import {
   blendPoints,
   debiasedSleeper,
+  sleeperQbBias,
   SHIPPED_BLEND_WEIGHT,
 } from "../src/features/sleeperBlend.js";
 import {
@@ -892,6 +893,27 @@ async function main(): Promise<void> {
   const quiet = await loadSleeperQuiet();
   const projections = withoutQuiet(await loadSleeperWeekly(), quiet);
 
+  /**
+   * What Sleeper projected each quarterback this season less what he
+   * scored, by week, so a week's blend takes off Sleeper's quarterback
+   * lean as measured on the weeks before it rather than a flat figure.
+   */
+  const qbMisses: { week: number; miss: number }[] = [];
+
+  for (const s of await loadPlayerStats(season).catch(() => [])) {
+    const said = s.position === "QB" && s.week <= 18
+      ? projections.get(projectionKey(season, s.week, s.playerId))
+      : undefined;
+    const points = said ? sleeperPointsUnder(said, scoring().receptions) : 0;
+
+    if (points > 0) {
+      qbMisses.push({ week: s.week, miss: points - fantasyPoints(s.statLine, scoring()) });
+    }
+  }
+
+  const qbBiasBefore = (week: number) =>
+    sleeperQbBias(qbMisses.filter((m) => m.week < week).map((m) => m.miss));
+
   await mkdir(join(DOCS, "data"), { recursive: true });
 
   const index: { season: number; week: number }[] = [];
@@ -1164,6 +1186,8 @@ async function main(): Promise<void> {
           projections.get(projectionKey(season, week, e.playerId)),
           quiet.has(projectionKey(season, week, e.playerId)),
           sky,
+          "model",
+          qbBiasBefore(week),
         );
 
         ours.set(e.playerId, cardWeekOf(row, line));
@@ -1189,6 +1213,7 @@ async function main(): Promise<void> {
       statusOf: (playerId) => injuries.get(`${playerId}|${week}`),
       projections,
       quiet,
+      qbBias: qbBiasBefore(week),
       missedOf: (playerId, team) => recentClubWeeks(calendar, team, week)
         .filter((w) => !playedByPlayer.get(playerId)?.has(w)).length,
       skyOf: (team, position, catchShare) =>
@@ -1554,6 +1579,9 @@ async function main(): Promise<void> {
           ours,
           projections.get(projectionKey(season, week, p.playerId)),
           quiet.has(projectionKey(season, week, p.playerId)),
+          undefined,
+          "model",
+          qbBiasBefore(week),
         )];
       });
     const rows = [
@@ -1611,6 +1639,10 @@ async function main(): Promise<void> {
    * from the slate line and blending that again would count Sleeper twice.
    */
   const weekAhead = comingWeek(games, season);
+  const qbBiasAhead = qbBiasBefore(weekAhead);
+
+  console.log(`sleeper's quarterback lean taken off from week ${weekAhead}: ` +
+    `${qbBiasAhead.toFixed(2)} (${qbMisses.filter((m) => m.week < weekAhead).length} quarterback weeks)`);
   const blendAhead = (p: { playerId: string; position: string }, week: number,
                       ours: number) => {
     const said = projections.get(projectionKey(season, week, p.playerId));
@@ -1623,7 +1655,7 @@ async function main(): Promise<void> {
 
     return {
       blend: Number(blendPoints(
-        ours, debiasedSleeper(p.position, sleeper), SHIPPED_BLEND_WEIGHT,
+        ours, debiasedSleeper(p.position, sleeper, qbBiasAhead), SHIPPED_BLEND_WEIGHT,
       ).toFixed(1)),
       catches: Number((said.catches ?? 0).toFixed(2)),
     };

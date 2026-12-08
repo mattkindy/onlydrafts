@@ -53,7 +53,6 @@ import {
 } from "../src/features/fitWeeklyByPosition.js";
 import {
   blendPoints,
-  debiasedSleeper,
   fitBlendWeight,
   SHIPPED_BLEND_WEIGHT,
 } from "../src/features/sleeperBlend.js";
@@ -76,7 +75,8 @@ const PER_CATCH = 0.5;
 const RUNNER = 5;
 const SLEEPER_FILE = "data/curated/sleeperWeekly.csv";
 /** the debias that ships, read off the function so it cannot drift */
-const SHIPPED_DEBIAS = 10 - debiasedSleeper("QB", 10);
+/** the flat three that shipped until the in-season debias replaced it */
+const SHIPPED_DEBIAS = 3;
 /** how many quarterback weeks the in-season debias counts its prior as */
 const SHRINK_GRID = [0, 16, 32, 64, 128, 256, 512, 1024, Infinity];
 /** about one week of quarterbacks, where the in-season debias is also shown held */
@@ -329,7 +329,7 @@ type Line = (r: ShippedRow) => number;
 const SHIPPED_LINES: [string, Line][] = [
   ["ours", (r) => r.ours],
   ["sleeper", (r) => r.sleeper],
-  ["sleeper less 3", (r) => debiasedSleeper("QB", r.sleeper)],
+  ["sleeper less 3", (r) => r.sleeper - SHIPPED_DEBIAS],
   ["shipped blend", (r) => r.shipped],
 ];
 
@@ -781,7 +781,7 @@ candidateTable(
       // tenths the slate rounds its parts to cannot move the shipped row
       scored: shipped.map((r) => {
         const move = lineUnder(picked, liveHarness, r.ours, r.sleeper, r.week) -
-          blendPoints(r.ours, debiasedSleeper("QB", r.sleeper), SHIPPED_BLEND_WEIGHT);
+          blendPoints(r.ours, r.sleeper - SHIPPED_DEBIAS, SHIPPED_BLEND_WEIGHT);
 
         return {
           week: r.week, actual: r.actual, line: r.shipped + move,

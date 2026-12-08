@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { blendPoints, fitBlendWeight, type BlendEntry } from "./sleeperBlend.js";
+import {
+  blendPoints, debiasedSleeper, fitBlendWeight, SLEEPER_QB_PRIOR, SLEEPER_QB_PRIOR_WEEKS,
+  sleeperQbBias, type BlendEntry,
+} from "./sleeperBlend.js";
 
 describe("blendPoints", () => {
   it("keeps ours at weight zero and theirs at weight one", () => {
@@ -41,5 +44,25 @@ describe("fitBlendWeight", () => {
   it("counts every slate it is given", () => {
     const weight = fitBlendWeight([sleeperIsRight, sleeperIsRight, oursIsRight]);
     expect(weight).toBeGreaterThan(0.5);
+  });
+});
+
+describe("sleeperQbBias", () => {
+  it("takes off the past seasons' figure before a week is played", () => {
+    expect(sleeperQbBias([])).toBe(SLEEPER_QB_PRIOR);
+  });
+
+  it("moves toward what this season shows, the prior counting as so many weeks", () => {
+    const season = Array.from({ length: SLEEPER_QB_PRIOR_WEEKS }, () => 0.8);
+
+    expect(sleeperQbBias(season)).toBeCloseTo((SLEEPER_QB_PRIOR + 0.8) / 2, 6);
+    expect(sleeperQbBias([...season, ...season, ...season]))
+      .toBeCloseTo((SLEEPER_QB_PRIOR + 3 * 0.8) / 4, 6);
+  });
+
+  it("is taken off quarterbacks only", () => {
+    expect(debiasedSleeper("QB", 20, 1.2)).toBeCloseTo(18.8, 6);
+    expect(debiasedSleeper("WR", 20, 1.2)).toBe(20);
+    expect(debiasedSleeper("QB", 20)).toBeCloseTo(20 - SLEEPER_QB_PRIOR, 6);
   });
 });
