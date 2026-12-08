@@ -108,3 +108,162 @@ export function firstRound(
 
   return reseed ? games.sort((a, b) => a.high.seed - b.high.seed) : games;
 }
+
+/**
+ * One game of the bracket played forward from today's seeds, each game
+ * going to its favourite: who meets, how often that exact game comes up
+ * in the seasons played out, and who goes on.
+ */
+export interface AheadGame {
+  /** the round, the first round 0 */
+  round: number;
+  high: Seeded;
+  /** null where the high seed sits the round out */
+  low: Seeded | null;
+  /**
+   * How often the higher seed wins this game when it comes up, or null
+   * where the seasons played out never had these two meet.
+   */
+  highWins: number | null;
+  /** how often these two meet in this round, across every season played out */
+  share: number;
+  /** the favourite, who goes on: the higher seed where nothing says otherwise */
+  winner: Seeded;
+  /**
+   * The games that sent the two here, none in the first round: in bracket
+   * order on a fixed bracket, and reseeded, the game with the better seed
+   * in it first.
+   */
+  from: AheadGame[];
+}
+
+/** how often two teams meet in a round, and how often the first wins when they do */
+export function meeting(
+  games: BracketGame[][], round: number, x: string, y: string,
+): { share: number; xWins: number | null } {
+  const same = (g: BracketGame) => (g.a === x && g.b === y) || (g.a === y && g.b === x);
+  const here = games[round]?.find(same);
+  // a pairing the seasons never had in this round can still have met in
+  // another, and the two are the same two teams whichever week it is
+  const met = here ?? games.flat().find(same);
+
+  return {
+    share: here?.share ?? 0,
+    xWins: met ? (met.a === x ? met.aWins : 1 - met.aWins) : null,
+  };
+}
+
+/**
+ * The bracket as today's seeds fill it, played forward with every
+ * favourite winning, down to a champion. Reseeded, the best seed left
+ * plays the worst each round; on a fixed bracket each two games' winners
+ * meet. It is one path through the bracket, the likeliest game by game,
+ * and the page says so: the odds of each team across every season are
+ * beside it. Returns the final, its games before it hanging off `from`,
+ * or null where the seeds do not fill a bracket.
+ */
+export function bracketAhead(
+  seeds: string[], games: BracketGame[][], rounds: number, reseed: boolean,
+): AheadGame | null {
+  const play = (round: number, x: Seeded, y: Seeded | null, from: AheadGame[]): AheadGame => {
+    if (!y) {
+      return { round, high: x, low: null, highWins: null, share: 0, winner: x, from };
+    }
+
+    const [high, low] = x.seed < y.seed ? [x, y] : [y, x];
+    const { share, xWins } = meeting(games, round, high.owner, low.owner);
+
+    return {
+      round, high, low, highWins: xWins, share,
+      winner: xWins === null || xWins >= 0.5 ? high : low,
+      from,
+    };
+  };
+
+  let left = firstRound(seeds, rounds, reseed).map((g) => play(0, g.high, g.low, []));
+
+  for (let round = 1; left.length > 1; round++) {
+    if (left.length % 2) {
+      return null;
+    }
+
+    const n = left.length;
+    const order = reseed ? [...left].sort((a, b) => a.winner.seed - b.winner.seed) : left;
+    const pairs = Array.from({ length: n / 2 }, (_, k) => reseed
+      ? [order[k]!, order[n - 1 - k]!]
+      : [order[2 * k]!, order[2 * k + 1]!]);
+
+    // reseeded, the game holding the better seed goes first, so the top
+    // seed's side of the bracket is drawn first whoever came through it
+    left = pairs.map(([p, q]) => play(round, p!.winner, q!.winner,
+      reseed ? [p!, q!].sort((x, y) => x.high.seed - y.high.seed) : [p!, q!]));
+  }
+
+  return left[0] ?? null;
+}
+
+/** a game where the bracket draws it: its columns, and where the games feeding it sit */
+export interface PlacedGame {
+  game: AheadGame;
+  /** the first column it covers, from 0 */
+  col: number;
+  /** how many columns it covers */
+  span: number;
+  /** the games feeding it that are drawn, each by its middle as a share of this one's width */
+  feeds: { at: number; game: AheadGame }[];
+}
+
+/**
+ * The bracket laid out top to bottom, the first round at the top: a
+ * game in the first round takes a column, a later game sits over the
+ * columns of the games that fed it, and a team sitting the round out
+ * takes none, since a bye is not a game to draw. Six teams with two byes
+ * come out two columns wide, each wild card game straight over the
+ * semifinal it feeds.
+ */
+export function placeBracket(final: AheadGame): { width: number; rows: PlacedGame[][] } {
+  const widths = new Map<AheadGame, number>();
+  const widthOf = (g: AheadGame): number => {
+    const known = widths.get(g);
+
+    if (known !== undefined) {
+      return known;
+    }
+
+    const w = g.from.length
+      ? Math.max(1, g.from.reduce((sum, c) => sum + widthOf(c), 0))
+      : g.low ? 1 : 0;
+
+    widths.set(g, w);
+
+    return w;
+  };
+  const rows: PlacedGame[][] = Array.from({ length: final.round + 1 }, () => []);
+  const place = (g: AheadGame, col: number) => {
+    const span = widthOf(g);
+
+    if (!span) {
+      return;
+    }
+
+    const feeds: PlacedGame["feeds"] = [];
+    let at = col;
+
+    for (const c of g.from) {
+      const w = widthOf(c);
+
+      if (w) {
+        place(c, at);
+        feeds.push({ at: (at - col + w / 2) / span, game: c });
+      }
+
+      at += w;
+    }
+
+    rows[g.round]!.push({ game: g, col, span, feeds });
+  };
+
+  place(final, 0);
+
+  return { width: widthOf(final), rows };
+}

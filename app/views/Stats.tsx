@@ -96,7 +96,15 @@ function Tile(
     <div class="tile">
       <i>{label}</i>
       <b>{value}</b>
-      {note && <span>{note}</span>}
+      {/* a note in parts, each kept whole, so a narrow tile breaks it
+          between them rather than cutting the last one off */}
+      {note && (
+        <span class="note">
+          {note.split(" · ").flatMap((part, k, all) => k < all.length - 1
+            ? [<span key={k} class="nw">{part} ·</span>, " "]
+            : [<span key={k} class="nw">{part}</span>])}
+        </span>
+      )}
     </div>
   );
 }
@@ -1358,6 +1366,8 @@ export function Stats(props: Props) {
                   playoffTeams={playoffTeams}
                   reseed={Boolean(rules.reseed)}
                   mine={league.team}
+                  seeds={now?.seeds}
+                  final={coming > lastRegular}
                   onShareGames={() => bracketShare && shareBracket(layoutBracketGames(bracketShare))}
                 />
         </div>

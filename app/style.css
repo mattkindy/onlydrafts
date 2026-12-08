@@ -597,6 +597,10 @@
   /* the figures a manager looks for first, three across */
   .tiles.key { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: var(--s3) 0 var(--s1); }
   .tiles.key .tile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* a split note wraps between its parts, "win 100% ·" over "lose 1.3%",
+     instead of losing its end to an ellipsis in a third of a phone */
+  .tiles.key .tile span.note { white-space: normal; overflow: visible; }
+  .tiles.key .tile span.nw { white-space: nowrap; }
   /* the weeks he has played: points against his line, then his work */
   table.played { width: 100%; border-collapse: collapse; font-size: var(--t2);
     font-variant-numeric: tabular-nums; margin: var(--s1) 0 0; }
@@ -2145,12 +2149,11 @@
 .tiesnow b { color: var(--ink); font-weight: 600; }
 .tiesnow ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;
   gap: var(--s1); font-size: var(--t2); color: var(--muted); line-height: 1.45; }
-.brkme { font-size: var(--t2); color: var(--muted); line-height: 1.5; }
-.brkme b { color: var(--ink); }
 .brkodds td, .brkodds th { text-align: right; font-variant-numeric: tabular-nums; }
 .brkodds td:first-child, .brkodds th:first-child { text-align: left; }
 /* how often the usual seed comes up, under it, so every row is the same shape */
-.brkodds small { display: block; color: var(--muted); font-size: var(--t1); }
+.brkodds tr { cursor: pointer; }
+.brkodds tr.mine td:first-child { font-weight: 700; }
 /* the games' heading, with the button that turns them into a picture */
 .brkhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
 .brkhead h3 { margin: 0; }
@@ -2161,6 +2164,77 @@
   padding: var(--s1) var(--s2); border-radius: 6px; font-size: var(--t2); }
 .brkgame.on { background: var(--chip); }
 .brkgame small { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* the bracket drawn, the first round at the top and the champion at the
+   foot, so it reads down a phone rather than across it. Six teams come
+   out two games wide; a bigger field scrolls sideways inside its box
+   rather than squeezing names to nothing. */
+.bkscroll { overflow-x: auto; }
+.bkgrid { --bkmin: 9.5rem; display: grid; column-gap: var(--s3); }
+.bkcell { display: flex; justify-content: center; min-width: 0; }
+.bkgame { width: 100%; max-width: 16rem; padding: var(--s1) 0 3px; border: 1px solid var(--edge);
+  border-radius: 8px; background: var(--panel); }
+.bkgame.on { border-color: color-mix(in srgb, var(--go) 55%, var(--edge)); }
+.bkcap { display: flex; justify-content: space-between; gap: var(--s2); padding: 0 var(--s2) 2px;
+  font-size: var(--t1); color: var(--faint); white-space: nowrap; }
+.bkcap span:first-child { font-weight: 700; }
+.bkcap span:last-child { overflow: hidden; text-overflow: ellipsis; }
+/* a team is the thing to tap, the whole row of it */
+.bkteam { display: grid; grid-template-columns: 1rem minmax(0, 1fr) auto; align-items: center;
+  gap: var(--s2); width: 100%; min-height: 34px; padding: 0 var(--s2); border: 0; background: none;
+  color: var(--muted); font: inherit; font-size: var(--t2); text-align: left; cursor: pointer; }
+.bkteam i { font-style: normal; font-size: var(--t1); color: var(--faint); font-variant-numeric: tabular-nums; }
+.bkteam span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bkteam b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bkteam.won { color: var(--ink); }
+.bkteam.won span { font-weight: 600; }
+.bkteam.on { background: color-mix(in srgb, var(--go) 16%, transparent); color: var(--ink); }
+.bkteam.on i { color: var(--ink); }
+.bkteam:focus-visible, .bkchamp:focus-visible, .bkother:focus-visible {
+  outline: 2px solid var(--go); outline-offset: -2px; }
+/* the lines from one round's games into the next, the picked team's in the accent */
+.bkjoin { position: relative; height: var(--s4); }
+.bkjoin.short { height: var(--s3); }
+.bkv, .bkh { position: absolute; background: color-mix(in srgb, var(--faint) 55%, transparent); }
+.bkv { width: 2px; margin-left: -1px; }
+.bkv.top { top: 0; height: 50%; }
+.bkv.low { top: 50%; height: 50%; }
+.bkv.full { top: 0; height: 100%; }
+.bkh { top: calc(50% - 1px); height: 2px; }
+.bkv.on, .bkh.on { background: var(--go); z-index: 1; }
+.bkchamp { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 16rem;
+  padding: var(--s2) var(--s3); border: 1px solid var(--edge); border-radius: 8px;
+  background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; }
+.bkchamp.on { border-color: color-mix(in srgb, var(--go) 55%, var(--edge)); }
+.bkchamp i { font-style: normal; font-size: var(--t1); font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--faint); }
+.bkchamp span { font-size: var(--t3); font-weight: 700; }
+.bkchamp small { font-size: var(--t1); color: var(--muted); }
+/* the teams with a chance that today's seeds leave out, still tappable */
+.bkothers { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin: 0;
+  font-size: var(--t2); color: var(--muted); }
+.bkother { min-height: 30px; padding: 0 var(--s2); border: 1px solid transparent; border-radius: 999px;
+  background: var(--chip); color: var(--ink); font: inherit; cursor: pointer; }
+.bkother small { color: var(--muted); font-size: var(--t1); font-variant-numeric: tabular-nums; }
+.bkother.on { border-color: var(--go); }
+/* the picked team across every season: how far it gets, who it meets */
+.bkpath { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3);
+  border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); }
+.bkpathhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s2); }
+.bkpathhead b { font-size: var(--t4); }
+.bkpathhead span { font-size: var(--t2); color: var(--muted); }
+.bksteps { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.4rem, 1fr)); gap: var(--s2);
+  margin: 0; padding: 0; list-style: none; }
+.bksteps li { display: flex; flex-direction: column; min-width: 0; }
+.bksteps i { font-style: normal; font-size: var(--t1); color: var(--faint); white-space: nowrap; }
+.bksteps b { font-size: var(--t5); font-weight: 800; font-variant-numeric: tabular-nums; }
+.bkmeets td:nth-child(n+3), .bkmeets th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
+.bkmeets td:first-child { color: var(--faint); font-size: var(--t1); white-space: nowrap; }
+.bkmeets td i { font-style: normal; color: var(--muted); }
+.brkmore > summary { cursor: pointer; width: max-content; max-width: 100%; font-size: var(--t2);
+  font-weight: 600; color: var(--muted); }
+.brkmore > summary:hover { color: var(--ink); }
+.brkmore[open] { display: flex; flex-direction: column; gap: var(--s3); }
 
 /* where the deal stands on value, and one more thing that would even it */
 .tbalance { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3);
