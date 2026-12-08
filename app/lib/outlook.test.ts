@@ -155,6 +155,27 @@ describe("the weeks still to come", () => {
   });
 });
 
+describe("a defence, which the board gives no weeks", () => {
+  const defence = { name: "PHI", key: "phi", position: "DEF", team: "PHI" } as Player;
+
+  it("takes this week from the slate rather than calling it a bye", () => {
+    const row = slateRow({ position: "DEF", team: "PHI", opponent: "ARI", home: false,
+      blend: 10.1, floor: 4.5, q1: 6.9, q3: 13, ceiling: 16.4 });
+    const rows = weekRowsOf(defence, {}, 0.5, { week: 13, row });
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.week).toMatchObject({ w: 13, opp: "@ ARI" });
+    expect(rows[0]!.band).toEqual({ pts: 10.1, low: 4.5, q1: 6.9, q3: 13, high: 16.4 });
+  });
+
+  it("still has a bye where the slate says so", () => {
+    const row = slateRow({ position: "DEF", team: "PHI", bye: true,
+      ours: 0, sleeper: 0, blend: 0, floor: 0, q1: 0, q3: 0, ceiling: 0 });
+
+    expect(weekRowsOf(defence, {}, 0.5, { week: 10, row })).toEqual([]);
+  });
+});
+
 describe("what the weeks add up to", () => {
   const ahead = [13, 14, 15, 16].map((w) => ({ w, opp: "v AAA", band, chance: 1 }));
 

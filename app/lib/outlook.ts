@@ -64,6 +64,25 @@ export interface WeekRow {
  * blend of our line with Sleeper's, moved for what this league pays a
  * catch. A played week carries what he scored under the league's rules.
  */
+/**
+ * His weeks, with this one taken from the slate where the board has
+ * nothing for it. A defence's board entry carries no weeks at all, so
+ * without this its card called every week a bye.
+ */
+function weeksOf(p: Player, thisWeek?: ThisWeek): Week[] {
+  const weeks = p.weeks ?? [];
+  const row = thisWeek?.row;
+
+  if (!thisWeek || !row || row.bye || weeks.some((w) => w.w === thisWeek.week)) {
+    return weeks;
+  }
+
+  return [
+    ...weeks,
+    { w: thisWeek.week, opp: (row.home ? "v " : "@ ") + row.opponent, of: 1, played: null },
+  ].sort((a, b) => a.w - b.w);
+}
+
 export function weekRowsOf(
   p: Player, pays: Pays, boardPerCatch?: number, thisWeek?: ThisWeek,
 ): WeekRow[] {
@@ -84,7 +103,7 @@ export function weekRowsOf(
     high: row.ceiling,
   });
 
-  return (p.weeks ?? []).map((week): WeekRow => {
+  return weeksOf(p, thisWeek).map((week): WeekRow => {
     const row = week.w === thisWeek?.week ? thisWeek.row : undefined;
     const got = week.played ? payFor(week.played, pays) : null;
 
