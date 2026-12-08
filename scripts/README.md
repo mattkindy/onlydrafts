@@ -56,7 +56,8 @@ says which: `walkBandEval.ts`, `twoPointEval.ts`, `sourceCompare.ts`,
 `kickerSeasonEval.ts`, `kickerWeekEval.ts`, `walkVolumeEval.ts`,
 `injuryStatusEval.ts`, `outSpellEval.ts`, `weatherEval.ts`, `simAgreement.ts`,
 `bandSourceEval.ts`, `inSeasonRowsEval.ts`, `weeklyInteractionEval.ts`,
-`blowoutProbe.ts`, `seasonsAheadEval.ts` and `qbLineBiasEval.ts`.
+`blowoutProbe.ts`, `seasonsAheadEval.ts`, `qbLineBiasEval.ts` and
+`defenceLeagueEval.ts`.
 `inSeasonScorecard.ts` scores the slates the site shipped this season
 against the box scores, and is worth running again as weeks come in.
 
@@ -4999,3 +5000,90 @@ it projects from 2026 on, and the prior a week 1 would start from after
 these three seasons, pooled, is 2.31, a point and a half more than 2026
 says. Whether that prior should be last season's figure alone has not
 been benched.
+
+# A defence in a league that pays more than the standard ladder
+
+The slate's defence rows are paid under the standard ladder: sacks,
+takeaways, defensive scores, safeties, blocked kicks and the
+points-allowed brackets. The app reads those rows as they come, whatever
+the league pays. `defenceLeagueEval.ts` pays every 2026 defence week,
+weeks 1 to 13, both ways and sets the rows against them. Sleeper's
+weekly stats are the record. For the Mildred league, paying those stats
+under its own scoring reproduces every defence score Sleeper posted for
+a rostered defence, 189 of 189.
+
+```
+npx tsx scripts/defenceLeagueEval.ts --stats <2026 weekly stats> \
+  --last <2025 weekly stats> --league <league file>
+```
+
+## Against the standard ladder
+
+The line holds up out of sample. The 2024–25 bench had our line ordering
+defences at 0.39 from week 5 on, and 2026 reads 0.34. Sleeper's parts
+read about the same. Sleeper's lead in the first four weeks did not come
+back this season: our line ordered them better, 0.268 to 0.194.
+
+```
+                     weeks 1-4        weeks 5 on       every week
+                   MAE   rank        MAE   rank        MAE   rank
+  ours             3.78  0.268       3.82  0.338       3.81  0.316
+  sleeper's parts  3.91  0.194       3.78  0.345       3.83  0.298
+  what ships       3.91  0.194       3.82  0.338       3.85  0.293
+  half each        3.81  0.233       3.78  0.350       3.79  0.314
+```
+
+Half each is level with the best on every cut and the 2024–25 bench had
+it at 0.350 against 0.357 for what ships, so nothing here is worth a
+change. The range is a little narrow at the ends: 13.6% of weeks land
+under the floor and 14.4% over the ceiling, against 10% each, with the
+quartiles where they should be (24.9% and 27.5%). Stretching the floor
+and ceiling 1.3 times their distance from the middle brings them to
+7.0% and 10.2%.
+
+## Against what the league paid
+
+The Mildred league pays 2.28 points a week more than the standard ladder:
+
+```
+  kick return yards        +1.06   (a point per hundred yards)
+  fourth-down stops        +0.64
+  held to 14-20            +0.23   (2 rather than 1)
+  allowed 28-34            -0.17   (-2 rather than -1)
+  special teams recoveries +0.16
+  punt return yards        +0.15
+  special teams scores     +0.11
+  interception returns     +0.08
+  the rest                 +0.03
+```
+
+It was 2.46 in 2025. So every defence line on the site runs about two
+and a half points low in that league, and the range is in the wrong
+place: 44.7% of weeks beat the upper quartile and 28.9% beat the ceiling.
+
+```
+this league's scoring        every week               weeks 5 on
+                          bias   MAE   rank        bias   MAE   rank
+  what ships              +2.43  4.50  0.290       +2.77  4.64  0.338
+  + 2025's league extra   -0.03  4.38  0.290       +0.31  4.37  0.338
+  + its own, pulled in    +0.08  4.37  0.304       +0.44  4.37  0.356
+```
+
+A flat league-wide amount takes out the bias. A defence's own extras so
+far this season, pulled toward the league figure as if that were six
+games, order a shade better, but by less than the noise between weeks.
+Week to week the extras move by 1.6 points, so moving the whole range
+up leaves it too narrow: 20.9% of weeks under the floor and 17.6% over
+the ceiling. The extras have to be drawn as part of the week, not added
+on after.
+
+## What to try next
+
+Ship each defence row's parts with the slate, add a league-wide rate for
+each extra a league can pay (return yards, fourth-down stops, special
+teams recoveries and scores, return yards on takeaways), and draw the
+week in the app under the league's own scoring, the way the board's
+season number already is. A league on the standard ladder pays nothing
+for the extras and gets the same number it does now. Then check the
+range again, which should widen by itself.
+
