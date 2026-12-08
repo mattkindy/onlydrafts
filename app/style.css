@@ -509,6 +509,10 @@
   .close:hover, .close:focus-visible { background: var(--edge); }
   .sheet .sub { color: var(--faint); font-size: var(--t2);
     margin-bottom: var(--s3); }
+  /* the player's position and team, with the button that turns the card into a picture */
+  .sheet .psub { display: flex; align-items: center; justify-content: space-between;
+    gap: var(--s2); margin-bottom: var(--s2); }
+  .sheet .psub .sub { margin-bottom: 0; }
   .wk { display: grid; grid-template-columns: 2.2rem 3.2rem 1fr 3.6rem;
     gap: var(--s2); align-items: center; font-size: var(--t2);
     color: var(--muted); padding: .26rem 0; }

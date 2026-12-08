@@ -1616,6 +1616,7 @@ function App() {
           lastWeek={lastWeekOf(active)}
           {...(active?.lastRegularWeek ? { playoffFrom: active.lastRegularWeek + 1 } : {})}
           field={{ players, rows: slateRows, hurt: hurtByKey }}
+          league={active?.name}
           onClose={() => setShowing(null)}
         />
       )}
