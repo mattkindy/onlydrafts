@@ -195,6 +195,11 @@ export function pairedRows(game: Matchup): {
   return rows;
 }
 
+/** a slot's name short enough for the chip's column, which is one width on every row */
+const SLOT_CHIP: Record<string, string> = {
+  SUPER_FLEX: "SFLX", WRRB_FLEX: "W/R", REC_FLEX: "W/T",
+};
+
 function Lineups(
   { game, rows, states, lines, remainder, stillToCome, onMore }: {
     game: Matchup;
@@ -215,7 +220,7 @@ function Lineups(
             starter={row.home} rows={rows} states={states} lines={lines} at={0}
             remainder={remainder} stillToCome={stillToCome} onMore={onMore}
           />
-          <span class="chip">{row.slot}</span>
+          <span class="chip" title={row.slot}>{SLOT_CHIP[row.slot] ?? row.slot}</span>
           <StarterCell
             starter={row.away} rows={rows} states={states} lines={lines} at={1}
             remainder={remainder} stillToCome={stillToCome} onMore={onMore}
