@@ -9,6 +9,7 @@
  * numbers every time the page is opened.
  */
 
+import { DEFENCE_BRACKETS, drawnExtra, paysExtras } from "./defenceExtras.ts";
 import { payFor, type Parts, type Pays } from "./scoring.ts";
 
 export interface Spread {
@@ -304,10 +305,7 @@ const AT_Z = AT.map((p) => normalQuantile(p));
 /** the counting events a defence is paid for, none of them common */
 const DEFENCE_EVENTS = ["sack", "int", "fum_rec", "def_td", "safe", "blk_kick"];
 
-const BRACKETS = [
-  "pts_allow_0", "pts_allow_1_6", "pts_allow_7_13", "pts_allow_14_20",
-  "pts_allow_21_27", "pts_allow_28_34", "pts_allow_35p",
-];
+const BRACKETS = DEFENCE_BRACKETS;
 
 /**
  * A defence's weeks, built rather than read, because the board ships no
@@ -317,6 +315,11 @@ const BRACKETS = [
  * counts are drawn as rare events at the rate we expect, and how often
  * it held a side to each bracket already is a distribution over weeks,
  * so a week takes one bracket from it rather than a share of all seven.
+ *
+ * A league that pays for more than the standard ladder (return yards,
+ * fourth-down stops and the like) gets those from a real week that
+ * landed in the same bracket, as `defenceExtras.ts` explains. One that
+ * pays nothing more draws exactly the weeks it always did.
  */
 export function defenceWeeks(
   parts: Parts, pays: Pays, name: string, draws = DRAWS,
@@ -324,10 +327,12 @@ export function defenceWeeks(
   const rand = mulberry32(seedOf(name));
   const weights = BRACKETS.map((at) => parts[at] ?? 0);
   const total = weights.reduce((sum, n) => sum + n, 0);
+  const extras = paysExtras(pays);
   const out: number[] = [];
 
   for (let i = 0; i < draws; i++) {
     const week: Parts = {};
+    let extra = 0;
 
     for (const event of DEFENCE_EVENTS) {
       week[event] = poisson(parts[event] ?? 0, rand);
@@ -343,9 +348,10 @@ export function defenceWeeks(
       }
 
       week[BRACKETS[at]!] = 1;
+      extra = extras ? drawnExtra(BRACKETS[at]!, pays, rand) : 0;
     }
 
-    out.push(payFor(week, pays));
+    out.push(payFor(week, pays) + extra);
   }
 
   return out;

@@ -7,6 +7,7 @@ import {
   asIfHePlays, asIfHeSits, hasGameIn, isSplit, onTheBooks, readSlate,
   slateUnder, withByesZeroed, withOutPlayersZeroed,
 } from "./slate.ts";
+import { defenceWeeks, spreadOf as spreadOf2 } from "./spread.ts";
 import { normalizeName } from "./store.ts";
 
 const built = readSlate({
@@ -51,7 +52,7 @@ describe("isSplit", () => {
 
 describe("slateUnder", () => {
   it("moves his average by the catch difference times his catches", () => {
-    const ppr = slateUnder(built, 1);
+    const ppr = slateUnder(built, { rec: 1 });
     const chase = ppr.rows[0]!;
 
     expect(chase.ours).toBe(20);
@@ -61,7 +62,7 @@ describe("slateUnder", () => {
   });
 
   it("moves his floor and ceiling in proportion to the average", () => {
-    const chase = slateUnder(built, 1).rows[0]!;
+    const chase = slateUnder(built, { rec: 1 }).rows[0]!;
 
     expect(chase.floor).toBeCloseTo(9 * 20 / 17, 1);
     expect(chase.q1).toBeCloseTo(12 * 20 / 17, 1);
@@ -70,7 +71,7 @@ describe("slateUnder", () => {
   });
 
   it("takes points off for a league paying less than the build did", () => {
-    const standard = slateUnder(built, 0);
+    const standard = slateUnder(built, { rec: 0 });
 
     expect(standard.rows[0]!.blend).toBe(14);
   });
@@ -84,7 +85,7 @@ describe("slateUnder", () => {
         catches: 3.74,
       }],
     });
-    const standard = slateUnder(low, 0).rows[0]!;
+    const standard = slateUnder(low, { rec: 0 }).rows[0]!;
 
     expect(standard.floor).toBeCloseTo(1.6 - 3.74 * 1.6 / 7.9, 1);
     expect(standard.ceiling).toBeCloseTo(15.4 - 3.74 * 15.4 / 7.9, 1);
@@ -92,7 +93,7 @@ describe("slateUnder", () => {
   });
 
   it("leaves a player with no catches, and a missing figure, alone", () => {
-    const burrow = slateUnder(built, 1).rows[1]!;
+    const burrow = slateUnder(built, { rec: 1 }).rows[1]!;
 
     expect(burrow.ours).toBe(18);
     expect(burrow.sleeper).toBeNull();
@@ -100,7 +101,66 @@ describe("slateUnder", () => {
   });
 
   it("returns the same slate when the league pays what the build paid", () => {
-    expect(slateUnder(built, 0.5)).toBe(built);
+    expect(slateUnder(built, { rec: 0.5 })).toBe(built);
+  });
+
+  describe("a defence", () => {
+    const parts = {
+      sack: 2.6886, int: 0.8254, fum_rec: 0.6325, def_td: 0.1013,
+      safe: 0.0065, blk_kick: 0.0237, pts_allow_0: 0.0038,
+      pts_allow_1_6: 0.0787, pts_allow_7_13: 0.195, pts_allow_14_20: 0.2241,
+      pts_allow_21_27: 0.2904, pts_allow_28_34: 0.1207, pts_allow_35p: 0.0873,
+    };
+    const defences = readSlate({
+      season: 2026,
+      week: 14,
+      perCatch: 0.5,
+      players: [{
+        name: "PIT", key: "pit", position: "DEF", team: "PIT", opponent: "@ BAL",
+        ours: 8.1, sleeper: 9.1, average: 9.1, floor: 3, q1: 5.4, q3: 12.1,
+        ceiling: 16, catches: 0, parts,
+      }, {
+        name: "CLE", key: "cle", position: "DEF", team: "CLE", opponent: "v CIN",
+        ours: 6, sleeper: 0, average: 6, floor: 2, ceiling: 11, catches: 0,
+      }],
+    });
+    const returns = { rec: 0.5, def_kr_yd: 0.01, def_4_and_stop: 1 };
+
+    it("keeps its parts", () => {
+      expect(defences.rows[0]!.parts).toEqual(parts);
+    });
+
+    it("is left as shipped where the league pays the standard ladder", () => {
+      expect(slateUnder(defences, { rec: 0.5, sack: 1, pts_allow_0: 10 })).toBe(defences);
+    });
+
+    it("is paid again where the league pays return yards and fourth-down stops", () => {
+      const pit = slateUnder(defences, returns).rows[0]!;
+      const moved = pit.blend - 9.1;
+
+      // a hundred return yards and two thirds of a stop a game
+      expect(moved).toBeGreaterThan(1.3);
+      expect(moved).toBeLessThan(2.3);
+      expect(pit.ours).toBeCloseTo(8.1 + moved, 1);
+      expect(pit.sleeper).toBeCloseTo(9.1 + moved, 1);
+      expect(pit.floor).toBeLessThan(pit.q1!);
+      expect(pit.q1).toBeLessThan(pit.blend);
+      expect(pit.q3).toBeGreaterThan(pit.blend);
+      expect(pit.ceiling).toBeGreaterThan(pit.q3!);
+      // return yards move week to week, but a side that scores more kicks
+      // off more, so they run against the points-allowed bracket and the
+      // range ends up about as wide as the standard one
+      const standard = spreadOf2(defenceWeeks(parts, {}, "pit"));
+
+      expect(Math.abs((pit.ceiling - pit.floor) - (standard.high - standard.low)))
+        .toBeLessThan(1);
+    });
+
+    it("leaves a defence from an older slate, with no parts, as it was", () => {
+      const cle = slateUnder(defences, returns).rows[1]!;
+
+      expect(cle).toEqual(defences.rows[1]);
+    });
   });
 
   it("reads a slate written before the build said what a catch paid as half", () => {

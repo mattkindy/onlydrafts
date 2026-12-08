@@ -126,7 +126,13 @@ export function slateRow(
   };
 }
 
-export type SlateRowShape = ReturnType<typeof slateRow>;
+export type SlateRowShape = ReturnType<typeof slateRow> & {
+  /**
+   * A defence's week as the parts it is paid for, rates and bracket
+   * chances, so a league that pays a defence its own way can pay these.
+   */
+  parts?: Record<string, number>;
+};
 
 /**
  * The week the board's card shows for a player the slate covers. It is

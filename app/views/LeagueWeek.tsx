@@ -70,7 +70,7 @@ export function LeagueWeek(props: Props) {
     const rosters = [league.myRoster, ...league.allRosters.map((r) => r.keys)];
 
     return weekRowsOf(
-      league.pays ? slateUnder(slate, league.pays["rec"] ?? 0) : slate,
+      league.pays ? slateUnder(slate, league.pays) : slate,
       onTheBooks(board, rosters),
       props.schedule,
       listedPlayersWith(props.listed, rosters),

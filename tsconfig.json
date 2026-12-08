@@ -23,6 +23,7 @@
     "scripts/outSpellEval.ts",
     "scripts/partialGameProbe.ts",
     "scripts/simAgreement.ts",
-    "scripts/qbLineBiasEval.ts"
+    "scripts/qbLineBiasEval.ts",
+    "scripts/defenceLeagueEval.ts"
   ]
 }

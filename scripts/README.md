@@ -42,6 +42,12 @@ mentions a script that is no longer here, it says so.
 - `playedSeason.ts` plays a whole season over every core and writes
   `data/kept/played-<season>.json`, which the board reads the walk's
   opinion of a player out of. Rerun it when the play layer changes.
+- `defenceWeekTable.ts` writes `app/lib/defenceWeekTable.ts`, a season of
+  real defence weeks the app takes a league's extras from (return yards,
+  fourth-down stops and the like). Rerun it on a new season's Sleeper
+  stats when one is over.
+- `backfillDefenceParts.ts` added each defence's parts to the slates
+  written before the build shipped them. It only adds `parts`.
 
 **The benches that are still run.** These are not part of any build.
 `boardShareEval.ts`, `walkWeeklyEval.ts` and `scorePredictionEval.ts`
@@ -5084,13 +5090,45 @@ up leaves it too narrow: 20.9% of weeks under the floor and 17.6% over
 the ceiling. The extras have to be drawn as part of the week, not added
 on after.
 
-## What to try next
+## What shipped
 
-Ship each defence row's parts with the slate, add a league-wide rate for
-each extra a league can pay (return yards, fourth-down stops, special
-teams recoveries and scores, return yards on takeaways), and draw the
-week in the app under the league's own scoring, the way the board's
-season number already is. A league on the standard ladder pays nothing
-for the extras and gets the same number it does now. Then check the
-range again, which should widen by itself.
+Since 8 December 2026 each defence row carries its parts (rates and
+bracket chances), and the app pays them under the league's own scoring.
+Whatever the league pays beyond the standard ladder is taken from a real
+2025 week that landed in the same points-allowed bracket, out of the 544
+in `app/lib/defenceWeekTable.ts`, so the extras keep how much they move
+and their tie to the score. A league that pays nothing beyond the
+standard ladder gets the numbers it did before. The board's season
+number for a defence and the live engine past half time take the
+extras too. `backfillDefenceParts.ts` put the parts on weeks 1 to 13,
+rebuilt; 380 of 386 rebuilt lines sat within half a point of the
+shipped ones and the six that did not were left as built.
+
+Under the Mildred league's scoring, every defence row built again and
+paid by the app's own `slateUnder`:
+
+```
+                          every week               weeks 5 on
+                       bias   MAE   rank        bias   MAE   rank
+  what shipped         +2.43  4.50  0.290       +2.77  4.64  0.338
+  the app, as of now   +0.04  4.37  0.298       +0.38  4.37  0.343
+
+the range against the weeks     <floor    <q1    >q3  >ceil
+  what shipped                    7.5%  19.0%  44.7%  28.9%
+  the app, as of now             16.3%  29.9%  28.9%  14.2%
+```
+
+The level is right and the range is back around the middle. Its ends
+are still a little narrow, as they are under the standard ladder, and
+for the same reason: the parts are drawn as independent rare events. A
+floor and ceiling stretched 1.2 times their distance from the middle
+read 9.9% and 10.2%. That stretch would touch every league, so it is
+left for its own decision.
+
+One thing the draw shows that a flat amount could not: return yards on
+their own barely widen the range. A side that scores more kicks off
+more, so a defence's return yards rise exactly when its points-allowed
+bracket falls, and the two partly cancel. The Mildred league's range
+widens through its special teams scores and its steeper 14-20 and 28-34
+brackets.
 

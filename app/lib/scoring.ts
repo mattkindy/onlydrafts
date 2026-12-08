@@ -7,6 +7,8 @@
  * line is kept under.
  */
 
+import { extrasExpected } from "./defenceExtras.ts";
+
 export type Parts = Record<string, number>;
 export type Pays = Record<string, number>;
 
@@ -266,6 +268,12 @@ export function paidFor(stats: Record<string, number>, pays: Pays): number {
 export function scoredHere(p: Player, pays: Pays): number {
   if (p.projected) {
     return payFor(p.projected, pays);
+  }
+
+  // a defence's line is what the standard ladder pays for, so whatever
+  // else this league pays a defence comes on top
+  if (p.simulated && p.position === "DEF") {
+    return payFor(p.simulated, pays) + extrasExpected(p.simulated, pays);
   }
 
   if (p.simulated) {

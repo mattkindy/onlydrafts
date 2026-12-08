@@ -19,6 +19,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
+import { readSlate, slateUnder } from "../app/lib/slate.ts";
+import { loadGames } from "../src/data/nflverse.js";
+import { defenceSlateRows } from "./defenceRows.js";
+
 type Stats = Record<string, number>;
 
 const { values: args } = parseArgs({
@@ -277,4 +281,63 @@ for (const stretch of [1, 1.1, 1.2, 1.3]) {
 
   console.log(`  x${stretch.toFixed(1)}  under the floor ${(100 * under / rows.length).toFixed(1)}%,` +
     ` over the ceiling ${(100 * over / rows.length).toFixed(1)}%`);
+}
+
+/*
+ * The app's own pricing: each week's defence rows built again with their
+ * parts, which the slates before December 2026 did not carry, then paid
+ * under the league's scoring by the same `slateUnder` the page runs.
+ */
+const allGames = await loadGames();
+const priced = new Map<string, { blend: number; floor: number; q1: number; q3: number; ceiling: number }>();
+const drift: number[] = [];
+
+for (let w = 1; w <= WEEKS; w++) {
+  const built = await defenceSlateRows(SEASON, w, allGames);
+  const shipped = new Map(rows.filter((r) => r.w === w).map((r) => [r.team, r]));
+
+  for (const row of built) {
+    const was = shipped.get(row.team);
+
+    if (was) {
+      drift.push(Math.abs(row.ours - was.ours));
+    }
+  }
+
+  const slate = slateUnder(readSlate({
+    season: SEASON, week: w, perCatch: league["rec"] ?? 0, players: built,
+  }), league);
+
+  for (const row of slate.rows) {
+    priced.set(`${w}|${row.team}`, { ...row, q1: row.q1 ?? row.floor, q3: row.q3 ?? row.ceiling });
+  }
+}
+
+console.log(`\nthe app's pricing under this league's scoring, every defence row built again`);
+console.log(`  rebuilt lines sit ${mean(drift).toFixed(2)} from the shipped ones on average,` +
+  ` ${drift.filter((d) => d > 0.15).length} of ${drift.length} by more than 0.15`);
+
+const inApp = rows.filter((r) => priced.has(`${r.w}|${r.team}`));
+const app = (r: Row) => priced.get(`${r.w}|${r.team}`)!;
+
+for (const [label, sel] of [["every week", inApp], ["weeks 5 on", inApp.filter((r) => r.w >= 5)]] as const) {
+  console.log(`\n  ${label}                         bias   MAE   rank corr`);
+  say("the app, as of now", score(sel, (r) => app(r).blend, (r) => r.paid));
+}
+
+const share = (f: (r: Row) => boolean) =>
+  `${(100 * inApp.filter(f).length / inApp.length).toFixed(1)}%`;
+
+console.log("\n  the range against the weeks       <floor    <q1    >q3  >ceil");
+console.log(`  ${"the app, this league".padEnd(36)} ${share((r) => r.paid < app(r).floor).padStart(6)}` +
+  ` ${share((r) => r.paid < app(r).q1).padStart(6)}` +
+  ` ${share((r) => r.paid > app(r).q3).padStart(6)}` +
+  ` ${share((r) => r.paid > app(r).ceiling).padStart(6)}`);
+
+for (const stretch of [1.1, 1.2, 1.3]) {
+  const under = inApp.filter((r) => r.paid < app(r).blend - (app(r).blend - app(r).floor) * stretch).length;
+  const over = inApp.filter((r) => r.paid > app(r).blend + (app(r).ceiling - app(r).blend) * stretch).length;
+
+  console.log(`  x${stretch.toFixed(1)}  under the floor ${(100 * under / inApp.length).toFixed(1)}%,` +
+    ` over the ceiling ${(100 * over / inApp.length).toFixed(1)}%`);
 }

@@ -621,7 +621,7 @@ function App() {
       return built;
     }
 
-    return slateUnder(built, active.pays["rec"] ?? 0);
+    return slateUnder(built, active.pays);
   }, [built, active]);
 
   /**
@@ -734,7 +734,7 @@ function App() {
       loadSlate: async (file) => {
         const got = await loadSlate(file);
 
-        return active.pays ? slateUnder(got, active.pays["rec"] ?? 0) : got;
+        return active.pays ? slateUnder(got, active.pays) : got;
       },
       rowsOf: (got) => weekRowsOf(got, books, board?.schedule),
       weekPointsFor: pointsFor && ((at) => pointsFor(active, at)),

@@ -18,6 +18,7 @@ import {
   marginBand, MARGIN_BANDS, QUANTILES, timeBand, TIME_BANDS, YARD_OFFSET,
   type SimTables,
 } from "./simTables.ts";
+import { extrasPerDrive } from "./defenceExtras.ts";
 import { payFor, type Pays } from "./scoring.ts";
 import { normalizeName } from "./store.ts";
 
@@ -638,6 +639,9 @@ function poisson(mean: number, uniform: () => number): number {
  * and the bucket at the current score comes back out, and what is left
  * is the sacks and takeaways still to happen. Whatever the provider has
  * paid for those already stays where it is.
+ *
+ * A league that pays a defence for more than that (return yards,
+ * fourth-down stops) gets the average of those per drive still to face.
  */
 function defencePoints(
   saw: Takeaways, allowedSoFar: number, allowedToCome: number, pays: Pays,
@@ -650,6 +654,7 @@ function defencePoints(
   }
 
   return payFor(parts, pays) +
+    extrasPerDrive(pays) * saw.drives +
     bucketPay(allowedSoFar + allowedToCome, pays) -
     bucketPay(allowedSoFar, pays);
 }

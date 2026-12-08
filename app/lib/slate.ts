@@ -13,6 +13,11 @@
 import {
   listingFits, OUT_FOR_A_WHILE, outThisWeek, playChance, type Listed,
 } from "./availability.ts";
+import {
+  extrasExpected, paysDefenceAsBuilt, STANDARD_DEFENCE,
+} from "./defenceExtras.ts";
+import { payFor, type Pays } from "./scoring.ts";
+import { defenceWeeks } from "./spread.ts";
 import { normalizeName } from "./store.ts";
 
 export interface WeekRef {
@@ -86,6 +91,14 @@ export interface SlateRow {
    * applied it, so the app reads it rather than working it out again.
    */
   weatherLift?: number;
+  /**
+   * A defence's week as the parts it is paid for: how many sacks,
+   * takeaways and scores we expect, and its chance of each
+   * points-allowed bracket. The figures above are those parts paid under
+   * the standard ladder; a league that pays a defence differently pays
+   * these instead. An older slate leaves this off.
+   */
+  parts?: Record<string, number>;
 }
 
 /** what the sky is doing at his kickoff, where it is worth a word */
@@ -187,6 +200,7 @@ interface FileRow {
   weather?: WeatherNote;
   weatherLift?: number;
   lineFrom?: string;
+  parts?: Record<string, number>;
 }
 
 interface FileSlate {
@@ -226,6 +240,7 @@ function readRow(row: FileRow): SlateRow {
     weather: row.weather,
     weatherLift: row.weatherLift,
     ...(row.lineFrom === "board" ? { lineFrom: "board" as const } : {}),
+    ...(row.parts ? { parts: row.parts } : {}),
   };
 }
 
@@ -274,11 +289,20 @@ export function catchShiftOf(
 
 /**
  * The slate in a league's scoring. The rows were scored once, at the
- * build, and the three usual formats differ only in what a catch pays,
- * so his average moves by the difference times his catches. A
- * league paying what the build paid gets the rows back untouched.
+ * build: a player moves by what this league pays a catch, and a defence
+ * is paid again from its parts. A league paying what the build paid gets
+ * the rows back untouched.
  */
-export function slateUnder(slate: Slate, perCatch: number): Slate {
+export function slateUnder(slate: Slate, pays: Pays): Slate {
+  return defencesUnder(catchesUnder(slate, pays["rec"] ?? 0), pays);
+}
+
+/**
+ * The slate at a league's price for a catch. The three usual formats
+ * differ only in that, so his average moves by the difference times his
+ * catches.
+ */
+function catchesUnder(slate: Slate, perCatch: number): Slate {
   const shift = perCatch - slate.perCatch;
 
   if (shift === 0) {
@@ -307,6 +331,51 @@ export function slateUnder(slate: Slate, perCatch: number): Slate {
       q1: moved(row, row.q1) ?? undefined,
       q3: moved(row, row.q3) ?? undefined,
     })),
+  };
+}
+
+/**
+ * The defences in a league's scoring. The build paid each defence's
+ * parts under the standard ladder; a league that pays a defence
+ * differently, or for more (return yards, fourth-down stops), gets them
+ * paid its own way, with its week drawn again so the range moves too.
+ */
+function defencesUnder(slate: Slate, pays: Pays): Slate {
+  if (paysDefenceAsBuilt(pays) || !slate.rows.some((row) => row.parts)) {
+    return slate;
+  }
+
+  return {
+    ...slate,
+    rows: slate.rows.map((row) =>
+      row.parts && row.blend > 0 ? defenceUnder(row, row.parts, pays) : row),
+  };
+}
+
+const tenths = (n: number) => Number(n.toFixed(1));
+
+function defenceUnder(
+  row: SlateRow, parts: Record<string, number>, pays: Pays,
+): SlateRow {
+  const built = payFor(parts, STANDARD_DEFENCE);
+  const moved = payFor(parts, pays) + extrasExpected(parts, pays) - built;
+  // the build drew its weeks off the parts and centred them on the blend,
+  // which is Sleeper's number in the first weeks, so the same gap carries
+  const centre = row.blend - built;
+  const weeks = defenceWeeks(parts, pays, row.playerId).sort((a, b) => a - b);
+  const at = (q: number) =>
+    tenths(weeks[Math.min(weeks.length - 1, Math.floor(q * weeks.length))]! + centre);
+
+  return {
+    ...row,
+    ours: tenths(row.ours + moved),
+    // a Sleeper zero means he is not expected to play, so it stays zero
+    sleeper: row.sleeper ? tenths(row.sleeper + moved) : row.sleeper,
+    blend: tenths(row.blend + moved),
+    floor: at(0.1),
+    q1: at(0.25),
+    q3: at(0.75),
+    ceiling: at(0.9),
   };
 }
 
