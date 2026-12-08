@@ -49,6 +49,8 @@ const BANDS = BAND_NAMES.length;
 function bandOf(margin: number): number {
   const engine = marginBand(margin);
 
+  // the engine's outer bands start at sixteen, and the probe's at
+  // seventeen, the same cut the garbage-time pulls make
   if (engine === 0) {
     return margin <= -17 ? 0 : 1;
   }
@@ -57,7 +59,7 @@ function bandOf(margin: number): number {
     return margin >= 17 ? BANDS - 1 : BANDS - 2;
   }
 
-  return engine + 1;
+  return engine;
 }
 
 type Call = "run" | "pass";

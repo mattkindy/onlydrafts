@@ -55,8 +55,8 @@ says which: `walkBandEval.ts`, `twoPointEval.ts`, `sourceCompare.ts`,
 `inSeasonLevelEval.ts`,
 `kickerSeasonEval.ts`, `kickerWeekEval.ts`, `walkVolumeEval.ts`,
 `injuryStatusEval.ts`, `outSpellEval.ts`, `weatherEval.ts`, `simAgreement.ts`,
-`bandSourceEval.ts`, `inSeasonRowsEval.ts`, `weeklyInteractionEval.ts` and
-`seasonsAheadEval.ts`.
+`bandSourceEval.ts`, `inSeasonRowsEval.ts`, `weeklyInteractionEval.ts`,
+`blowoutProbe.ts` and `seasonsAheadEval.ts`.
 `inSeasonScorecard.ts` scores the slates the site shipped this season
 against the box scores, and is worth running again as weeks come in.
 
@@ -4614,3 +4614,91 @@ passer running hot does come back. And for Purdy himself the new weights
 read his recent games, which through week 7 were his three quietest, and
 say 17.6 against the pooled 17.9. The prior that was too sticky was his
 availability, which the section above fixes.
+
+## The end of a game that is already decided
+
+A manager watching Dallas fall twenty-six behind saw his odds jump from
+8% to 16% every time Dallas got the ball back, with CeeDee Lamb on his
+side. Dallas was not going to score twice in four minutes, and the live
+engine thought it might. `blowoutProbe.ts` asks why, by stopping every
+2026 game at a snap with thirty, fifteen, five and two minutes left,
+handing the engine the state the scoreboard would have given it, and
+setting its mean for every skill player against what he actually scored
+from there, by the margin at the snap.
+
+Three things were wrong, in order of size.
+
+**A drive never ran out of time.** The engine played a drive until it
+scored, punted or turned the ball over, and only the caller noticed the
+clock had gone. A side down three scores with twenty seconds left at its
+own twenty-five reached the end zone in 22% of draws. A side in front by
+three scores with three minutes left kept running into the clock and
+then kicked a field goal, 1.6 points a draw where kneeling gives none.
+The Node walk's stand-in for the end of a half, one drive in fourteen cut
+to a random number of snaps whatever the clock said, had been copied
+across. A drive now stops when the half or the game does, with a kick
+first if one is in range and worth taking, and the random cut is gone,
+since it was counting the same drives twice.
+
+**The pace in the last five minutes was one number.** The fitted play
+clock knows three paces: normal, nine or more behind, and the last two
+minutes, when everybody hurries. While drives could run past nought that
+did not matter, because the drives that should have stopped made up for
+the snaps that were missing. With an honest clock it is the whole story.
+The table build now measures the gap from one snap to the next in every
+score and clock band from `touches.csv`, the same plays the world learns
+from, pulled toward the fitted gap until a band has forty plays of its
+own. A side in front by one score sees its runs come every 14 to 22
+seconds late, because the defence spends its timeouts; up three scores
+it lets 30 to 40 go.
+
+**The tables had seven score bands and four clock bands where the
+model has nine and five.** The two that went missing were two scores
+or more either way and the last two minutes, so a side twenty-six down
+was played as one fourteen down, throwing 95% of the time where the model
+says 72%. `app/lib/simTables.ts` now cuts both where
+`src/model/playFactors.ts` does, and a test holds the two together.
+
+Before and after, 768 snaps over 192 games, 400 draws each, points still
+to come:
+
+```
+                          engine before  engine after  actual
+team, within 8, behind        5.85           5.80        6.76
+team, within 8, ahead         5.76           5.51        6.16
+team, 9 to 15, behind         6.01           5.81        6.60
+team, 9 to 15, ahead          6.44           5.94        5.45
+team, 16+, behind             4.25           3.56        3.97
+team, 16+, ahead              4.83           3.86        3.12
+top receiver, 16+, behind     3.17           2.85        2.81
+  and his chance of 6+        19.4%          17.0%       18.3%
+top receiver, 16+, ahead      1.74           1.60        1.05
+running backs, 16+, ahead     1.76           1.59        1.05
+```
+
+By the clock at the snap, both sides together:
+
+```
+            before   after   actual
+30 min      11.08    10.94   11.69
+15 min       6.63     6.22    6.77
+ 5 min       3.17     2.75    2.96
+ 2 min       1.80     1.29    1.52
+```
+
+The old engine was a little short with half the game left and
+increasingly long as the game ran out, which is the shape of a late spike.
+The new one is short by a similar fraction everywhere, the engine's own
+low scoring that the remainder section above already found at half time,
+which the late runaway drives had been hiding. That is a level to
+calibrate, not a shape to fix.
+
+Who wins does not move. The engine's chance for the home side scores a
+Brier of .1295 before and after, against .1174 for nflfastR's
+`vegas_home_wp`, which knows the closing spread. A decided game stays
+decided; what changes is how many fantasy points get played out of it.
+
+Still wrong after this, and worth a look: the side in front is long
+everywhere (its starters rest more than the pulls say, or its backups
+take more of the work), and quarterbacks are long by a point and a half
+in close second halves, which no band explains.

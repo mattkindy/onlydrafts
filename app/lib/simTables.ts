@@ -9,8 +9,8 @@
 
 export const DIST_BANDS = 4;
 export const FIELD_BANDS = 5;
-export const MARGIN_BANDS = 7;
-export const TIME_BANDS = 4;
+export const MARGIN_BANDS = 9;
+export const TIME_BANDS = 5;
 export const QUANTILES = 16;
 
 /** what is added to a gain so a loss still fits in a byte */
@@ -23,12 +23,36 @@ export const fieldBand = (yardline: number) =>
   yardline <= 10 ? 0 : yardline <= 20 ? 1 : yardline <= 50 ? 2
     : yardline <= 80 ? 3 : 4;
 
+/**
+ * The score and the clock, cut exactly where the fitted model cuts them
+ * (src/model/playFactors.ts), so every band the model learned is one
+ * the tables can ask about.
+ *
+ * Seven score bands and four clock bands used to stand in for nine and
+ * five here. The two that went missing were the ones that matter at the
+ * end of a lopsided game: two scores or more either way, and the last
+ * two minutes. A side down twenty-six with four minutes left was played
+ * as if it were down fourteen and hurrying, throwing nine snaps in ten
+ * at fifteen seconds a snap. Sides that far behind throw three in four
+ * at nineteen, and the side in front runs and lets the clock go.
+ */
 export const marginBand = (margin: number) =>
-  margin <= -9 ? 0 : margin <= -4 ? 1 : margin < 0 ? 2 : margin === 0 ? 3
-    : margin <= 3 ? 4 : margin <= 8 ? 5 : 6;
+  margin <= -16 ? 0
+    : margin <= -9 ? 1
+    : margin <= -4 ? 2
+    : margin < 0 ? 3
+    : margin === 0 ? 4
+    : margin <= 3 ? 5
+    : margin <= 8 ? 6
+    : margin <= 15 ? 7
+    : 8;
 
 export const timeBand = (secondsLeft: number) =>
-  secondsLeft > 1800 ? 0 : secondsLeft > 900 ? 1 : secondsLeft > 300 ? 2 : 3;
+  secondsLeft > 1500 ? 0
+    : secondsLeft > 900 ? 1
+    : secondsLeft > 300 ? 2
+    : secondsLeft > 120 ? 3
+    : 4;
 
 /** the gain band a snap's yards fall in, for the clock table */
 export const gainBand = (yards: number) =>

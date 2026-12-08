@@ -676,9 +676,6 @@ function playDrive(
   let plays = 0;
   let thrownAway = false;
   const passerAt = side.passerAt;
-  const budget = !overtime && uniform() < league.isLast
-    ? 1 + Math.floor(uniform() * 12)
-    : Infinity;
   const ended = (ending: number, handsOverAt: number): DriveOutcome => ({
     ending, handsOverAt,
     took: Math.max(ENDS_A_DRIVE, took - sinceLastSnap + ENDS_A_DRIVE),
@@ -691,9 +688,35 @@ function playDrive(
       ? ended(1, 75)
       : ended(2, 100 - Math.min(92, yardline + 8));
   };
+  /**
+   * Where this half's clock stops: half time in the first, the end of
+   * regulation in the second.
+   *
+   * A drive used to go on until it scored or gave the ball up, however
+   * long that took, and only the caller noticed the time had gone. So a
+   * side in front with four minutes left, running the ball into the
+   * clock, finished the drive anyway and usually kicked a field goal,
+   * and a side down three scores that got the ball back with two minutes
+   * left had all the snaps it wanted to reach the end zone. A drive
+   * that runs into the end of a half now stops there, with a kick first
+   * if one is in range and worth taking.
+   */
+  const stopsAt = secondsLeft > 1800 ? 1800 : 0;
+  const timeUp = () => {
+    const kickHelps = stopsAt > 0 || (margin >= -3 && margin <= 0);
+    const last = kickHelps && down < 4 && yardline <= IN_RANGE
+      ? kicks()
+      : ended(6, 75);
+
+    return { ...last, took: Math.max(last.took, secondsLeft - stopsAt) };
+  };
 
   for (;;) {
-    if (plays >= Math.min(league.maxPlays, budget)) {
+    if (!overtime && clock <= stopsAt) {
+      return timeUp();
+    }
+
+    if (plays >= league.maxPlays) {
       return ended(6, 75);
     }
 

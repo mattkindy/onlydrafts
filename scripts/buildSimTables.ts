@@ -13,7 +13,7 @@
  * Run: npx tsx scripts/buildSimTables.ts [season] [week]
  */
 
-import { writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { buildWorld } from "../src/features/playedWorld.js";
 import { loadPlayerStats, loadWeeklyRosters } from "../src/data/nflverse.js";
@@ -25,9 +25,11 @@ import { presets } from "../src/scoring/fantasyPoints.js";
 import { DEFAULT_AFTER_TOUCHDOWN } from "../src/features/afterTouchdown.js";
 import type { Call, PlayState } from "../src/model/playFactors.js";
 import { seededRng } from "../src/sim/rng.js";
+import { parseCsv } from "../src/data/csv.js";
+import { timeBetween } from "../src/features/fitPlayClock.js";
 import {
-  DIST_BANDS, FIELD_BANDS, MARGIN_BANDS, QUANTILES, TIME_BANDS, YARD_OFFSET,
-  type SimTables,
+  DIST_BANDS, FIELD_BANDS, gainBand, MARGIN_BANDS, marginBand, QUANTILES,
+  TIME_BANDS, timeBand, YARD_OFFSET, type SimTables,
 } from "../app/lib/simTables.ts";
 
 const SEASON = Number(process.argv[2] ?? new Date().getFullYear());
@@ -53,8 +55,16 @@ const rateByte = (rate: number) => clampByte(rate * 255);
 const DOWNS = [1, 2, 3, 4];
 const DIST_MID = [1, 5, 8, 14];
 const FIELD_MID = [5, 15, 35, 65, 90];
-const MARGIN_MID = [-14, -6, -1, 0, 1, 6, 14];
-const TIME_MID = [2400, 1200, 600, 200];
+/**
+ * One margin and one clock reading inside each band of simTables.ts,
+ * which are the fitted model's own. Each is well inside its band, so
+ * the model answers for the band and not for its edge: -21 is two
+ * scores and more down, 60 is inside the last two minutes.
+ */
+const MARGIN_MID = [-21, -12, -6, -2, 0, 2, 6, 12, 21];
+const TIME_MID = [2400, 1200, 600, 200, 60];
+/** the level band, where who gets the ball and how far are sampled */
+const LEVEL = MARGIN_MID.indexOf(0);
 
 const stateAt = (
   down: number, dist: number, field: number, margin: number, time: number,
@@ -63,6 +73,71 @@ const stateAt = (
   yardline: FIELD_MID[field]!, margin: MARGIN_MID[margin]!,
   secondsLeft: TIME_MID[time]!,
 });
+
+/**
+ * Plays a band needs before its own gap counts for as much as the
+ * fitted one it is pulled toward.
+ */
+const GAP_STEADY = 40;
+
+/**
+ * The gap from one snap to the next, measured in every band of the
+ * table rather than read off the fitted play clock.
+ *
+ * The fitted clock knows three paces: normal, nine or more behind, and
+ * the last two minutes, when it has everybody hurry. That was enough
+ * while a drive could run past the end of the game, because the drives
+ * that should have stopped made up for the snaps that were missing.
+ * Once a drive stops at nought, the pace in the last five minutes is
+ * the whole story. A side trailing by a score hurries from five
+ * minutes out, a defence behind spends its timeouts while the side in
+ * front runs, and a side in front by three scores lets forty seconds go
+ * every snap. The gap measured in each band, timeouts and the warning
+ * and all, carries each of those.
+ *
+ * The plays are the ones the world learns from: the four seasons before
+ * the one being fitted, and this season's weeks before this one.
+ */
+async function measuredGaps(
+  season: number, week: number,
+): Promise<Map<number, { plays: number; seconds: number }>> {
+  const rows = parseCsv(await readFile(
+    join(import.meta.dirname, "..", "data", "curated", "touches.csv"), "utf8"));
+  const kept = rows
+    .filter((r) => {
+      const year = Number(r["season"]);
+
+      return (year >= season - 4 && year < season) ||
+        (year === season && Number(r["week"]) < week);
+    })
+    .map((r) => ({
+      season: Number(r["season"]), week: Number(r["week"]),
+      offence: r["offense"] ?? "",
+      call: r["playType"] ?? "",
+      yards: r["playType"] === "pass" && r["caught"] !== "1"
+        ? 0
+        : Number(r["yards"]) || 0,
+      margin: Number(r["margin"]) || 0,
+      secondsLeft: Number(r["seconds"]) || 1800,
+    }));
+  const gaps = new Map<number, { plays: number; seconds: number }>();
+
+  for (const row of timeBetween(kept)) {
+    if (row.took === undefined || (row.call !== "run" && row.call !== "pass")) {
+      continue;
+    }
+
+    const at = (((row.call === "run" ? 0 : 1) * 5 + gainBand(row.yards)) *
+      MARGIN_BANDS + marginBand(row.margin)) * TIME_BANDS +
+      timeBand(row.secondsLeft);
+    const own = gaps.get(at) ?? { plays: 0, seconds: 0 };
+    own.plays++;
+    own.seconds += row.took;
+    gaps.set(at, own);
+  }
+
+  return gaps;
+}
 
 /** the quantiles of a sample, as bytes with the yard offset on them */
 function quantilesOf(drawn: number[]): number[] {
@@ -150,7 +225,7 @@ async function main(): Promise<void> {
     },
   };
 
-  const neutral = { down: 0, dist: 2, field: 3, margin: 3, time: 0 };
+  const neutral = { down: 0, dist: 2, field: 3, margin: LEVEL, time: 0 };
   const gainScale: number[] = [];
   const poolMeanAt = (call: Call, down: number, dist: number, field: number) => {
     let sum = 0;
@@ -163,7 +238,7 @@ async function main(): Promise<void> {
         continue;
       }
 
-      const state = stateAt(DOWNS[down]!, dist, field, 3, 0);
+      const state = stateAt(DOWNS[down]!, dist, field, LEVEL, 0);
 
       for (let i = 0; i < 60; i++) {
         sum += world.factors.gains(
@@ -226,13 +301,18 @@ async function main(): Promise<void> {
 
   const seconds: number[] = [];
   const GAIN_MID = [-3, 0, 3, 8, 20];
+  const gaps = await measuredGaps(fitSeason, preseason ? 99 : WEEK);
 
   for (const call of ["run", "pass"] as Call[]) {
     for (const gained of GAIN_MID) {
       for (let margin = 0; margin < MARGIN_BANDS; margin++) {
         for (let time = 0; time < TIME_BANDS; time++) {
-          seconds.push(clampByte(world.ticking.secondsFor(
-            call, gained, MARGIN_MID[margin]!, TIME_MID[time]!)));
+          const fitted = world.ticking.secondsFor(
+            call, gained, MARGIN_MID[margin]!, TIME_MID[time]!);
+          const measured = gaps.get(seconds.length) ??
+            { plays: 0, seconds: 0 };
+          seconds.push(clampByte((measured.seconds + GAP_STEADY * fitted) /
+            (measured.plays + GAP_STEADY)));
         }
       }
     }
@@ -337,7 +417,7 @@ async function main(): Promise<void> {
     for (const call of ["run", "pass"] as Call[]) {
       for (const down of [1, 3]) {
         for (let field = 0; field < FIELD_BANDS; field++) {
-          const state = stateAt(down, down === 1 ? 2 : 1, field, 3, 0);
+          const state = stateAt(down, down === 1 ? 2 : 1, field, LEVEL, 0);
           const split = side.factors.goesTo(state, call, players, { offence: team });
           const total = players.reduce((sum, id) => sum + (split.get(id) ?? 0), 0);
 

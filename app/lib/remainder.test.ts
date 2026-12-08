@@ -86,6 +86,43 @@ describe("the rest of a game, played in the browser", () => {
     }
   });
 
+  /**
+   * A drive used to go on until it scored or gave the ball up, however
+   * long that took. A side three scores down with twenty seconds left
+   * and the ball at its own twenty-five then had every snap it needed,
+   * and its receivers a touchdown in a draw in four.
+   */
+  it("stops a drive when the game runs out", () => {
+    const late: RemainderState = {
+      home, away,
+      points: { [home]: 10, [away]: 31 },
+      secondsLeft: 20,
+      withBall: home, yardline: 75, down: 1, toGo: 10,
+      timeouts: { [home]: 0, [away]: 3 },
+      warningLeft: false, secondHalf: true,
+    };
+    const played = remainderFor(tables, league, late, 400, PPR, 5)!;
+    const scored = played.teamPoints[home]!;
+    const touchdowns = [...scored].filter((points) => points >= 6).length;
+
+    expect(touchdowns / 400).toBeLessThan(0.08);
+    expect(mean(scored)).toBeLessThan(0.6);
+  });
+
+  it("lets a side in front run the clock out rather than finish a drive", () => {
+    const ahead: RemainderState = {
+      home, away,
+      points: { [home]: 31, [away]: 10 },
+      secondsLeft: 200,
+      withBall: home, yardline: 75, down: 1, toGo: 10,
+      timeouts: { [home]: 3, [away]: 0 },
+      warningLeft: false, secondHalf: true,
+    };
+    const played = remainderFor(tables, league, ahead, 400, PPR, 13)!;
+
+    expect(mean(played.teamPoints[home]!)).toBeLessThan(1);
+  });
+
   it("answers the same twice off the same seed", () => {
     const first = remainderFor(tables, league, atHalf, 100, PPR, 7)!;
     const again = remainderFor(tables, league, atHalf, 100, PPR, 7)!;
@@ -176,12 +213,20 @@ describe("the rest of a game, played in the browser", () => {
       .toBeLessThan(meanFor(inTheFourth(3), back) * 0.8);
   });
 
+  /**
+   * The week only matters once a game is lopsided, so the two weeks give
+   * the same draws except where a draw's own fourth quarter got away
+   * from one side and somebody came off in one week and not the other.
+   */
   it("leaves a close fourth quarter alone, whatever the week", () => {
     const back = busiestAt(["RB", "FB"]).key;
     const early = remainderFor(tables, league, inTheFourth(3, 8), 200, PPR, 9)!;
     const late = remainderFor(tables, league, inTheFourth(3, 15), 200, PPR, 9)!;
+    const was = early.players.get(back)!;
+    const differ = [...late.players.get(back)!]
+      .filter((points, draw) => points !== was[draw]).length;
 
-    expect([...late.players.get(back)!]).toEqual([...early.players.get(back)!]);
+    expect(differ).toBeLessThanOrEqual(4);
   });
 
   it("rests starters harder once the standings have settled", () => {
