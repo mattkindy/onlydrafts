@@ -4752,3 +4752,63 @@ Each slate is made the week it covers, so a level that drifts is caught
 up with every week, and what is left from one week to the next is noise.
 Weeks drawn on their own and added up give a range for the total that
 holds at four and five weeks and is a little narrow at three.
+
+## Where the odds should put a player's middle week
+
+The last section found the line is a player's average week and not his
+middle one, and the matchup odds read it as the middle. `weekMiddleEval.ts`
+tries two lower middles against it: the middle of a smooth curve through
+the four percentiles (the one the player card draws), and the middle of
+the residual model those percentiles come off, rebuilt the way the build
+fits it. It scores each on 2026's first thirteen slates three ways: every
+player-week, made-up lineups of seven drawn from each week's players, and
+the real games of the user's league with every starter priced under its
+scoring, which pays nothing for a catch.
+
+```
+players: 2901 player-weeks, 2026 weeks 1-13
+way     under middle   draws' mean - scored   CRPS
+line        59.0%              0.23         3.360
+curve       51.3%             -0.06         3.330
+model       50.1%             -0.09         3.330
+
+lineups: 3900 made-up lineups of seven
+way     under middle   outside 80%   CRPS
+line        53.8%         20.3%    10.276
+curve       49.4%         19.8%    10.243
+model       48.8%         19.8%    10.249
+
+league Mildred League XIV: 78 games, 156 sides, 22 of 1404 starters with no line
+every starter, against the real result
+way     side under middle   side CRPS   game Brier   game log loss
+line            41.7%      12.328       0.2214         0.6284
+curve           38.5%      12.575       0.2212         0.6279
+model           38.5%      12.598       0.2215         0.6285
+quarterbacks, backs, receivers and tight ends with a line, against what they scored
+way     side under middle   side CRPS   game Brier   game log loss
+line            50.6%      10.788       0.2340         0.6574
+curve           46.8%      10.841       0.2338         0.6567
+model           46.2%      10.859       0.2343         0.6580
+```
+
+A player's own week is better with the lower middle on every count: it
+lands under it half the time, his draws stop running a quarter of a point
+high, and the CRPS drops by about 1%. Added up into a lineup most of that
+washes out, since a total of seven is close to symmetric whatever each
+part is, and the gain is 0.3%. Who wins a game does not move at all: both
+sides come down together, and Brier and log loss agree to the third
+decimal. In the league's own games the side totals go the other way, the
+lower middle a little worse, but 156 sides is a small sample and its
+starters were picked by managers who know things the line does not; the
+first league table is also in the build's scoring for kickers and
+defences, which this league does not use, and that is why its sides beat
+their middle 58% of the time under every way.
+
+The curve and the model agree, which says the curve is a fair stand-in
+where the model's buckets are not to hand (the rebuilt model sits 0.68 of
+a point from the floors the slates shipped, close but not exact, since the
+data behind it has been revised since). Not shipped to the odds: it would
+not change who is favoured, and the one figure it would move, a side's
+projected total, gets better on the season's players and worse, within the
+noise, on the league's own games. The card's shape uses the curve, where
+a single player's week is the whole point.

@@ -10,6 +10,7 @@
   "include": [
     "scripts/blowoutProbe.ts",
     "scripts/weekBandsEval.ts",
+    "scripts/weekMiddleEval.ts",
     "scripts/buildSimTables.ts",
     "scripts/outSpellEval.ts",
     "scripts/partialGameProbe.ts",
