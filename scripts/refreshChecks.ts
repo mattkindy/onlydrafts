@@ -43,8 +43,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const dayOf = (at: Date) => easternDate(at);
 
 /**
- * The week the calendar says is next: the first with a game today or
- * later. The build takes its week from which games have a score, so a
+ * The week the calendar says is next: the first with a game still to
+ * play. The build takes its week from which games have a score, so a
  * schedule file that stopped updating builds a week already played.
  *
  * A game from yesterday with no score yet still counts as to come. The
@@ -65,9 +65,10 @@ export function calendarWeek(
 
   const now = dayOf(today);
   const yesterday = dayOf(new Date(today.getTime() - DAY_MS));
-  const ahead = ofSeason.filter((g) => g.gameday && (
-    g.gameday >= now ||
-      (g.gameday >= yesterday && g.homeScore === undefined)));
+  // a game with a score is over, even on its own day: counting it ran a
+  // refresh late on a Monday evening a week behind the build
+  const ahead = ofSeason.filter((g) =>
+    g.gameday && g.homeScore === undefined && g.gameday >= yesterday);
 
   if (ahead.length === 0) {
     return Math.max(...ofSeason.map((g) => g.week));

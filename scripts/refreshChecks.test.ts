@@ -59,16 +59,41 @@ describe("calendarWeek", () => {
     game(4, "2026-10-04"),
   ];
 
-  it("is the first week with a game today or later", () => {
-    expect(calendarWeek(games, 2026, new Date("2026-09-22T11:00:00Z"))).toBe(3);
-    expect(calendarWeek(games, 2026, new Date("2026-09-27T12:00:00Z"))).toBe(3);
-    expect(calendarWeek(games, 2026, new Date("2026-09-28T11:00:00Z"))).toBe(4);
+  it("is the first week with a game still to play", () => {
+    const tuesday = [
+      game(2, "2026-09-20", scored), game(2, "2026-09-21", scored),
+      game(3, "2026-09-24"), game(3, "2026-09-27"), game(4, "2026-10-04"),
+    ];
+    const sunday = [
+      game(3, "2026-09-24", scored), game(3, "2026-09-27"), game(4, "2026-10-04"),
+    ];
+    const monday = [
+      game(3, "2026-09-24", scored), game(3, "2026-09-27", scored),
+      game(4, "2026-10-04"),
+    ];
+
+    expect(calendarWeek(tuesday, 2026, new Date("2026-09-22T11:00:00Z"))).toBe(3);
+    expect(calendarWeek(sunday, 2026, new Date("2026-09-27T12:00:00Z"))).toBe(3);
+    expect(calendarWeek(monday, 2026, new Date("2026-09-28T11:00:00Z"))).toBe(4);
+  });
+
+  it("moves on once the week's last game is scored, even the same evening", () => {
+    // Monday night scored by 11:20pm ET, which is still Monday on the east
+    // coast; the build has moved to week 14 and the calendar must too
+    const monday = [
+      game(13, "2026-12-06", scored), game(13, "2026-12-07", scored),
+      game(14, "2026-12-10"),
+    ];
+
+    expect(calendarWeek(monday, 2026, new Date("2026-12-08T04:20:00Z"))).toBe(14);
   });
 
   it("reads the day on the east coast, where a gameday is written", () => {
-    // 8:30pm ET on the Sunday is already Monday in UTC, which would put
-    // the afternoon's finished game a day back and move on to week four
-    expect(calendarWeek(games, 2026, new Date("2026-09-28T00:30:00Z"))).toBe(3);
+    // 8:30pm ET on the Tuesday is already Wednesday in UTC, which would put
+    // Monday night two days back and call its missing score stale
+    const late = [game(2, "2026-09-21"), game(3, "2026-09-24")];
+
+    expect(calendarWeek(late, 2026, new Date("2026-09-23T00:30:00Z"))).toBe(2);
   });
 
   it("waits a day for the score of a game that has just ended", () => {
