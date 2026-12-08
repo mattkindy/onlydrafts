@@ -660,20 +660,20 @@ function TeamScenarios(props: {
         <p class="scenhead">No way in.</p>
       )}
       {!props.clinches?.worked && <p class="scenhead">Too many games left to list every way.</p>}
-      {found && found.onPoints.length > 0 && t && t.against.length > 0 && (
+      {found && found.onPoints.length > 0 && found.pointsWith.length > 0 && (
         <p class="scenpts">
           On points for {props.owner}{" "}
-          {t.against.slice(0, 3).map((a, k) => {
-            const gap = (props.pf.get(a.owner) ?? 0) - (props.pf.get(props.owner) ?? 0);
+          {found.pointsWith.slice(0, 3).map((rival, k) => {
+            const gap = (props.pf.get(rival) ?? 0) - (props.pf.get(props.owner) ?? 0);
 
             return (
-              <Fragment key={a.owner}>
-                {k > 0 && (k === Math.min(t.against.length, 3) - 1 ? " and " : ", ")}
-                {gap > 0 ? "trails " : "leads "}<b>{a.owner}</b> by {Math.abs(gap).toFixed(0)}
+              <Fragment key={rival}>
+                {k > 0 && (k === Math.min(found.pointsWith.length, 3) - 1 ? " and " : ", ")}
+                {gap > 0 ? "trails " : "leads "}<b>{rival}</b> by {Math.abs(gap).toFixed(0)}
               </Fragment>
             );
           })}
-          , so a points tie comes down to roughly that many over the games left.
+          , the teams those ways come down to points with.
         </p>
       )}
       {t && (

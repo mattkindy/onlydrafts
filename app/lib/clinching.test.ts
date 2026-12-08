@@ -65,6 +65,43 @@ describe("clinching", () => {
     expect(run().scenariosFor!("ann")).toBeNull();
   });
 
+  /**
+   * One place left. A win puts "me" in. With a loss, jake and brave can
+   * draw level, and the three went round in a circle: me beat brave,
+   * brave beat jake, jake beat me. Two level is head-to-head, three level
+   * with no sweep is points. So a loss is fine while jake loses, fatal if
+   * jake wins alone, and down to points only when both win.
+   */
+  it("names every result a points way takes, and who the points are with", () => {
+    const met = (won: number) => ({ won, games: 1 });
+    const circle = clinching({
+      table: [
+        { ...row("me", 6, 1213), versus: { brave: met(1), jake: met(0) } },
+        { ...row("jake", 5, 1251), versus: { me: met(1), brave: met(0) } },
+        { ...row("brave", 5, 1174), versus: { jake: met(1), me: met(0) } },
+        row("x", 0, 0), row("y", 0, 0), row("z", 0, 0),
+      ],
+      toCome: [[["me", "x"], ["jake", "y"], ["brave", "z"]]],
+      playoffTeams: 1, byes: 0,
+      rules: { seedBy: "wins", ties: ["sweep", "pf"], divisions: false },
+      mostAGame: 200,
+    });
+    const found = circle.scenariosFor!("me")!;
+    const words = (ways: typeof found.sure) =>
+      ways.map((results) => results.map((r) => `${r.winner} beats ${r.loser}`));
+
+    expect(words(found.sure)).toEqual(expect.arrayContaining([
+      ["me beats x"], ["y beats jake"],
+    ]));
+    // not "brave beats z" on its own, which is in whatever the points
+    // when jake loses as well
+    expect(words(found.onPoints)).toEqual([
+      ["x beats me", "jake beats y", "brave beats z"],
+    ]);
+    expect(found.pointsWith).toEqual(expect.arrayContaining(["jake", "brave"]));
+    expect(found.pointsWith).toHaveLength(2);
+  });
+
   it("does not call it clinched where points could still go either way", () => {
     // one place, ann and bo both at 4 and fifty points apart, each playing
     // somebody else: two wins leave them level, and a week can close fifty

@@ -79,6 +79,13 @@ export interface TeamClinch {
 export interface Scenarios {
   sure: Result[][];
   onPoints: Result[][];
+  /**
+   * The teams it comes down to points with, where it does: the ones
+   * still level with this team when points for was reached, most often
+   * first. A team level on record but settled earlier, on head-to-head
+   * or by its division, is not one of them.
+   */
+  pointsWith: string[];
 }
 
 /** one game's result in a scenario, by its week's place from the coming one */
@@ -186,7 +193,8 @@ export function clinching(input: {
     (winners.includes(i) ? 2 : 0) |
     (seeds.indexOf(i) >= 0 && seeds.indexOf(i) < input.byes ? 4 : 0);
 
-  for (let way = 0; way < ways; way++) {
+  /** the table as it stands once the games go this way */
+  const playWay = (way: number) => {
     wins.set(baseWins);
     pairWon.set(basePairWon);
     pairGames.set(basePairGames);
@@ -199,28 +207,32 @@ export function clinching(input: {
       pairGames[w * n + l]!++;
       pairGames[l * n + w]!++;
     });
+  };
+
+  /**
+   * The points as they stand for team i at worst, where it scores and is
+   * scored on no more and everybody else the most, or at best, the other
+   * way round.
+   */
+  const pointsAt = (i: number, atBest: boolean) => {
+    for (let j = 0; j < n; j++) {
+      const more = !left[j] || (j === i) !== atBest ? 0 : input.mostAGame * left[j]!;
+
+      pf[j] = basePf[j]! + more;
+      pa[j] = basePa[j]! + more;
+    }
+  };
+
+  for (let way = 0; way < ways; way++) {
+    playWay(way);
 
     for (let i = 0; i < n; i++) {
-      // at worst: this team scores and is scored on no more, everybody else the most
-      for (let j = 0; j < n; j++) {
-        const more = j === i || !left[j] ? 0 : input.mostAGame * left[j]!;
-
-        pf[j] = basePf[j]! + more;
-        pa[j] = basePa[j]! + more;
-      }
-
+      pointsAt(i, false);
       const low = seedTable(table, input.rules, input.playoffTeams, flip);
 
       worst[way * n + i] = got(low.seeds, low.winners, i);
 
-      // at best: the other way round
-      for (let j = 0; j < n; j++) {
-        const more = j === i && left[j] ? input.mostAGame * left[j]! : 0;
-
-        pf[j] = basePf[j]! + more;
-        pa[j] = basePa[j]! + more;
-      }
-
+      pointsAt(i, true);
       const high = seedTable(table, input.rules, input.playoffTeams, flip);
 
       best[way * n + i] = got(high.seeds, high.winners, i);
@@ -364,9 +376,46 @@ export function clinching(input: {
         : [])
       .sort((x, y) => Number(y.own) - Number(x.own) || x.week - y.week)
       .map(({ winner, loser, week }) => ({ winner, loser, week }));
+    /**
+     * Who the points tie is with: each way that comes down to points,
+     * played again at this team's worst with the tiebreakers written
+     * down, and the teams still level with it when points for was
+     * reached counted.
+     */
+    const facing = new Map<number, number>();
+
+    for (const way of onPoints) {
+      playWay(way);
+      pointsAt(i, false);
+
+      const placed = seedTable(table, input.rules, input.playoffTeams, flip, true);
+      const met = new Set<number>();
+
+      for (const note of placed.notes ?? []) {
+        for (const step of note.steps) {
+          if (step.by === "pf" && step.among.includes(i)) {
+            step.among.forEach((j) => { if (j !== i) met.add(j); });
+          }
+        }
+      }
+
+      met.forEach((j) => facing.set(j, (facing.get(j) ?? 0) + 1));
+    }
+
+    /**
+     * The points ways are listed without leaning on the sure ones. Taking
+     * those as free let "in on points if Brave beats Brad" stand for a
+     * case where Brave winning was only half of it: with the other game
+     * one way he was in whatever the points, and with it the other way a
+     * three-way tie went to points. Each points scenario now names every
+     * result it takes, so it says exactly when the points matter.
+     */
     const found = {
       sure: scenariosOf(sure, games.length).map(said),
-      onPoints: scenariosOf(onPoints, games.length, sure).map(said),
+      onPoints: scenariosOf(onPoints, games.length).map(said),
+      pointsWith: [...facing.entries()]
+        .sort((x, y) => y[1] - x[1] || x[0] - y[0])
+        .map(([j]) => nameOf(j)),
     };
 
     known.set(owner, found);
