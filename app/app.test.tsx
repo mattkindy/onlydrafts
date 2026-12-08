@@ -444,14 +444,22 @@ describe("the views", () => {
   });
 
   it("draws one player's card", async () => {
+    // a whole season still to play, so the fold has weeks behind it whatever
+    // week the shipped board was built in: late in the year it has five or
+    // fewer left, and the fold then has nothing to open
+    const p = players[0]!;
+    const weeks = Array.from({ length: 17 }, (_, at) => ({
+      w: at + 1, opp: "v NE", of: 1, played: null,
+    }));
+
     render(
       <PlayerSheet
-        p={{ ...players[0]!, sleeper: null }} plus={["a factor"]} minus={[]}
+        p={{ ...p, sleeper: null, weeks }} plus={["a factor"]} minus={[]}
         teams={12} onClose={() => {}}
       />,
       where,
     );
-    expect(where.textContent).toContain(players[0]!.name);
+    expect(where.textContent).toContain(p.name);
     expect(where.querySelector(".claim")).toBeNull();
 
     // the weeks ahead as tiles, and every week in tables under a fold
@@ -466,7 +474,7 @@ describe("the views", () => {
     expect(coming()).toBe(4);
     more.click();
     await new Promise((settle) => setTimeout(settle, 0));
-    expect(coming()).toBeGreaterThan(5);
+    expect(coming()).toBe(weeks.length);
   });
 
   it("puts a player's work beside his points", async () => {
