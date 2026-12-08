@@ -485,6 +485,11 @@ export interface LiveGame {
   points: [number, number];
   /** whether every starter on both sides has finished his game, so the score is the result */
   final?: boolean;
+  /**
+   * The most each side could still add, a then b: the best it finishes
+   * on in any of the draws less what it has. Nothing once it is final.
+   */
+  stillToCome?: [number, number];
 }
 
 /**
@@ -511,7 +516,7 @@ export function liveWeek(input: {
   const settled = settledGames(now.games, now.rows, now.states, lines);
 
   return settled.map((game) => {
-    const { odds, projected } = standingFor(
+    const { odds, projected, most } = standingFor(
       game, { rows: now.rows, states: now.states!, lines, remainder: null });
     const started = game.sides.some((side) => side.points > 0 || side.starters.some((p) =>
       p.points !== 0 || (starterState(p, now.rows, now.states!, lines)?.where ?? "pre") !== "pre"));
@@ -522,9 +527,13 @@ export function liveWeek(input: {
     const final = started && game.sides.every((side) => side.starters.every((p) =>
       (starterState(p, now.rows, now.states!, lines)?.where ?? "post") === "post"));
 
+    const left = (top: number, has: number) =>
+      final || !Number.isFinite(top) ? 0 : Math.max(0, top - has);
+
     return {
       a: game.sides[0].owner, b: game.sides[1].owner, odds: odds[0], projected, started,
       points: [pa!, pb!], ...(final ? { final } : {}),
+      stillToCome: [left(most[0], pa!), left(most[1], pb!)],
     };
   });
 }

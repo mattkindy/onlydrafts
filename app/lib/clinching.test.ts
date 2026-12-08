@@ -102,6 +102,27 @@ describe("clinching", () => {
     expect(found.pointsWith).toHaveLength(2);
   });
 
+  /**
+   * Both games are decided and both counted as over, me and rival level
+   * on five wins with me twenty ahead on points. The rival has a player
+   * still to go, worth up to thirty more, so a points tie at the line is
+   * not settled until he has played.
+   */
+  it("allows for points still to come in a game counted as over", () => {
+    const run = (stillToCome?: [number, number]) => clinching({
+      table: [row("me", 4, 1030), row("rival", 4, 990), row("x", 0, 0), row("y", 0, 0)],
+      toCome: [[]], playoffTeams: 1, byes: 0, rules: byPoints, mostAGame: 200,
+      over: [
+        { a: "me", b: "y", points: [80, 60] },
+        { a: "rival", b: "x", points: [100, 50], ...(stillToCome ? { stillToCome } : {}) },
+      ],
+    }).teams.find((t) => t.owner === "me")!.playoffs;
+
+    expect(run()).toBe("clinched");
+    expect(run([10, 0])).toBe("clinched");
+    expect(run([30, 0])).toBe("open");
+  });
+
   it("does not call it clinched where points could still go either way", () => {
     // one place, ann and bo both at 4 and fifty points apart, each playing
     // somebody else: two wins leave them level, and a week can close fifty

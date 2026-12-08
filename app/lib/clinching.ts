@@ -123,9 +123,13 @@ export function clinching(input: {
   mostAGame: number;
   /**
    * The coming week's games already over, with their scores, which count
-   * as played rather than being tried both ways.
+   * as played rather than being tried both ways. A game counted as over
+   * that is still being played says how much more each side could add.
    */
-  over?: { a: string; b: string; points: [number, number] }[];
+  over?: {
+    a: string; b: string; points: [number, number];
+    stillToCome?: [number, number];
+  }[];
 }): Clinching {
   // the games already over count as played, as they finished
   const table0 = withGames(input.table, input.over ?? []);
@@ -150,6 +154,24 @@ export function clinching(input: {
   for (const g of games) {
     left[g.a]!++;
     left[g.b]!++;
+  }
+
+  /**
+   * What each team could still add in a game counted as over that is not
+   * finished: the side up sixty with a player still to go. The result
+   * stands, but his points are still to come, and a points tie at the
+   * line can turn on them, so they widen the worst and the best like a
+   * game still to play does.
+   */
+  const stillToCome = new Array<number>(n).fill(0);
+
+  for (const g of input.over ?? []) {
+    const [a, b] = [at.get(g.a), at.get(g.b)];
+
+    if (a !== undefined && b !== undefined && g.stillToCome) {
+      stillToCome[a] = g.stillToCome[0];
+      stillToCome[b] = g.stillToCome[1];
+    }
   }
 
   const baseWins = table0.map((t) => t.wins + t.ties / 2);
@@ -216,7 +238,9 @@ export function clinching(input: {
    */
   const pointsAt = (i: number, atBest: boolean) => {
     for (let j = 0; j < n; j++) {
-      const more = !left[j] || (j === i) !== atBest ? 0 : input.mostAGame * left[j]!;
+      const more = (j === i) !== atBest
+        ? 0
+        : input.mostAGame * left[j]! + stillToCome[j]!;
 
       pf[j] = basePf[j]! + more;
       pa[j] = basePa[j]! + more;

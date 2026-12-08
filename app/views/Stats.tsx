@@ -852,7 +852,8 @@ export function Stats(props: Props) {
    */
   const settledKey = (thisWeekAsItStands ?? [])
     .filter((g) => g.final || (g.started && (g.odds >= 0.999 || g.odds <= 0.001)))
-    .map((g) => `${g.a}|${g.b}|${g.points.join("|")}`).join(";");
+    .map((g) => `${g.a}|${g.b}|${g.points.join("|")}|${(g.stillToCome ?? []).map(Math.round).join("|")}`)
+    .join(";");
   const settledNow = useMemo(() => (thisWeekAsItStands ?? [])
     // as it stands: the side that can no longer lose is the side ahead
     .filter((g) => g.final || (g.started && (g.odds >= 0.999 || g.odds <= 0.001))),

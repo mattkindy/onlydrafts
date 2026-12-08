@@ -1308,6 +1308,11 @@ export interface Standing {
    * the rows of a card add up to the total over them
    */
   toCome: Map<string, number>;
+  /**
+   * The most each side finishes on in any draw, for anyone who needs a
+   * bound on what a game under way can still give rather than its mean
+   */
+  most: [number, number];
 }
 
 /**
@@ -1341,7 +1346,13 @@ export function standingFor(matchup: Matchup, week: WeekPricing): Standing {
       .map((starter) => [starter.key, mean(live.toCome(starter.key))]),
   );
 
-  return { odds: [p, 1 - p], projected: [mean(home), mean(away)], toCome };
+  const most = (totals: number[]) =>
+    totals.reduce((top, total) => Math.max(top, total), -Infinity);
+
+  return {
+    odds: [p, 1 - p], projected: [mean(home), mean(away)], toCome,
+    most: [most(home), most(away)],
+  };
 }
 
 /** how often each side of a matchup wins it from here */
