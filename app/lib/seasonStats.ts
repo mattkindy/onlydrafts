@@ -13,7 +13,9 @@
 
 import type { Matchup, Side } from "./providers.ts";
 import type { Tiebreak } from "./playoffRules.ts";
-import { placeSays, seedTable, type SeedRules, type TableNumbers } from "./tiebreaks.ts";
+import {
+  placeSays, seedTable, tiesAtTheLine, type SeedRules, type TableNumbers, type TieDecider,
+} from "./tiebreaks.ts";
 
 /** the slots a lineup starts, leaving the bench and the reserve out */
 export const startingSlots = (slots: string[] | null) =>
@@ -294,6 +296,25 @@ export interface PlayoffOdds {
   second?: number;
   /** how often it wins the game for third, between the semifinal losers */
   third?: number;
+  /**
+   * Across the seasons played out, how often a tiebreaker put it in the
+   * playoffs and how often one kept it out: it finished level on record
+   * with a team that went the other way. Each simulated table is ranked by
+   * the league's own tiebreakers, so these are the ties the rest of the
+   * season can actually bring, not the ones in today's table.
+   */
+  ties?: TieOdds;
+}
+
+export interface TieOdds {
+  /** share of seasons it got in on a tiebreaker */
+  won: number;
+  /** share of seasons it missed on one */
+  lost: number;
+  /** of those seasons, the share each tiebreaker settled, the commonest first */
+  by: { by: TieDecider; share: number }[];
+  /** the teams it was level with at the line, by share of those seasons, the commonest first */
+  against: { owner: string; share: number }[];
 }
 
 /** one playoff game as it came up across the seasons played out */
@@ -442,6 +463,12 @@ const PLAIN_RULES: SeedRules = {
   seedBy: "wins", ties: ["pf"], divisions: false,
 };
 
+/** a tie the table broke, in words, and every team that was level for it */
+export interface TieSaid {
+  line: string;
+  teams: string[];
+}
+
 /** a game whose score is in, a's points then b's */
 export interface ScoredGame {
   a: string;
@@ -502,7 +529,7 @@ export function standingsNow(input: {
   divisionOf?: Map<string, number>;
   /** each division's name, for saying how a tie in one was broken */
   divisionNames?: Map<number, string>;
-}): { order: string[]; seeds: string[]; winners: string[]; ties: string[] } {
+}): { order: string[]; seeds: string[]; winners: string[]; ties: TieSaid[] } {
   const rules = input.rules ?? PLAIN_RULES;
   const owners = input.table.map((t) => t.owner);
   const n = owners.length;
@@ -545,8 +572,11 @@ export function standingsNow(input: {
     order: names(placed.order),
     seeds: names(placed.seeds),
     winners: names(placed.winners),
-    ties: notes.map((note) => placeSays(
-      note, (i) => owners[i]!, (id) => input.divisionNames?.get(id) ?? `division ${id}`)),
+    ties: notes.map((note) => ({
+      line: placeSays(
+        note, (i) => owners[i]!, (id) => input.divisionNames?.get(id) ?? `division ${id}`),
+      teams: names(note.level),
+    })),
   };
 }
 
@@ -622,6 +652,11 @@ export function playoffOdds(input: {
   const byes = new Array<number>(n).fill(0);
   const seconds = new Array<number>(n).fill(0);
   const thirds = new Array<number>(n).fill(0);
+  // ties at the playoff line: got in on one, missed on one, by what and with whom
+  const tieWon = new Array<number>(n).fill(0);
+  const tieLost = new Array<number>(n).fill(0);
+  const tieBy = owners.map(() => new Map<TieDecider, number>());
+  const tieWith = owners.map(() => new Map<number, number>());
   const me = input.mine !== undefined ? at.get(input.mine) : undefined;
   let wonRuns = 0, wonMade = 0, lostRuns = 0, lostMade = 0;
   const next = seeded(n * 7919 + input.weeks.length * 104729 + draws);
@@ -882,7 +917,16 @@ export function playoffOdds(input: {
     }
 
     // who gets in, and in what order
-    const placed = seedTable(numbers, rules, input.playoffTeams, next);
+    const placed = seedTable(numbers, rules, input.playoffTeams, next, true);
+
+    for (const fate of tiesAtTheLine(placed, primary, division)) {
+      (fate.won ? tieWon : tieLost)[fate.team]!++;
+      tieWith[fate.team]!.set(fate.against, (tieWith[fate.team]!.get(fate.against) ?? 0) + 1);
+
+      if (fate.by) {
+        tieBy[fate.team]!.set(fate.by, (tieBy[fate.team]!.get(fate.by) ?? 0) + 1);
+      }
+    }
 
     inIt.fill(0);
     seeds.length = 0;
@@ -1030,6 +1074,18 @@ export function playoffOdds(input: {
           reach: reached[i]!.map((c) => c / draws),
           second: seconds[i]! / draws,
           ...(rounds >= 2 ? { third: thirds[i]! / draws } : {}),
+        }
+        : {}),
+      ...(tieWon[i]! + tieLost[i]! > 0
+        ? {
+          ties: {
+            won: tieWon[i]! / draws,
+            lost: tieLost[i]! / draws,
+            by: [...tieBy[i]!].sort((x, y) => y[1] - x[1])
+              .map(([by, count]) => ({ by, share: count / (tieWon[i]! + tieLost[i]!) })),
+            against: [...tieWith[i]!].sort((x, y) => y[1] - x[1])
+              .map(([j, count]) => ({ owner: owners[j]!, share: count / (tieWon[i]! + tieLost[i]!) })),
+          },
         }
         : {}),
     })),

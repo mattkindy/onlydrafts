@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import week12 from "../fixtures/standings-2026-week12.json";
-import { standingsNow, withGames, type SeedRow } from "./seasonStats.ts";
+import { playoffOdds, standingsNow, withGames, type SeedRow } from "./seasonStats.ts";
 import type { Tiebreak } from "./playoffRules.ts";
-import { placeSays, seedTable, type SeedRules, type TableNumbers } from "./tiebreaks.ts";
+import { placeSays, seedTable, tiesAtTheLine, type SeedRules, type TableNumbers } from "./tiebreaks.ts";
 
 /**
  * A table from the games that made it: each team's division and points,
@@ -212,7 +212,7 @@ describe("a real league's table", () => {
       divisionNames: new Map([[1, "Nats Park"], [2, "Hot Takes"], [3, "AFC Eastish"]]),
     });
 
-    expect(placed.ties).toEqual([
+    expect(placed.ties.map((t) => t.line)).toEqual([
       "3rd in Nats Park: Kaifeng over AlwaysBrave7, by head-to-head",
       "1st: mballen31 over Sprg, by points for (no game between them)",
       "6th: jakercasado over BradSticks and mattkindy, by a 3-team head-to-head sweep",
@@ -260,5 +260,61 @@ describe("the table with this week's finished games", () => {
 
     expect(a).toMatchObject({ wins: 5, pf: 990, pa: 870, versus: { bo: { won: 1, games: 1 } } });
     expect(b).toMatchObject({ wins: 4, pf: 920, pa: 910, versus: { ann: { won: 1, games: 2 } } });
+  });
+});
+
+describe("the ties that decide who makes it", () => {
+  const fates = (teams: Parameters<typeof tableOf>[0], games: [string, string][], playoffTeams: number) => {
+    const { table, names } = tableOf(teams, games);
+    const placed = seedTable(table, MILDRED, playoffTeams, neverFlip, true);
+
+    return tiesAtTheLine(placed, table.primary, table.division)
+      .map((f) => ({ team: names([f.team])[0], won: f.won, against: names([f.against])[0], by: f.by }));
+  };
+
+  it("finds a wild card settled on points between two divisions", () => {
+    expect(fates([
+      { name: "ann", division: 1, wins: 10 }, { name: "bo", division: 1, wins: 8, pf: 1200 },
+      { name: "cy", division: 2, wins: 10 }, { name: "di", division: 2, wins: 8, pf: 1100 },
+    ], [], 3)).toEqual([
+      { team: "bo", won: true, against: "di", by: "pf" },
+      { team: "di", won: false, against: "bo", by: "pf" },
+    ]);
+  });
+
+  it("leaves out a division winner that was in on its title, whatever its record", () => {
+    // cy wins the second division at 6 wins; eve at 6 in the first is out,
+    // but cy was never in a tie with her
+    expect(fates([
+      { name: "ann", division: 1, wins: 10 }, { name: "bo", division: 1, wins: 9 },
+      { name: "eve", division: 1, wins: 6 },
+      { name: "cy", division: 2, wins: 6 }, { name: "di", division: 2, wins: 3 },
+    ], [], 3)).toEqual([]);
+  });
+
+  it("counts a division title won on head-to-head", () => {
+    expect(fates([
+      { name: "ann", division: 1, wins: 8 }, { name: "bo", division: 1, wins: 9, pf: 2000 },
+      { name: "cy", division: 2, wins: 5 }, { name: "di", division: 2, wins: 3 },
+    ], [["ann", "bo"]], 2)).toEqual([
+      { team: "ann", won: true, against: "bo", by: "h2h" },
+      { team: "bo", won: false, against: "ann", by: "h2h" },
+    ]);
+  });
+
+  it("is counted across the simulated seasons, on final records", () => {
+    // nothing left to play: bo and di finish level and bo has the points
+    const row = (owner: string, wins: number, pf: number): SeedRow =>
+      ({ owner, wins, ties: 0, pf, pa: 0, versus: {} });
+    const run = playoffOdds({
+      table: [row("ann", 10, 900), row("bo", 8, 1200), row("cy", 10, 900), row("di", 8, 1100)],
+      weeks: [], strength: new Map(), playoffTeams: 3, rules: MILDRED,
+      divisionOf: new Map([["ann", 1], ["bo", 1], ["cy", 2], ["di", 2]]), draws: 50,
+    });
+    const of = (owner: string) => run.odds.find((o) => o.owner === owner)!.ties;
+
+    expect(of("bo")).toMatchObject({ won: 1, lost: 0, by: [{ by: "pf", share: 1 }], against: [{ owner: "di" }] });
+    expect(of("di")).toMatchObject({ won: 0, lost: 1 });
+    expect(of("ann")).toBeUndefined();
   });
 });

@@ -342,3 +342,88 @@ export function placeSays(
     `${how.length ? how.join(", then ") : "record"}` +
     `${aside.length ? ` (${aside.join("; ")})` : ""}${waits}`;
 }
+
+/** what a tiebreaker settled */
+export type TieDecider = Tiebreak | "coin" | "division rank";
+
+/** a team whose place in or out of the playoffs a tie settled */
+export interface TieFate {
+  team: number;
+  /** whether it got in on the tie, rather than missing on it */
+  won: boolean;
+  /** a team level with it on record that went the other way */
+  against: number;
+  /** the tiebreaker that put one of the two in and the other out */
+  by: TieDecider | null;
+}
+
+/**
+ * The ties in one finished table that decided who made the playoffs:
+ * each team level on record with a team on the other side of the line.
+ * A division winner in on its title is not in on a tie with a team from
+ * another division, since it was in whatever that team's record; with a
+ * team from its own division it is, the tie having given it the title.
+ * Needs the seeding made with notes.
+ */
+export function tiesAtTheLine(
+  placed: Seeding, primary: ArrayLike<number>, division: (number | null)[],
+): TieFate[] {
+  const n = primary.length;
+  const inIt = new Uint8Array(n);
+  const winner = new Uint8Array(n);
+  const fates: TieFate[] = [];
+
+  placed.seeds.forEach((i) => { inIt[i] = 1; });
+  placed.winners.forEach((i) => { winner[i] = 1; });
+
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      if (j === i || primary[j] !== primary[i] || inIt[j] === inIt[i]) {
+        continue;
+      }
+
+      const above = inIt[i] ? i : j;
+      const below = inIt[i] ? j : i;
+
+      if (winner[above] && division[above] !== division[below]) {
+        continue;
+      }
+
+      fates.push({ team: i, won: Boolean(inIt[i]), against: j, by: decidedBy(placed.notes ?? [], i, j) });
+      break;
+    }
+  }
+
+  return fates;
+}
+
+/** the tiebreaker that first put one of two level teams ahead of the other */
+function decidedBy(notes: PlaceNote[], i: number, j: number): TieDecider | null {
+  for (const note of notes) {
+    if (!note.level.includes(i) || !note.level.includes(j)) {
+      continue;
+    }
+
+    if (note.team !== i && note.team !== j) {
+      // a third team took this place, and the two are level for the next
+      continue;
+    }
+
+    for (const step of note.steps) {
+      if (step.among.includes(i) && step.among.includes(j)
+        && step.kept.includes(i) !== step.kept.includes(j)) {
+        return step.by;
+      }
+    }
+
+    if (note.waiting.includes(i) || note.waiting.includes(j)) {
+      return "division rank";
+    }
+  }
+
+  return null;
+}
+
+/** a tiebreaker as a few words */
+export const deciderSays = (by: TieDecider) =>
+  by === "coin" ? "a coin flip" : by === "division rank" ? "division rank" : STEP_SAYS[by];

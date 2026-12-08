@@ -26,13 +26,15 @@ import {
   chanceAt, chanceOf, luckOf, pairKey, picksSignature, playoffOdds, playoffRounds, scenarioPath,
   standingsNow, withGames,
   TIE, weekOfPair, winShare,
-  type PathOutcome, type PlayoffRun, type ScenarioPath, type Strength, type TeamSeason,
+  type PathOutcome, type PlayoffOdds, type PlayoffRun, type ScenarioPath,
+  type Strength, type TeamSeason,
 } from "../lib/seasonStats.ts";
 import type { SlateRow } from "../lib/slate.ts";
 import { pct } from "./Advice.tsx";
 import { Bracket } from "./Bracket.tsx";
 import { Skeleton } from "./Reading.tsx";
 import { RulesPanel } from "./RulesPanel.tsx";
+import { deciderSays } from "../lib/tiebreaks.ts";
 import { ShareButton } from "./ShareButton.tsx";
 import {
   layoutPlayoffs, layoutSeasonTable, sharePlayoffs, shareSeasonTable,
@@ -416,6 +418,51 @@ function Picker(
  * What is settled and what the coming week can settle: the teams that
  * have clinched or are out, then each team's result that would do it.
  */
+/**
+ * The ties that settle playoff spots across the simulated seasons. Each
+ * season's final table is ranked by the league's tiebreakers, so these are
+ * the ties the rest of the season can bring, on final records.
+ */
+function TiesInSims(props: { odds: PlayoffOdds[]; mine: string; seasons: number }) {
+  const shown = props.odds
+    .filter((o) => o.ties && o.ties.won + o.ties.lost >= 0.005)
+    .sort((x, y) => Number(y.owner === props.mine) - Number(x.owner === props.mine)
+      || (y.ties!.won + y.ties!.lost) - (x.ties!.won + x.ties!.lost));
+
+  if (!shown.length) {
+    return null;
+  }
+
+  return (
+    <div class="tiesnow">
+      <h3 class="wisub">tiebreakers in the simulations</h3>
+      <p class="hint">
+        Each of the {props.seasons.toLocaleString()} simulated seasons ranks its final table by
+        the league's tiebreakers. How often a team's playoff spot came down to one:
+      </p>
+      <ul>
+        {shown.map((o) => {
+          const t = o.ties!;
+          const parts = [
+            t.won >= 0.005 ? `in on a tiebreaker ${pct(t.won)}` : "",
+            t.lost >= 0.005 ? `out on one ${pct(t.lost)}` : "",
+          ].filter(Boolean);
+          const how = t.by.slice(0, 2).map((b) => `${deciderSays(b.by)} ${pct(b.share)}`);
+          const level = t.against.slice(0, 3).map((a) => a.owner);
+
+          return (
+            <li key={o.owner} class={o.owner === props.mine ? "mine" : ""}>
+              <b>{o.owner}</b>: {parts.join(", ")} of seasons
+              {how.length > 0 && <> · settled by {how.join(", ")}</>}
+              {level.length > 0 && <> · level with {level.join(", ")}</>}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function Clinches({ clinches, mine }: { clinches: Clinching; mine: string }) {
   const settled = (pick: (t: TeamClinch) => Standing | undefined, standing: Standing) =>
     clinches.teams.filter((t) => pick(t) === standing).map((t) => t.owner);
@@ -905,16 +952,9 @@ export function Stats(props: Props) {
           <p class="hint onote" title={HOW_ODDS_WORK_IN_FULL}>
             {SEASONS.toLocaleString()} simulated seasons. {HOW_ODDS_WORK}
           </p>
-          {/* how each tie in the table as it stands was broken, by the
-              league's own tiebreakers, where any had to be */}
-          {now && now.ties.length > 0 && (
-            <div class="tiesnow">
-              <h3 class="wisub">tiebreakers as it stands</h3>
-              <ul>
-                {now.ties.map((line) => <li key={line}>{line}</li>)}
-              </ul>
-            </div>
-          )}
+          {/* the ties that settled playoff spots in the simulated seasons,
+              on their final records, picks included */}
+          <TiesInSims odds={run.odds} mine={league.team} seasons={SEASONS} />
           {clinches?.worked && <Clinches clinches={clinches} mine={league.team} />}
           </div>
 
