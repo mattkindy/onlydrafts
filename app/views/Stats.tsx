@@ -39,6 +39,7 @@ import { ShareButton } from "./ShareButton.tsx";
 import {
   layoutPlayoffs, layoutSeasonTable, sharePlayoffs, shareSeasonTable,
 } from "../lib/shareStats.ts";
+import { SeasonCharts } from "./OverTime.tsx";
 import { ordinal, recordSays } from "./Standings.tsx";
 import { asItStands, whatIfSays, WhatIfTrades, type WhatIfState } from "./WhatIf.tsx";
 import {
@@ -792,7 +793,7 @@ export function Stats(props: Props) {
     const on = e.target as HTMLElement | null;
     const touch = e.touches[0];
 
-    swipe.current = touch && !on?.closest(".scroll, input, .picker, .wrows")
+    swipe.current = touch && !on?.closest(".scroll, input, .picker, .wrows, .otpick, .otlines")
       ? { x: touch.clientX, y: touch.clientY }
       : null;
   };
@@ -1448,6 +1449,23 @@ export function Stats(props: Props) {
           />
         </>
       )}
+
+      {/* every team's season a week at a time, as things stand: the
+          what-if changes where the season goes, not where it has been */}
+      <SeasonCharts
+        league={league}
+        weeks={weeks}
+        played={played}
+        coming={coming}
+        lastRegular={lastRegular}
+        strength={standing.strength}
+        weekly={standing.weekly}
+        rules={rules}
+        divisionOf={divisionOf}
+        order={placed.map((t) => t.owner)}
+        today={baseline?.odds ?? null}
+        underWay={(thisWeekAsItStands ?? []).some((g) => g.started)}
+      />
 
       {season.length > 0 && (
         <>

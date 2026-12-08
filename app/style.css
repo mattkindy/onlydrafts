@@ -1758,6 +1758,35 @@
     background: color-mix(in srgb, var(--muted) 55%, var(--chip)); }
   .pkey .kline.median { background: repeating-linear-gradient(90deg,
     var(--muted) 0 4px, transparent 4px 7px); }
+  /*
+   * Every team's season week by week: the rest in grey, faint enough to
+   * read as the field, and the team followed in green over them, named
+   * at the end of its line. The name wears a ring of the page so the
+   * grey lines it crosses do not cut through it.
+   */
+  .overtime { margin-bottom: var(--s5); }
+  .overtime h2 { margin-bottom: 0; }
+  .overtime > .hint { margin: var(--s1) 0 var(--s2); }
+  .overtime .otpick { margin-bottom: var(--s1); }
+  .ottitle { margin: var(--s4) 0 0; font-size: var(--t3); font-weight: 700; color: var(--ink); }
+  .ottitle + .hint { margin: 2px 0 var(--s2); }
+  .otchart svg { width: 100%; height: auto; display: block; overflow: visible;
+    touch-action: pan-y; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+  .otchart svg:focus { outline: none; }
+  .otchart svg:focus-visible { outline: 2px solid var(--go); outline-offset: 4px; border-radius: 4px; }
+  .otline { fill: none; stroke: var(--faint); stroke-opacity: .45; stroke-width: 1.25;
+    stroke-linejoin: round; stroke-linecap: round; }
+  .otline.on { stroke: var(--go); stroke-opacity: 1; stroke-width: 2; }
+  .otdot { fill: var(--go); stroke: var(--bg); stroke-width: 2; }
+  .otcross { stroke: var(--faint); stroke-width: 1; stroke-opacity: .6; }
+  .otcap { fill: var(--faint); font-size: 10px; }
+  .otname { fill: var(--ink); font-size: 10px; font-weight: 700; paint-order: stroke;
+    stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+  .paxis.on { fill: var(--ink); font-weight: 700; }
+  .otwait { display: grid; place-items: center; margin: 0; width: 100%;
+    color: var(--faint); font-size: var(--t2); text-align: center;
+    border: 1px dashed var(--edge); border-radius: 8px; padding: var(--s4); }
+
   /* what the what-if comes to, above its chart */
   .whatnow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s2);
     margin: 0 0 var(--s2); font-size: var(--t2); color: var(--muted);
