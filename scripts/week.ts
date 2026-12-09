@@ -83,6 +83,13 @@ async function main(): Promise<void> {
       args: ["--season", String(season)],
     },
     { what: "the site", script: "buildSite.ts", args: ["--season", String(season), ...rest] },
+    {
+      // the coming week's column of each player's projected finish, read
+      // off the board the build just wrote; it warns rather than fails
+      what: "each player's projected finish",
+      script: "backfillFinish.ts",
+      args: ["--season", String(season), "--coming"],
+    },
   ];
 
   const started = Date.now();

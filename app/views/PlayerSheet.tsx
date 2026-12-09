@@ -10,6 +10,8 @@ import { Fragment } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { SEASON_WEEKS } from "../lib/availability.ts";
+import { loadFinish } from "../lib/data.ts";
+import { finishSays, roomOf, type FinishFile } from "../lib/finishOverTime.ts";
 import type { Pays, Player } from "../lib/scoring.ts";
 import { asRound } from "../lib/picks.ts";
 import { claimWords, reasonWords, roleWords } from "../lib/sleeperWords.ts";
@@ -58,6 +60,8 @@ interface Props {
   field?: Field;
   /** the league's name, whose scoring the card's picture says it is in */
   league?: string | undefined;
+  /** the board's season, for his projected finish week by week */
+  season?: number;
   onClose: () => void;
 }
 
@@ -826,6 +830,121 @@ function SeasonPath({ rows, position }: { rows: WeekRow[]; position: string }) {
   );
 }
 
+/** his projected finish in the weeks the file has one, in this league's room */
+function useFinish(season: number | undefined, key: string, pays: Pays) {
+  const [file, setFile] = useState<FinishFile | null>(null);
+
+  useEffect(() => {
+    if (!season) {
+      return;
+    }
+
+    let live = true;
+
+    loadFinish(season).then((got) => live && setFile(got));
+
+    return () => {
+      live = false;
+    };
+  }, [season]);
+
+  const line = file?.rooms[roomOf(pays)]?.[key];
+
+  if (!file || !line) {
+    return [];
+  }
+
+  return file.weeks.flatMap((week, i) => {
+    const rank = line.rank[i];
+    const points = line.points[i];
+
+    return rank != null && points != null ? [{ week, rank, points }] : [];
+  });
+}
+
+/** the finish figure's frame, in the units its viewBox draws in */
+const FIN_H = 132;
+const FIN_LEFT = 34;
+
+/** the lowest finish the figure reaches down to: a round number past his worst */
+function finishFloor(worst: number): number {
+  const step = worst > 24 ? 12 : 6;
+
+  return Math.max(12, Math.ceil(worst / step) * step);
+}
+
+/**
+ * Where his season was projected to finish at his position before each
+ * week: his total so far plus what the rest of the season was expected to
+ * add, ranked against everybody at his position. The best finish is at
+ * the top. A tap on a week says its finish and points.
+ */
+function FinishPath({ points, position }: {
+  points: { week: number; rank: number; points: number }[];
+  position: string;
+}) {
+  const [pick, setPick] = useState<number | null>(null);
+
+  if (points.length < 2) {
+    return null;
+  }
+
+  const first = points[0]!.week;
+  const last = points[points.length - 1]!.week;
+  const span = Math.max(1, last - first);
+  const plot = PATH_W - FIN_LEFT - PATH_RIGHT;
+  const gap = plot / span;
+  const floor = finishFloor(Math.max(...points.map((p) => p.rank)));
+  const base = FIN_H - PATH_BOTTOM;
+  const x = (w: number) => FIN_LEFT + (w - first) * gap;
+  const y = (rank: number) => PATH_TOP + ((rank - 1) / (floor - 1)) * (base - PATH_TOP);
+  const shown = points.find((p) => p.week === pick) ?? points[points.length - 1]!;
+  const start = points[0]!;
+  const says = `Before week ${shown.week}: ${finishSays(position, shown.rank)}, ` +
+    `${shown.points} points projected for the season.` +
+    (shown === start ? "" : ` Before week ${start.week}: ${finishSays(position, start.rank)}.`);
+  const labelEvery = span > 13 ? 2 : 1;
+  const ticks = [1, Math.round((floor + 1) / 2), floor];
+
+  return (
+    <>
+      <h2>projected finish</h2>
+      <p class="hint">Where his projected season total ranked at his position before each week.</p>
+      <svg
+        class="spath fpath" viewBox={`0 0 ${PATH_W} ${FIN_H}`} role="img"
+        aria-label={`His projected finish at his position before each week. ${says}`}
+      >
+        {ticks.map((rank) => (
+          <g key={rank}>
+            <line class="sgrid" x1={FIN_LEFT} x2={PATH_W - PATH_RIGHT} y1={y(rank)} y2={y(rank)} />
+            <text class="wlab" x={FIN_LEFT - 4} y={y(rank) + 3.5} text-anchor="end">
+              {finishSays(position, rank)}
+            </text>
+          </g>
+        ))}
+        {pick !== null && (
+          <rect class="spick" x={x(shown.week) - gap / 2} y={PATH_TOP} width={gap} height={base - PATH_TOP} rx={3} />
+        )}
+        <path class="sgot" d={"M" + points.map((p) => `${x(p.week).toFixed(1)},${y(p.rank).toFixed(1)}`).join("L")} />
+        {points.map((p) => (
+          <circle key={p.week} class={"sdot" + (p.week === shown.week ? " on" : "")}
+            cx={x(p.week)} cy={y(p.rank)} r={p.week === shown.week ? 4.5 : 3} />
+        ))}
+        {points.filter((p) => (p.week - first) % labelEvery === 0 || p.week === last).map((p) => (
+          <text key={"x" + p.week} class={"wlab" + (p.week === shown.week ? " son" : "")}
+            x={x(p.week)} y={FIN_H - 3} text-anchor="middle">{p.week}</text>
+        ))}
+        {points.map((p) => (
+          <rect key={"h" + p.week} class="whit" x={x(p.week) - gap / 2} y={0}
+            width={gap} height={base}
+            onClick={() => setPick((was) => (was === p.week ? null : p.week))} />
+        ))}
+      </svg>
+      <p class="wsays" aria-live="polite">{says}</p>
+    </>
+  );
+}
+
 /** what the season so far adds up to: his points, per game, and the games */
 function SoFar({ rows }: { rows: WeekRow[] }) {
   const scored = rows.filter((r) => r.got !== null);
@@ -954,6 +1073,7 @@ export function PlayerSheet(props: Props) {
   const on = panes.includes(pane) ? pane : panes[0]!;
 
   const sheet = useSheet(props.onClose);
+  const finish = useFinish(props.season, p.key, pays);
 
   return (
     <div id="overlay" class="open" onClick={props.onClose}>
@@ -1016,6 +1136,7 @@ export function PlayerSheet(props: Props) {
             <>
               <SoFar rows={played} />
               <SeasonPath rows={played} position={p.position} />
+              <FinishPath points={finish} position={p.position} />
               <PlayedWeeks rows={played} position={p.position} />
             </>
           )}

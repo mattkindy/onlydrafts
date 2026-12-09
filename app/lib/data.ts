@@ -6,6 +6,7 @@
  * knows the file's field names.
  */
 
+import type { FinishFile } from "./finishOverTime.ts";
 import type { Player, Sleeper } from "./scoring.ts";
 
 export interface Meta {
@@ -113,4 +114,24 @@ export async function loadBoard(season: number): Promise<Board> {
     schedule: said.schedule ?? null,
     perCatch: said.scoredBy?.receptions ?? BOARD_PER_CATCH,
   };
+}
+
+const finishes = new Map<number, Promise<FinishFile | null>>();
+
+/**
+ * Each player's projected finish week by week, read once a season and
+ * only when a card asks for it, since most visits never open one. A
+ * season with no file says nothing rather than failing the card.
+ */
+export function loadFinish(season: number): Promise<FinishFile | null> {
+  let got = finishes.get(season);
+
+  if (!got) {
+    got = fetch(`data/finish-${season}.json${fresh()}`)
+      .then((r) => (r.ok ? r.json() as Promise<FinishFile> : null))
+      .catch(() => null);
+    finishes.set(season, got);
+  }
+
+  return got;
 }

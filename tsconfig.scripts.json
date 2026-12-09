@@ -9,6 +9,7 @@
   },
   "include": [
     "scripts/blowoutProbe.ts",
+    "scripts/backfillFinish.ts",
     "scripts/weekBandsEval.ts",
     "scripts/weekMiddleEval.ts",
     "scripts/buildSimTables.ts",
