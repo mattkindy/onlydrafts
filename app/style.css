@@ -803,6 +803,11 @@
   /* your own team, so it can be found without counting rows */
   table.rating tr.on td { background: var(--chip); color: var(--ink); }
   table.rating tr.on td:nth-child(2) { font-weight: 600; }
+  /* a second line under a cell's figure: who a team's best players are,
+     or what a number is measured against */
+  table.rating td .sub { display: block; margin-top: 2px; color: var(--muted);
+    font-size: var(--t1); font-weight: 400; }
+  table.rating th.num, table.rating td.num { text-align: right; }
 
   /* one week's board. Floor to ceiling is drawn small enough to sit in
      a cell, since the number beside it is the one being read. */

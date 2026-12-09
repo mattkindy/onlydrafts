@@ -8,6 +8,7 @@ import {
 import {
   roomFor, sharePicks, shareTeams, type TeamShare, type Took,
 } from "../lib/draftShare.ts";
+import { draftOutcomes, playersAt, type PickOutcome } from "../lib/draftOutcome.ts";
 import { asRound } from "../lib/picks.ts";
 import type { Pick } from "./Draft.tsx";
 import { useMemo } from "preact/hooks";
@@ -33,6 +34,18 @@ function signed(share: number, places = 1): string {
   return share > 0 ? `+${text}` : text;
 }
 
+/** a team's name, with its best three players under it in small print */
+function TeamCell({ owner, starters }: { owner: string; starters: { p: Player }[] }) {
+  return (
+    <td>
+      {owner}
+      {starters.length > 0 && (
+        <span class="sub">{starters.slice(0, 3).map((s) => s.p.name).join(", ")}</span>
+      )}
+    </td>
+  );
+}
+
 function TeamRow(
   { team, at, grade, mine, starters }:
   {
@@ -43,13 +56,10 @@ function TeamRow(
   return (
     <tr class={mine ? "on" : ""}>
       <td>{at}</td>
-      <td>{team.owner}</td>
+      <TeamCell owner={team.owner} starters={starters} />
       <td>{grade}</td>
-      <td>{signed(team.over)}</td>
-      <td>{pct(team.wins)}</td>
-      <td>{pct(team.expected)}</td>
-      <td>{team.picks}</td>
-      <td>{starters.slice(0, 3).map((s) => s.p.name).join(", ")}</td>
+      <td class="num">{pct(team.wins)}</td>
+      <td class="num">{pct(team.expected)}</td>
     </tr>
   );
 }
@@ -64,13 +74,81 @@ function NowTeamRow(
   return (
     <tr class={mine ? "on" : ""}>
       <td>{at}</td>
-      <td>{team.owner}</td>
+      <TeamCell owner={team.owner} starters={starters} />
       <td>{grade}</td>
-      <td>{pct(team.wins)}</td>
-      <td>{signed(sinceDraft, 0)}</td>
-      <td>{team.picks}</td>
-      <td>{starters.slice(0, 3).map((s) => s.p.name).join(", ")}</td>
+      <td class="num">{pct(team.wins)}</td>
+      <td class="num">{signed(sinceDraft, 0)}%</td>
     </tr>
+  );
+}
+
+/** a points total said whole, with its sign when it is a difference */
+const pointsSays = (n: number, sign = false) =>
+  (sign && Math.round(n) > 0 ? "+" : Math.round(n) < 0 ? "−" : "") + Math.abs(Math.round(n));
+
+/** one pick against its spot: "Zay Flowers (5.03) scored 146, 40 more than the receivers drafted nearest to him" */
+function pickSays(t: PickOutcome, size: number): string {
+  const by = Math.round(t.scored - t.par);
+  const than = by >= 0 ? `${by} more than` : `${-by} fewer than`;
+
+  return `${t.p.name} (${asRound(t.at, size)}) scored ${Math.round(t.scored)}, ` +
+    `${than} the ${playersAt(t.p.position)} drafted nearest to him`;
+}
+
+/**
+ * What each team's picks have scored this season against what players
+ * drafted around the same spots scored, graded on the difference per
+ * pick, with your own best and worst pick said in full.
+ */
+function TurnedOut({ outcomes, league }: {
+  outcomes: ReturnType<typeof draftOutcomes>;
+  league: League;
+}) {
+  const grades = gradesFor(outcomes.map((t) => ({
+    owner: t.owner, perPick: t.over / Math.max(1, t.picks.length),
+  })));
+  const mine = outcomes.find((t) => t.owner === league.team);
+
+  return (
+    <>
+      <h2>how the picks turned out</h2>
+      <p class="hint">
+        Points each team's picks have scored this season, against the players at the
+        same position drafted nearest to each pick. Kickers and defences are left out.
+      </p>
+      <table class="rating outcome">
+        <thead>
+          <tr>
+            <th>#</th><th>team</th><th>grade</th><th class="num">points</th>
+            <th class="num">vs similar picks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {outcomes.map((t, i) => (
+            <tr key={t.owner} class={t.owner === league.team ? "on" : ""}>
+              <td>{i + 1}</td>
+              <td>
+                {t.owner}
+                {t.best && (
+                  <span class="sub">
+                    best: {t.best.p.name} {pointsSays(t.best.scored - t.best.par, true)}
+                  </span>
+                )}
+              </td>
+              <td>{grades.get(t.owner) ?? "C"}</td>
+              <td class="num">{pointsSays(t.scored)}</td>
+              <td class="num">{pointsSays(t.over, true)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {mine?.best && (
+        <p class="hint">
+          Your best pick: {pickSays(mine.best, league.size)}.
+          {mine.worst && <> Your worst: {pickSays(mine.worst, league.size)}.</>}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -131,7 +209,7 @@ export function DraftRating(props: Props) {
    * replayed draft come to about half a second, which is fine on
    * opening the page and not on every keystroke elsewhere.
    */
-  const { rated, picks, nowRated, sinceDraft } = useMemo(() => {
+  const { rated, picks, nowRated, sinceDraft, outcomes } = useMemo(() => {
     const room = roomFor(board, league.slots, league.size, WEEKS_DRAWN);
     const everyPick = [...drafted.values()].flat();
     const rated = shareTeams(teams, board, league.slots, room);
@@ -166,6 +244,7 @@ export function DraftRating(props: Props) {
       picks: sharePicks(mine, everyPick, board, league.slots, room),
       nowRated,
       sinceDraft,
+      outcomes: drafted.size > 0 ? draftOutcomes(teams, board, league.pays ?? {}) : [],
     };
   }, [board, league, props.made]);
   const grades = gradesFor(rated.map((t) => ({ owner: t.owner, perPick: t.over })));
@@ -194,14 +273,17 @@ export function DraftRating(props: Props) {
 
   return (
     <>
-      {drafted.size === 0 && <p class="hint">graded on rosters: no pick-by-pick record</p>}
+      {drafted.size === 0 && <p class="hint">Graded on rosters: this league has no record of each pick.</p>}
 
+      <p class="hint">
+        How often the roster each team drafted wins a week against a typical team.
+        Expected is what rosters from the same draft slots usually win.
+      </p>
       <table class="rating">
         <thead>
           <tr>
-            <th>#</th><th>team</th><th>grade</th><th>per pick</th>
-            <th>win %</th><th>expected</th><th>picks</th>
-            <th>best three</th>
+            <th>#</th><th>team</th><th>grade</th><th class="num">win %</th>
+            <th class="num">expected</th>
           </tr>
         </thead>
         <tbody>
@@ -234,12 +316,15 @@ export function DraftRating(props: Props) {
         <>
           <h2>rosters today</h2>
 
+          <p class="hint">
+            The same for the rosters as they stand today, and how far each win % has
+            moved since the draft.
+          </p>
           <table class="rating">
             <thead>
               <tr>
-                <th>#</th><th>team</th><th>grade</th>
-                <th>win % now</th><th>since the draft</th>
-                <th>players</th><th>best three</th>
+                <th>#</th><th>team</th><th>grade</th><th class="num">win %</th>
+                <th class="num">since the draft</th>
               </tr>
             </thead>
             <tbody>
@@ -259,6 +344,7 @@ export function DraftRating(props: Props) {
         </>
       )}
 
+      {outcomes.length > 0 && <TurnedOut outcomes={outcomes} league={league} />}
     </>
   );
 }
