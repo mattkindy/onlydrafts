@@ -85,13 +85,57 @@ describe("the bracket picture", () => {
     expect(picture.footer).toBe("onlydrafts · 5,000 seasons simulated");
   });
 
-  it("draws the first round as the table seeds it today, byes and all", () => {
-    const first = of(picture.items, "first");
+  it("draws the bracket as the seeds fill it, every favourite going through", () => {
+    const cards = of(picture.items, "card");
 
     expect(said).toContain("if the season ended today");
-    expect(first.map((g) => [g.high.name, g.low?.name ?? null]))
-      .toEqual([["ann", null], ["bo", null], ["cy", "me"], ["di", "ed"]]);
-    expect(said).toContain("sits out round one");
+    // a bye is not a game, so the top two first appear in the semifinals
+    expect(cards.map((c) => c.teams.map((t) => t.name))).toEqual([
+      ["di", "ed"], ["cy", "me"], ["ann", "ed"], ["bo", "cy"], ["ann", "bo"],
+    ]);
+    expect(cards.map((c) => c.round)).toEqual(["wild card", "wild card", "semis", "semis", "final"]);
+    expect(cards[0]!.teams.map((t) => [t.seed, t.says, t.won])).toEqual([
+      ["4", "45%", false], ["5", "55%", true],
+    ]);
+    expect(cards[1]!.comes).toBe("40% of seasons");
+    // two who never met in the seasons played out: the higher seed goes on
+    expect(cards[2]!.teams.map((t) => t.says)).toEqual(["–", "–"]);
+  });
+
+  it("ends with the champion and how often that team wins it all", () => {
+    expect(of(picture.items, "champ")).toMatchObject([
+      { name: "ann", says: "wins the title in 35% of seasons", mine: false },
+    ]);
+  });
+
+  it("sits each game over the ones that feed it, the final across both", () => {
+    const cards = of(picture.items, "card");
+    const middle = (c: (typeof cards)[number]) => c.x + c.w / 2;
+
+    expect(middle(cards[2]!)).toBeCloseTo(middle(cards[0]!));
+    expect(middle(cards[3]!)).toBeCloseTo(middle(cards[1]!));
+    expect(middle(cards[4]!)).toBeCloseTo(picture.width / 2);
+    expect(cards[0]!.y).toBe(cards[1]!.y);
+    expect(cards[0]!.x + cards[0]!.w).toBeLessThan(cards[1]!.x);
+  });
+
+  it("lights the lines along your team's way through, and only those", () => {
+    expect(of(picture.items, "link").filter((l) => l.lit)).toEqual([]);
+
+    // cy wins the wild card game and loses the semifinal to bo
+    const cys = layoutBracket({ ...INPUT, mine: "cy" });
+    const lit = of(cys.items, "link").filter((l) => l.lit);
+    const semi = of(cys.items, "card")[3]!;
+
+    expect(lit).toHaveLength(2);
+    expect(lit.at(-1)!.points.at(-1)![1]).toBe(semi.y);
+  });
+
+  it("names the teams with a chance that the seeds today leave out", () => {
+    const words = bracketText(layoutBracket({ ...INPUT, seeds: SEEDS })).join(" ");
+
+    expect(words).toContain("Also with a chance to make it: me 40%.");
+    expect(said.join(" ")).not.toContain("Also with a chance");
   });
 
   it("says how the bracket runs, the byes and the reseeding", () => {
@@ -99,14 +143,11 @@ describe("the bracket picture", () => {
     expect(said).toContain("Reseeded after each round: the best seed left plays the worst.");
   });
 
-  it("joins no games on a reseeded bracket, and joins each two on a fixed one", () => {
-    expect(of(picture.items, "join")).toEqual([]);
-
+  it("draws a fixed bracket in bracket order", () => {
     const fixed = layoutBracket({ ...INPUT, reseed: false });
-    const tops = of(fixed.items, "first").map((g) => g.y);
 
-    expect(of(fixed.items, "join").map((j) => [j.y - 28, j.to - 28]))
-      .toEqual([[tops[0], tops[1]], [tops[2], tops[3]]]);
+    expect(of(fixed.items, "card").map((c) => c.teams.map((t) => t.name)).slice(0, 2))
+      .toEqual([["di", "ed"], ["cy", "me"]]);
     expect(bracketText(fixed).join(" ")).toContain("winners of two joined games meet next");
   });
 
@@ -114,10 +155,11 @@ describe("the bracket picture", () => {
     expect(bracketText(layoutBracket({ ...INPUT, final: true }))).toContain("the seeds");
   });
 
-  it("leaves the first round out where the table is not known", () => {
+  it("draws no bracket where the table is not known", () => {
     const blind = layoutBracket({ ...INPUT, seeds: undefined });
 
-    expect(of(blind.items, "first")).toEqual([]);
+    expect(of(blind.items, "card")).toEqual([]);
+    expect(of(blind.items, "champ")).toEqual([]);
     expect(bracketText(blind).join(" ")).toContain("6 teams make it");
   });
 
@@ -154,10 +196,12 @@ describe("the bracket picture", () => {
     expect(words).toContain("Top 3: finishing first, second or third.");
   });
 
-  it("lists the likeliest first-round games, how often each comes up and who is favoured", () => {
-    const games = of(picture.items, "game");
+  it("lists the likeliest first-round games in place of a bracket it cannot draw", () => {
+    const blind = layoutBracket({ ...INPUT, seeds: undefined });
+    const games = of(blind.items, "game");
 
-    expect(said).toContain("most likely wild card games");
+    expect(of(picture.items, "game")).toEqual([]);
+    expect(bracketText(blind)).toContain("most likely wild card games");
     expect(games.map((g) => [g.teams, g.share, g.edge])).toEqual([
       ["cy v me", "40%", "cy wins it 70% of the time"],
       ["cy v di", "50%", "cy wins it 60% of the time"],
@@ -166,9 +210,11 @@ describe("the bracket picture", () => {
   });
 
   it("marks your team wherever it is", () => {
+    const blind = layoutBracket({ ...INPUT, seeds: undefined });
+
     expect(of(picture.items, "reach").filter((r) => r.mine).map((r) => r.name)).toEqual(["me"]);
-    expect(of(picture.items, "first").filter((g) => g.mine).map((g) => g.high.name)).toEqual(["cy"]);
-    expect(of(picture.items, "game").filter((g) => g.mine).map((g) => g.teams)).toEqual(["cy v me"]);
+    expect(of(picture.items, "card").filter((c) => c.mine).map((c) => c.teams[0]!.name)).toEqual(["cy"]);
+    expect(of(blind.items, "game").filter((g) => g.mine).map((g) => g.teams)).toEqual(["cy v me"]);
   });
 
   it("tags a what-if as one", () => {
@@ -177,11 +223,17 @@ describe("the bracket picture", () => {
   });
 
   it("goes down the picture without two things in the same place", () => {
-    const ys = picture.items.filter((i) => i.kind !== "join").map((i) => i.y);
+    // the cards of one round share a line, so a row counts once
+    const ys = [...new Set(picture.items.filter((i) => i.kind !== "link").map((i) => i.y))];
 
     expect([...ys].sort((a, b) => a - b)).toEqual(ys);
-    expect(new Set(ys).size).toBe(ys.length);
     expect(picture.height).toBeGreaterThan(ys.at(-1)! + 76);
+
+    const champ = of(picture.items, "champ")[0]!;
+    const after = picture.items.filter((i) => i.kind === "label" && i.y > champ.y);
+
+    expect(after.length).toBeGreaterThan(0);
+    expect(after[0]!.y).toBeGreaterThanOrEqual(champ.y + 128);
   });
 
   it("leaves the names room before the first column, and the columns room between them", () => {

@@ -267,3 +267,24 @@ export function placeBracket(final: AheadGame): { width: number; rows: PlacedGam
 
   return { width: widthOf(final), rows };
 }
+
+/**
+ * How often a game comes up, said so it reads on its own, in whole
+ * percents so it fits beside the round's name on a phone. It never says
+ * 100% for a game that sometimes does not happen, nor 0% for one that does.
+ */
+export function comesUp(share: number): string {
+  if (share >= 0.9995) {
+    return "every season";
+  }
+
+  if (share < 0.005) {
+    return share < 0.0005 ? "almost never" : "<1% of seasons";
+  }
+
+  return `${Math.min(99, Math.round(100 * share))}% of seasons`;
+}
+
+/** a round's name short enough to share a card's top line with how often the game comes up */
+export const shortRound = (name: string) =>
+  name.replace("quarterfinal", "quarters").replace("semifinal", "semis");

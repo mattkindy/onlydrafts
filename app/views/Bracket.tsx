@@ -16,8 +16,8 @@
 
 import { useState } from "preact/hooks";
 import {
-  bracketAhead, bracketField, likelyGames, placeBracket, roundName, shareCell as cell,
-  usualSeed, GAME_FLOOR, type AheadGame, type PlacedGame,
+  bracketAhead, bracketField, comesUp, likelyGames, placeBracket, roundName, shareCell as cell,
+  shortRound, usualSeed, GAME_FLOOR, type AheadGame, type PlacedGame,
 } from "../lib/bracket.ts";
 import type { BracketGame, PlayoffOdds } from "../lib/seasonStats.ts";
 import { pct, pctPair } from "./Advice.tsx";
@@ -29,26 +29,7 @@ export { roundName };
 /** the likeliest opponents a round gets a line for, so the list stays short */
 const SHOWN_OPPONENTS = 2;
 
-/**
- * How often a game comes up, said so it reads on its own, in whole
- * percents so it fits beside the round's name on a phone. It never says
- * 100% for a game that sometimes does not happen, nor 0% for one that does.
- */
-export function comesUp(share: number): string {
-  if (share >= 0.9995) {
-    return "every season";
-  }
-
-  if (share < 0.005) {
-    return share < 0.0005 ? "almost never" : "<1% of seasons";
-  }
-
-  return `${Math.min(99, Math.round(100 * share))}% of seasons`;
-}
-
-/** a round's name short enough to share a card's top line with how often the game comes up */
-const shortRound = (name: string) =>
-  name.replace("quarterfinal", "quarters").replace("semifinal", "semis");
+export { comesUp };
 
 /** one game: the round, how often it comes up, and both sides' chances */
 function GameCard({ g, rounds, byes, picked, onPick }: {

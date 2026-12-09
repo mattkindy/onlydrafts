@@ -1,13 +1,9 @@
 /**
- * The bracket as pictures for the league chat: the first round as the
- * table seeds it today, how far each team goes, and the games each round
- * is likeliest to bring.
- *
- * The page lists the likeliest games of every round under the bracket,
- * and in one picture all of them made it too tall to read on a phone, so
- * the bracket carries the first round's and the games get a picture of
- * their own. Both read the same helpers as the page, so a figure in the
- * chat is the figure on the screen.
+ * The bracket as pictures for the league chat: the bracket drawn as the
+ * page draws it, today's seeds with every favourite going through, then
+ * how far each team goes, and a second picture of the games each round
+ * is likeliest to bring. Both read the same helpers as the page, so a
+ * figure in the chat is the figure on the screen.
  *
  * As with the other share pictures, the words and where each line goes
  * are worked out here without a canvas, so a test can read them, and
@@ -15,13 +11,13 @@
  */
 
 import {
-  bracketField, firstRound, likelyGames, roundName, shareCell, usualSeed,
-  type Seeded,
+  bracketAhead, bracketField, comesUp, likelyGames, placeBracket, roundName, shareCell,
+  shortRound, usualSeed, type AheadGame,
 } from "./bracket.ts";
 import { pct } from "./pctPair.ts";
 import type { BracketGame, PlayoffOdds } from "./seasonStats.ts";
 import {
-  FONT, fitted, FOOT, HEAD, PAD, paintLabel, paintMine, SHADES, sharePicture,
+  FONT, fitted, FOOT, HEAD, PAD, paintLabel, paintMine, pctPairText, roundRect, SHADES, sharePicture,
   SITE, subtitleFor, WIDTH, wrapWords, type Picture,
 } from "./shareImage.ts";
 
@@ -29,8 +25,16 @@ import {
 const LABEL = 44;
 /** one line of a note */
 const NOTE = 32;
-/** one first-round game */
-const SEEDED = 64;
+/** a game's card: the round and how often it comes up, then a line a team */
+const CAPTION = 42;
+const TEAM = 52;
+const CARD = CAPTION + 2 * TEAM + 10;
+/** the lines from one round's games down to the next */
+const LINK = 64;
+/** the champion's card */
+const CHAMP = 128;
+/** the widest a card gets, so a final across the picture still reads as a card */
+const CARD_MOST = 600;
 /** a team's row or a game's, two lines tall */
 const ROW = 76;
 /** between sections */
@@ -41,9 +45,14 @@ const NOTE_FITS = 82;
 const LEFT = PAD + 24;
 const RIGHT = WIDTH - PAD - 24;
 
-export interface SeedText {
+/** a team on a game's card */
+export interface CardTeam {
   seed: string;
   name: string;
+  /** its chance to win this game, when the two meet */
+  says: string;
+  /** the favourite, who goes on */
+  won: boolean;
   mine: boolean;
 }
 
@@ -52,10 +61,15 @@ export type BracketItem =
   /** a heading in small capitals, with the columns' heads at the right */
   | { kind: "label"; y: number; text: string; heads: { text: string; x: number }[] }
   | { kind: "note"; y: number; text: string }
-  /** a first-round game as the table seeds it, or a top seed's bye */
-  | { kind: "first"; y: number; high: SeedText; low: SeedText | null; mine: boolean }
-  /** on a fixed bracket, the line joining two games whose winners meet next */
-  | { kind: "join"; y: number; to: number }
+  /** one game of the bracket, its round and how often it comes up over it */
+  | {
+    kind: "card"; y: number; x: number; w: number; round: string; comes: string;
+    teams: CardTeam[]; mine: boolean;
+  }
+  /** a line from a game down to the next, lit along your team's way through */
+  | { kind: "link"; y: number; points: [number, number][]; lit: boolean }
+  /** whoever the bracket ends with, and how often that team wins it all */
+  | { kind: "champ"; y: number; x: number; w: number; name: string; says: string; mine: boolean }
   /** how far one team goes, a column a round */
   | { kind: "reach"; y: number; name: string; seed: string; cells: string[]; mine: boolean }
   /** one of a round's likeliest games */
@@ -124,11 +138,20 @@ function gameItem(g: BracketGame, y: number, mine: string): BracketItem {
   };
 }
 
+/** a team as a card shows it, with its chance in the game it is in */
+function cardTeam(team: AheadGame["high"], says: string, g: AheadGame, mine: string): CardTeam {
+  return {
+    seed: String(team.seed), name: team.owner, says,
+    won: team.owner === g.winner.owner, mine: team.owner === mine,
+  };
+}
+
 /**
- * The bracket: the first round as the table seeds it today, then every
- * team with a chance and how far it gets, a column a round, then the
- * likeliest first-round games. A team with a bye counts as reaching the
- * round after it, as on the page, and a note under the table says so.
+ * The bracket: today's seeds played forward with every favourite going
+ * through, drawn top to bottom as the page draws it, then every team with
+ * a chance and how far it gets, a column a round. A team with a bye
+ * counts as reaching the round after it, as on the page, and a note
+ * under the table says so.
  */
 export function layoutBracket(input: BracketInput): BracketPicture {
   const { rounds, mine } = input;
@@ -141,37 +164,89 @@ export function layoutBracket(input: BracketInput): BracketPicture {
     y += NOTE;
   };
 
-  // the first round as it stands, a game a line, joined where the
-  // winners meet next on a bracket that is not drawn again
-  const first = input.seeds?.length ? firstRound(input.seeds, rounds, input.reseed) : [];
-  const seedText = (s: Seeded): SeedText =>
-    ({ seed: String(s.seed), name: s.owner, mine: s.owner === mine });
+  const ahead = input.seeds?.length
+    ? bracketAhead(input.seeds, input.games, rounds, input.reseed)
+    : null;
+  const placed = ahead && placeBracket(ahead);
 
-  if (first.length) {
+  if (ahead && placed?.width) {
     items.push({
       kind: "label", y, heads: [],
       text: input.final ? "the seeds" : "if the season ended today",
     });
     y += LABEL;
+    note("The favourite wins every game. Beside a team: its chance to win it.");
+    note("Over a game: how often it happens.");
+    y += 16;
 
-    const tops = first.map((game) => {
-      const top = y;
-      const high = seedText(game.high);
-      const low = game.low && seedText(game.low);
+    const top = y;
+    const span = (RIGHT - LEFT) / placed.width;
+    const rowAt = (r: number) => top + r * (CARD + LINK);
+    const middleOf = (col: number, cols: number) => LEFT + (col + cols / 2) * span;
+    const widthOf = (cols: number) => Math.min(cols * span - 16, CARD_MOST);
 
-      items.push({ kind: "first", y, high, low, mine: high.mine || Boolean(low?.mine) });
-      y += SEEDED;
+    placed.rows.forEach((row, r) => {
+      for (const p of row) {
+        const g = p.game;
+        const [highSays, lowSays] = g.highWins === null ? ["–", "–"] : pctPairText(g.highWins);
+        const teams = [
+          cardTeam(g.high, highSays, g, mine),
+          ...(g.low ? [cardTeam(g.low, lowSays, g, mine)] : []),
+        ];
+        const mid = middleOf(p.col, p.span);
+        const w = widthOf(p.span);
 
-      return top;
+        if (r > 0 && p.feeds.length) {
+          const from = rowAt(r - 1) + CARD;
+          const bend = from + LINK / 2;
+          let anyLit = false;
+
+          for (const f of p.feeds) {
+            const x = LEFT + (p.col + f.at * p.span) * span;
+            const lit = f.game.winner.owner === mine;
+
+            anyLit ||= lit;
+            items.push({ kind: "link", y: from, points: [[x, from], [x, bend], [mid, bend]], lit });
+          }
+
+          items.push({ kind: "link", y: bend, points: [[mid, bend], [mid, rowAt(r)]], lit: anyLit });
+        }
+
+        items.push({
+          kind: "card", y: rowAt(r), x: mid - w / 2, w,
+          round: shortRound(named(r)), comes: comesUp(g.share),
+          teams, mine: teams.some((t) => t.mine),
+        });
+      }
     });
 
-    if (!input.reseed) {
-      for (let k = 0; k + 1 < tops.length; k += 2) {
-        items.push({ kind: "join", y: tops[k]! + 28, to: tops[k + 1]! + 28 });
-      }
-    }
+    const champion = ahead.winner;
+    const won = input.odds.find((o) => o.owner === champion.owner)?.champion;
+    const from = rowAt(placed.rows.length - 1) + CARD;
+    const w = widthOf(placed.width);
+    const mid = middleOf(0, placed.width);
 
-    y += 4;
+    items.push({
+      kind: "link", y: from, points: [[mid, from], [mid, from + LINK]],
+      lit: champion.owner === mine,
+    });
+    y = from + LINK;
+    items.push({
+      kind: "champ", y, x: mid - w / 2, w, name: champion.owner,
+      says: won === undefined ? "" : `wins the title in ${pct(won)} of seasons`,
+      mine: champion.owner === mine,
+    });
+    y += CHAMP + 24;
+
+    const seeded = new Set(input.seeds);
+    const others = bracketField(input.odds).inIt.filter((o) => !seeded.has(o.owner));
+
+    if (others.length) {
+      wrapWords(
+        `Also with a chance to make it: ${others.map((o) => `${o.owner} ${pct(o.playoffs)}`).join(", ")}.`,
+        NOTE_FITS).forEach(note);
+      y += 16;
+    }
   }
 
   formatLines(input, byes).forEach(note);
@@ -233,8 +308,9 @@ export function layoutBracket(input: BracketInput): BracketPicture {
     note("Top 3: finishing first, second or third.");
   }
 
-  // the first round's likeliest games, which the seeds today may not be
-  const likely = likelyGames(input.games[0] ?? []);
+  // without a bracket to draw, the first round's likeliest games stand in
+  // for it; with one, each card already says how often it happens
+  const likely = placed?.width ? [] : likelyGames(input.games[0] ?? []);
 
   if (likely.length) {
     y += GAP;
@@ -321,9 +397,10 @@ export function bracketText(layout: BracketPicture): string[] {
       words.push(item.text, ...item.heads.map((h) => h.text));
     } else if (item.kind === "note") {
       words.push(item.text);
-    } else if (item.kind === "first") {
-      words.push(item.high.seed, item.high.name,
-        ...(item.low ? ["v", item.low.seed, item.low.name] : ["sits out round one"]));
+    } else if (item.kind === "card") {
+      words.push(item.round, item.comes, ...item.teams.flatMap((t) => [t.seed, t.name, t.says]));
+    } else if (item.kind === "champ") {
+      words.push("champion", item.name, ...(item.says ? [item.says] : []));
     } else if (item.kind === "reach") {
       words.push(item.name, item.seed, ...item.cells);
     } else if (item.kind === "game") {
@@ -336,24 +413,46 @@ export function bracketText(layout: BracketPicture): string[] {
   return words;
 }
 
-/** a seed and its team, the seed small and faint before the name */
-function paintSeed(
-  ctx: CanvasRenderingContext2D, side: SeedText, x: number, y: number, room: number,
-) {
-  ctx.textAlign = "right";
-  ctx.fillStyle = SHADES.faint;
-  ctx.font = "700 24px " + FONT;
-  ctx.fillText(side.seed, x + 30, y);
+/** one game's card: the round and how often over it, then a line a team */
+function paintCard(ctx: CanvasRenderingContext2D, item: Extract<BracketItem, { kind: "card" }>) {
+  ctx.fillStyle = SHADES.panel;
+  roundRect(ctx, item.x, item.y, item.w, CARD, 16);
+  ctx.fill();
+  ctx.strokeStyle = item.mine ? SHADES.go : SHADES.edge;
+  ctx.lineWidth = item.mine ? 3 : 2;
+  ctx.stroke();
 
+  const left = item.x + 20;
+  const right = item.x + item.w - 20;
+
+  ctx.fillStyle = SHADES.faint;
+  ctx.font = "700 18px " + FONT;
   ctx.textAlign = "left";
-  ctx.fillStyle = SHADES.ink;
-  ctx.font = (side.mine ? "800 " : "600 ") + "30px " + FONT;
-  ctx.fillText(fitted(ctx, side.name, room), x + 44, y);
+  ctx.fillText(item.round.toUpperCase(), left, item.y + 30);
+  ctx.textAlign = "right";
+  ctx.font = "600 18px " + FONT;
+  ctx.fillText(fitted(ctx, item.comes, item.w / 2 - 20), right, item.y + 30);
+
+  item.teams.forEach((t, k) => {
+    const base = item.y + CAPTION + k * TEAM + 36;
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = SHADES.faint;
+    ctx.font = "700 22px " + FONT;
+    ctx.fillText(t.seed, left, base);
+
+    ctx.fillStyle = t.won ? SHADES.ink : SHADES.muted;
+    ctx.font = (t.mine ? "800 " : t.won ? "700 " : "500 ") + "28px " + FONT;
+    ctx.fillText(fitted(ctx, t.name, right - left - 34 - 76), left + 34, base);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = t.won ? SHADES.ink : SHADES.muted;
+    ctx.font = (t.won ? "800 " : "600 ") + "26px " + FONT;
+    ctx.fillText(t.says, right, base);
+  });
 }
 
 export function paintBracket(ctx: CanvasRenderingContext2D, layout: BracketPicture) {
-  const middle = layout.width / 2;
-
   for (const item of layout.items) {
     if (item.kind === "label") {
       paintLabel(ctx, item.text, LEFT, item.y + 24);
@@ -363,39 +462,36 @@ export function paintBracket(ctx: CanvasRenderingContext2D, layout: BracketPictu
       ctx.fillStyle = SHADES.muted;
       ctx.font = "500 22px " + FONT;
       ctx.fillText(fitted(ctx, item.text, RIGHT - LEFT), LEFT, item.y + 22);
-    } else if (item.kind === "first") {
-      if (item.mine) {
-        paintMine(ctx, layout.width, item.y, SEEDED - 8);
-      }
-
-      const base = item.y + 39;
-
-      paintSeed(ctx, item.high, LEFT, base, middle - 40 - LEFT - 44);
-
-      if (item.low) {
-        ctx.textAlign = "center";
-        ctx.fillStyle = SHADES.muted;
-        ctx.font = "600 26px " + FONT;
-        ctx.fillText("v", middle, base);
-        paintSeed(ctx, item.low, middle + 50, base, RIGHT - 16 - middle - 50 - 44);
-      } else {
-        ctx.textAlign = "left";
-        ctx.fillStyle = SHADES.muted;
-        ctx.font = "600 26px " + FONT;
-        ctx.fillText("sits out round one", middle + 50, base);
-      }
-    } else if (item.kind === "join") {
-      // a bracket's elbow at the right: out from each game, and down between them
-      const x = RIGHT + 12;
-
-      ctx.strokeStyle = SHADES.faint;
-      ctx.lineWidth = 2;
+    } else if (item.kind === "card") {
+      paintCard(ctx, item);
+    } else if (item.kind === "link") {
+      ctx.strokeStyle = item.lit ? SHADES.go : SHADES.edge;
+      ctx.lineWidth = item.lit ? 4 : 3;
+      ctx.lineJoin = "round";
       ctx.beginPath();
-      ctx.moveTo(RIGHT - 4, item.y);
-      ctx.lineTo(x, item.y);
-      ctx.lineTo(x, item.to);
-      ctx.lineTo(RIGHT - 4, item.to);
+      item.points.forEach(([x, at], k) => (k ? ctx.lineTo(x, at) : ctx.moveTo(x, at)));
       ctx.stroke();
+    } else if (item.kind === "champ") {
+      ctx.fillStyle = SHADES.panel;
+      roundRect(ctx, item.x, item.y, item.w, CHAMP, 18);
+      ctx.fill();
+      ctx.strokeStyle = item.mine ? SHADES.go : SHADES.mark;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      const middle = item.x + item.w / 2;
+
+      ctx.textAlign = "center";
+      paintLabel(ctx, "champion", middle, item.y + 34, "center");
+      ctx.fillStyle = SHADES.ink;
+      ctx.font = "800 36px " + FONT;
+      ctx.fillText(fitted(ctx, item.name, item.w - 40), middle, item.y + 78);
+
+      if (item.says) {
+        ctx.fillStyle = SHADES.muted;
+        ctx.font = "600 22px " + FONT;
+        ctx.fillText(fitted(ctx, item.says, item.w - 40), middle, item.y + 112);
+      }
     } else if (item.kind === "reach") {
       if (item.mine) {
         paintMine(ctx, layout.width, item.y, ROW - 8);
