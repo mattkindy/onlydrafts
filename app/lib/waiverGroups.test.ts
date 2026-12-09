@@ -57,8 +57,8 @@ describe("the wire, grouped", () => {
     // nothing to wait for on a torn ACL, so he is in neither
     expect(said.claim.map((g) => g.p.key)).toEqual(["playing"]);
     expect(said.stash.map((g) => g.p.key)).toEqual(["onbye", "hurt"]);
-    expect(said.stash[0]!.why).toBe("on bye, +1.0 point a week over the season");
-    expect(said.stash[1]!.why).toBe("IR, +1.0 point a week over the season");
+    expect(said.stash[0]!.why).toBe("on bye, +1.0 point per week over the season");
+    expect(said.stash[1]!.why).toBe("IR, +1.0 point per week over the season");
   });
 
   it("streams the best line this week at the positions a lineup streams", () => {

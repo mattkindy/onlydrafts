@@ -298,7 +298,7 @@ export function MyDraftPicks(props: Props) {
   if (picks.length === 0) {
     return (
       <div class="empty">
-        This league has no pick by pick record, so there is nothing to
+        This league has no record of each pick, so there is nothing to
         replay.
       </div>
     );

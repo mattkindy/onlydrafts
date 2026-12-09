@@ -909,7 +909,7 @@ export function Waivers(props: Props) {
               win % {pct(best.before)} <span aria-hidden="true">→</span>{" "}
               <b class={best.after > best.before ? "up" : ""}>{pct(best.after)}</b>
               {best.points !== undefined && (
-                <> &middot; {points(best.points)} points a week</>
+                <> &middot; {points(best.points)} points per week</>
               )}
             </span>
             {best.why && <span class="reason">{best.why}</span>}
@@ -933,7 +933,7 @@ export function Waivers(props: Props) {
       <h2>every free agent</h2>
       <p class="hint">
         The whole list the groups above are picked from: each free agent on
-        his own, what he does to your win chance and your points a week, who
+        his own, what he does to your win chance and your points per week, who
         he would replace in your lineup, and who you would drop for him.
       </p>
       <table class="line pairs">
@@ -944,7 +944,7 @@ export function Waivers(props: Props) {
             {span === "season" && <th>ppg</th>}
             {span === "season" && <th>starts</th>}
             <th>win %</th>
-            <th>{span === "week" ? "pts" : "pts a week"}</th>
+            <th>{span === "week" ? "pts" : "pts per week"}</th>
             <th>instead of</th>
             <th>drop</th>
             {span === "season" && <th>why</th>}
@@ -1016,7 +1016,7 @@ export function Waivers(props: Props) {
             {span === "season" && <th>ppg</th>}
             {span === "season" && <th>starts</th>}
             <th>win %</th>
-            <th>{span === "week" ? "pts" : "pts a week"}</th>
+            <th>{span === "week" ? "pts" : "pts per week"}</th>
             <th>{dropSlot}</th>
           </tr>
         </thead>

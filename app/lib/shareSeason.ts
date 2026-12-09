@@ -238,7 +238,7 @@ export function layoutSeasonCharts(input: SeasonShareInput): SeasonPicture {
     width: WIDTH,
     height: y - GAP + FOOT + PAD - 16,
     title: input.league,
-    subtitle: `the season week by week, through week ${input.week}`,
+    subtitle: input.week === 1 ? "week 1" : `weeks 1 to ${input.week}`,
     footer: SITE,
     charts,
   };

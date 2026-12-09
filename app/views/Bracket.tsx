@@ -294,7 +294,7 @@ export function Bracket({ odds, games, rounds, playoffTeams, reseed, mine, seeds
       )}
 
       <details class="brkmore" open={!placed}>
-        <summary>Every team's odds, and each round's likeliest games</summary>
+        <summary>every team's odds</summary>
         <div class="scroll">
           <table class="rating stats brkodds">
             <thead>

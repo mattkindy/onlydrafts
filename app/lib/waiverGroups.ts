@@ -81,7 +81,7 @@ const FLUKE_POINTS = 11;
  * rightly, the other way round.
  */
 const perWeek = (points: number) =>
-  `+${points.toFixed(1)} point${points.toFixed(1) === "1.0" ? "" : "s"} a week`;
+  `+${points.toFixed(1)} point${points.toFixed(1) === "1.0" ? "" : "s"} per week`;
 
 /**
  * Whether he has no game this week: a bye, or a word on the report that

@@ -1410,7 +1410,7 @@ function App() {
               aria-expanded={myDraft}
               onClick={() => setMyDraft((on) => !on)}
             >
-              <h2>your draft, pick by pick</h2>
+              <h2>your draft</h2>
               <svg
                 class={"chev" + (myDraft ? " open" : "")}
                 viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"

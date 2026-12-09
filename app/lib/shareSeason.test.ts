@@ -49,7 +49,7 @@ describe("the season charts as a picture", () => {
   it("says the league and how far into the season it is", () => {
     const said = seasonChartsText(picture());
 
-    expect(said.slice(0, 2)).toEqual(["Test League", "the season week by week, through week 3"]);
+    expect(said.slice(0, 2)).toEqual(["Test League", "weeks 1 to 3"]);
     expect(said.at(-1)).toBe("onlydrafts");
   });
 

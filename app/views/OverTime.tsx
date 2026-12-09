@@ -457,7 +457,7 @@ export function SeasonCharts(props: Props) {
       lines: allPlay, cols: weekCols, scale: share, mark: percent, say: pct, up: "games won", across: "week",
     },
     {
-      title: "points a week",
+      title: "points per week",
       hint: span > 1 ? `Each team's average over its last ${span} weeks.` : "Each team's points each week.",
       lines: recent, cols: weekCols.slice(span - 1), scale, mark: (v) => String(v),
       say: (v) => v.toFixed(1), up: "points", across: "week",

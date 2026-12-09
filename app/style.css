@@ -2299,8 +2299,10 @@
  * line over the result. A trade is a row: its switch, then what it does a
  * line at a time, so a phone never squeezes the names beside buttons.
  */
-.wisub { margin: var(--s3) 0 0; font-size: var(--t1); font-weight: 700; letter-spacing: .08em;
+.wisub { margin: var(--s5) 0 var(--s1); font-size: var(--t1); font-weight: 700; letter-spacing: .08em;
   text-transform: uppercase; color: var(--faint); }
+.moves > .wisub { margin-top: 0; }
+.rhythm > h3.wisub { margin-top: var(--s3); margin-bottom: calc(var(--s1) * -1); }
 .witrades { display: flex; flex-direction: column; gap: var(--s2); }
 .witrades > .hint { margin: 0; }
 .wimoves { list-style: none; margin: 0; padding: 0; }

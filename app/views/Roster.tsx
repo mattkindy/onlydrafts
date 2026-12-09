@@ -239,8 +239,10 @@ export function Roster(props: Props) {
               const part = his?.part;
               const meta = [
                 `${p.position} · ${p.team ?? "FA"}`,
-                mode === "week" && row && !row.bye ? `${row.home ? "v" : "@"} ${row.opponent}` : "",
-                mode === "week" && bye ? "bye" : "",
+                // a bye says so and nothing else, even when a slate row from
+                // before a trade still has his old team's game
+                mode === "week" && bye ? "bye"
+                  : mode === "week" && row?.opponent ? `${row.home ? "v" : "@"} ${row.opponent}` : "",
                 part ? part.toLowerCase() : "",
               ].filter(Boolean).join(" · ");
 

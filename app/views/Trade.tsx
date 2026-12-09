@@ -572,7 +572,7 @@ export function Trade(props: Props) {
                   )}
                   {regularLeft > 0 && (
                     <tr>
-                      <th title="points a week from the best lineup the roster can start, over the regular season left, with whoever is fit each week">lineup / wk</th>
+                      <th title="points per week from the best lineup the roster can start, over the regular season left, with whoever is fit each week">lineup / wk</th>
                       {[you, them].map((s, i) => (
                         <td key={i} class={s.lineup > 0.05 ? "up" : s.lineup < -0.05 ? "down" : ""}>
                           {signed(s.lineup, 1)}
@@ -582,7 +582,7 @@ export function Trade(props: Props) {
                   )}
                   {playoffsBefore.length > 0 && (
                     <tr>
-                      <th title="points a week from the best lineup the roster can start in the playoff weeks, a player back from reserve by then included">playoff wks</th>
+                      <th title="points per week from the best lineup the roster can start in the playoff weeks, a player back from reserve by then included">playoff wks</th>
                       {[you, them].map((s, i) => (
                         <td key={i} class={s.playoffLineup > 0.05 ? "up" : s.playoffLineup < -0.05 ? "down" : ""}>
                           {signed(s.playoffLineup, 1)}

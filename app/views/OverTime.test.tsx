@@ -96,7 +96,7 @@ describe("every team, week by week", () => {
     const into = drawn();
 
     expect(Array.from(into.querySelectorAll(".ottitle")).map((h) => h.textContent))
-      .toEqual(["all-play record", "points a week", "playoff chance"]);
+      .toEqual(["all-play record", "points per week", "playoff chance"]);
     expect(into.textContent).toContain("Each team's average over its last 2 weeks.");
     expect(into.textContent).toContain("with today's rosters");
   });
@@ -192,8 +192,8 @@ describe("every team, week by week", () => {
 
     const first = share.mock.calls[0]![0] as SeasonPicture;
 
-    expect(first.subtitle).toBe("the season week by week, through week 2");
-    expect(first.charts.map((c) => c.title)).toEqual(["all-play record", "points a week"]);
+    expect(first.subtitle).toBe("weeks 1 to 2");
+    expect(first.charts.map((c) => c.title)).toEqual(["all-play record", "points per week"]);
     expect(first.charts.map((c) => c.says.map((s) => s.parts.map((p) => p.text).join("").trim()).join(" ")))
       .toEqual(readouts(into));
     expect(first.charts[0]!.names.map((n) => n.text)).toEqual(["bo", "ann"]);
@@ -203,7 +203,7 @@ describe("every team, week by week", () => {
 
     const second = share.mock.calls[1]![0] as SeasonPicture;
 
-    expect(second.charts.map((c) => c.title)).toEqual(["all-play record", "points a week", "playoff chance"]);
+    expect(second.charts.map((c) => c.title)).toEqual(["all-play record", "points per week", "playoff chance"]);
     expect(seasonChartsText(second).join(" "))
       .toContain("What each team's chance would have been after each week, with today's rosters.");
   });
