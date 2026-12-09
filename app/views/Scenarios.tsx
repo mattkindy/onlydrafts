@@ -121,6 +121,10 @@ export function Scenarios(props: ScenariosProps) {
   }
 
   const odds = new Map(props.odds.map((o) => [o.owner, o]));
+  // a goal still open can be missed or reached however the simulations
+  // went, so it never reads as certain either way
+  const openChance = (chance: number) =>
+    chance >= 0.999 ? "over 99.9%" : chance <= 0.001 ? "under 0.1%" : pct(chance);
   const done = owners.filter((o) => {
     const paths = found.get(o);
 
@@ -136,7 +140,7 @@ export function Scenarios(props: ScenariosProps) {
     return [
       record ? recordSays(record) : "",
       place >= 0 ? `${ordinal(place + 1)} now` : "",
-      chance !== undefined && !settled ? `${pct(chance)} to make the playoffs` : "",
+      chance !== undefined && !settled ? `${openChance(chance)} to make the playoffs` : "",
     ].filter(Boolean).join(" · ");
   };
 

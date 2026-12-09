@@ -310,8 +310,8 @@ export function layoutScenarios(input: ScenariosInput): ScenariosPicture {
     height: y + FOOT + PAD - 8,
     title: input.league,
     subtitle: paths?.open.length
-      ? `how ${team} clinches, week ${input.week}`
-      : `where ${team} stands, week ${input.week}`,
+      ? `how ${team} clinches in week ${input.week}`
+      : `where ${team} stands in week ${input.week}`,
     footer: `${SITE} · from the table now and the games left`,
     items,
   };

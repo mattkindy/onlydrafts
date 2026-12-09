@@ -47,7 +47,7 @@ describe("the ways-to-clinch picture", () => {
   it("reads like the team's card: settled, each open goal's ways, then the games that matter", () => {
     expect(plain(scenariosText(picture))).toEqual([
       "Test League",
-      "how me clinches, week 14",
+      "how me clinches in week 14",
       "Can't win the division",
       "Clinches a first-round bye with",
       "Win · Plus any one of these:",
@@ -127,7 +127,7 @@ describe("the ways-to-clinch picture", () => {
       },
     });
 
-    expect(done.subtitle).toBe("where me stands, week 14");
+    expect(done.subtitle).toBe("where me stands in week 14");
     expect(scenariosText(done)).toContain("Clinched a first-round bye");
     expect(scenariosText(done)).not.toContain("Clinched a playoff spot");
     expect(of(done.items, "side")).toHaveLength(0);
