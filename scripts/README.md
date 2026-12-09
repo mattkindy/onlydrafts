@@ -5183,3 +5183,47 @@ through the app's pricing, the 2026 weeks land at 10.7 9.6 9.1 11.0 11.0
 error and its ordering of defences are as they were; only the floor,
 the quartiles and the ceiling change. Shipped on 8 December 2026, in the
 build's draw and the app's.
+
+# How the shipped lines did, weeks 1-13 of 2026
+
+`inSeasonScorecard.ts` now scores each player on the last version of his
+week's slate committed before his own game kicked off. It used to read the
+file as it stands now, and every refresh rewrites every slate, so once a
+week was rebuilt after its games the whole week was left out as already
+known. Each slate has a handful of versions in the history (seven for
+week 5), and the newest before each kickoff is the one people saw.
+
+`npx tsx scripts/inSeasonScorecard.ts --from 1`, run on December 9:
+
+```
+2026, weeks 1-13: 2225 player weeks scored, 253 relevant players who did not dress left out
+
+line                   pairs all   0-2    2-5    5+    mae    bias by position (line minus scored)
+ours                    63.9%   53.7%  63.5%  75.9%   5.42   QB -0.5  RB -0.1  WR 0.1  TE 0.5
+sleeper                 65.6%   53.4%  63.9%  78.0%   5.35   QB 1.0  RB 0.2  WR 0.6  TE 0.8
+sleeper, qb bias off    65.6%   53.4%  63.9%  78.0%   5.34   QB -1.9  RB 0.2  WR 0.6  TE 0.8
+shipped blend           65.2%   53.9%  64.4%  78.2%   5.34   QB -1.2  RB 0.1  WR 0.4  TE 0.7
+
+bands, share of weeks landing        80% range: below  inside  above     50% range: inside
+  QB   ( 383)                              8.4%   79.4%  12.3%               45.5%
+  RB   ( 604)                             10.4%   79.5%  10.1%               48.9%
+  WR   ( 864)                             10.5%   80.1%   9.4%               48.5%
+  TE   ( 374)                             11.8%   78.6%   9.6%               47.6%
+  all  (2225)                             10.3%   79.6%  10.1%               48.0%
+```
+
+- The shipped blend ordered pairs of players right 65.2% of the time, and
+  Sleeper alone 65.6%. Our own line alone was 63.9%. The blend's error is
+  the same as Sleeper's (5.34 against 5.35 points).
+- On these weeks the blend weight sweeps toward Sleeper: 0.5 ships at
+  65.2%, 1.0 reads 65.6%. Sleeper is ahead in eight of the thirteen weeks
+  and we are ahead in five. That is one season of weeks, and the weeks 4-9
+  read earlier (63.6% pairs) leaned the other way, so it is a lead to
+  test on past seasons with the same harness and not a change to make.
+- The bands are right: 79.6% of weeks land inside the 80% range and 48.0%
+  inside the 50% range. Quarterbacks clear their ceiling a little more
+  often than they fall under their floor (12.3% against 8.4%), and tight
+  ends the other way (11.8% under, 9.6% over).
+- The shipped quarterback line runs 1.2 points a game under what they
+  scored, and the correction on Sleeper's line takes Sleeper from a point
+  over to nearly two under. The correction may be too strong this season.

@@ -31,7 +31,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 import { addPairs, emptyTally, pairRate, type PairEntry } from "../src/backtest/pairs.js";
 import { blendPoints, debiasedSleeper, SHIPPED_BLEND_WEIGHT } from "../src/features/sleeperBlend.js";
@@ -85,15 +85,28 @@ const DATA = join(ROOT, "docs", "data");
 const RELEVANT = 5;
 const POSITIONS = ["QB", "RB", "WR", "TE"];
 
-/** when a file was last committed, which is when that version of it went out */
-function committedAt(file: string): number | null {
-  try {
-    const said = execFileSync("git", ["log", "-1", "--format=%cI", "--", file], { cwd: ROOT })
-      .toString().trim();
+/**
+ * Every version of a file the history holds, newest first, each with when
+ * it was committed, which is when that version went out. A slate is
+ * rewritten by every refresh, so the one on disk now was written after
+ * its games; the version to score is the last one before each kickoff.
+ */
+function versionsOf(file: string): { at: number; text: string }[] {
+  const path = relative(ROOT, file);
 
-    return said ? Date.parse(said) : null;
+  try {
+    return execFileSync("git", ["log", "--format=%H %cI", "--", path], { cwd: ROOT, maxBuffer: 1 << 26 })
+      .toString().trim().split("\n").filter(Boolean)
+      .map((line) => {
+        const [hash, when] = line.split(" ");
+
+        return {
+          at: Date.parse(when!),
+          text: execFileSync("git", ["show", `${hash}:${path}`], { cwd: ROOT, maxBuffer: 1 << 26 }).toString(),
+        };
+      });
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -156,21 +169,41 @@ for (let week = FROM; ; week++) {
     break;
   }
 
-  const written = committedAt(file);
-  const rows = (JSON.parse(readFileSync(file, "utf8")) as { players: SlateRow[] }).players;
-  let kept = 0;
-  let late = 0;
+  // each player's row from the last version out before his own game,
+  // so a Thursday game is scored on Thursday's line and Sunday's on Sunday's
+  const chosen = new Map<string, SlateRow>();
+  const newest = new Map<string, SlateRow>();
 
-  for (const row of rows) {
-    if (!POSITIONS.includes(row.position) || row.average < RELEVANT || row.ruledOut) {
+  for (const version of versionsOf(file)) {
+    let rows: SlateRow[];
+
+    try {
+      rows = (JSON.parse(version.text) as { players: SlateRow[] }).players;
+    } catch {
       continue;
     }
 
-    const kick = kicks.get(`${week}:${row.team}`);
+    for (const row of rows) {
+      const kick = kicks.get(`${week}:${row.team}`);
 
-    // the slate went out after this game had started, so it may know the answer
-    if (written === null || kick === undefined || written >= kick) {
-      late++;
+      if (!newest.has(row.key)) {
+        newest.set(row.key, row);
+      }
+
+      if (!chosen.has(row.key) && kick !== undefined && version.at < kick) {
+        chosen.set(row.key, row);
+      }
+    }
+  }
+
+  let kept = 0;
+  // the players worth scoring that no version had a line for before their game started
+  const relevant = (row: SlateRow) =>
+    POSITIONS.includes(row.position) && row.average >= RELEVANT && !row.ruledOut;
+  const late = [...newest.values()].filter((row) => !chosen.has(row.key) && relevant(row)).length;
+
+  for (const row of chosen.values()) {
+    if (!relevant(row)) {
       continue;
     }
 
