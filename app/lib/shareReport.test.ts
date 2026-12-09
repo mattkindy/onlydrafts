@@ -66,6 +66,7 @@ const report: Report = {
     owner: "Ace", team: "BUF", names: ["Josh Allen", "Khalil Shakir"],
     points: 61.4,
   },
+  pickups: [],
   freeAgents: {
     scoredBy: "league",
     top: {
@@ -122,8 +123,8 @@ describe("layoutReport", () => {
   it("says how far a provisional week has got", () => {
     const layout = layoutReport({ ...report, finished: 1, provisional: true });
 
-    expect(layout.note).toBe("1 of 3 games final, numbers will move");
-    expect(reportTextOf(layout)).toContain("1 of 3 games final, numbers will move");
+    expect(layout.note).toBe("1 out of 3 games final, numbers will move");
+    expect(reportTextOf(layout)).toContain("1 out of 3 games final, numbers will move");
   });
 
   it("says the awards, the players, and their lines", () => {
@@ -134,7 +135,7 @@ describe("layoutReport", () => {
     expect(said).toContain("140.00");
     expect(said).toContain("QB best");
     expect(said).toContain("Josh Allen");
-    expect(said).toContain("Ace · proj 12.4 · 1-in-25 boom");
+    expect(said).toContain("Ace · proj 12.4 · 96th percentile boom");
     expect(said).toContain("median 105.00");
     expect(said).toContain("BUF stack");
     expect(said[0]).toBe("Dynasty Warriors");

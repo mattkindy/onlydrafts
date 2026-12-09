@@ -21,7 +21,7 @@ import {
   type GameState, type InGameStatus, type Lines,
 } from "../lib/matchups.ts";
 import type {
-  League, Matchup, PlayerWeek, Roster, Side,
+  League, Matchup, Pickup, PlayerWeek, Roster, Side,
 } from "../lib/providers.ts";
 import { scoredSays, type Pays, type Player } from "../lib/scoring.ts";
 import { layoutGame, layoutWeek, shareLayout } from "../lib/shareImage.ts";
@@ -62,6 +62,8 @@ interface Props {
   status?: string;
   /** every team's players, so the review knows who was a free agent */
   rosters?: Roster[];
+  /** players added off waivers or free agency, for the pickups that hurt */
+  pickups?: Pickup[] | undefined;
   /** every player's week, where the provider will say */
   weekPointsFor?: (() => Promise<PlayerWeek[]>) | undefined;
   /** reads the week before, recapped while no game this week is over */
@@ -348,7 +350,7 @@ export function Game(
 export function Matchups(
   {
     games: asRead, rows, players, mine, slots, pays, boardPerCatch, provider,
-    scoreboard, season, week, league, status, rosters, weekPointsFor, lastWeek,
+    scoreboard, season, week, league, status, rosters, pickups, weekPointsFor, lastWeek,
     picker, onMore,
   }: Props,
 ) {
@@ -420,9 +422,10 @@ export function Matchups(
         ...(weeks ? { weeks } : {}),
         rostered,
         over,
+        ...(pickups ? { pickups } : {}),
       })
       : null,
-    [states, league, games, rows, lines, slots, week, pregame, weeks, rostered, over],
+    [states, league, games, rows, lines, slots, week, pregame, weeks, rostered, over, pickups],
   );
 
   // the newest week is the coming one from Tuesday on, so without this the
@@ -430,7 +433,7 @@ export function Matchups(
   const thisWeekDone = Boolean(report && report.finished > 0);
   const before = useLastWeekReport(
     Boolean(report) && !thisWeekDone, lastWeek,
-    { league, season, week, players, catchShift: shift, slots, rostered },
+    { league, season, week, players, catchShift: shift, slots, rostered, pickups },
   );
   // a week ahead has nothing to look back on, this week's or last
   const recap = ahead ? null : thisWeekDone ? report : before;

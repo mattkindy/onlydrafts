@@ -20,8 +20,8 @@ import {
   espnCookiesFrom, espnLeagueIdFrom, espnPays, espnPlayedOf, espnSlotsOf,
   listedPlayers, picksHeld, playerFileGoodFor,
   roundsOfPicks, seasonsOfPicks, sleeperOnBoard, sleeperPlayedOf, sleeperPointsOf,
-  sleeperResultsOf,
-  type EspnScoringItem, type EspnStatRecord, type League,
+  sleeperPickups, sleeperResultsOf,
+  type EspnScoringItem, type SleeperTransaction, type EspnStatRecord, type League,
 } from "./providers.ts";
 import { knownSlot, slotTakes, type Pays } from "./scoring.ts";
 import { keep } from "./store.ts";
@@ -999,5 +999,35 @@ describe("sleeperResultsOf", () => {
     expect(sleeperResultsOf(done, ownerOf).some((g) => g.winner === "team6")).toBe(false);
     expect(sleeperResultsOf(done, ownerOf).some((g) => g.winner === "team5" && g.round === 2))
       .toBe(false);
+  });
+});
+
+describe("sleeperPickups", () => {
+  const tx = (over: Partial<SleeperTransaction>): SleeperTransaction => ({
+    transaction_id: "t",
+    type: "waiver",
+    status: "complete",
+    adds: { "4046": 1 },
+    drops: null,
+    leg: 13,
+    ...over,
+  } as SleeperTransaction);
+  const playerOf = (id: string) => (id === "4046" ? { key: "Ace", name: "Ace" } : null) as never;
+
+  it("keeps finished waiver and free agent adds, with the week they came in", () => {
+    const got = sleeperPickups(
+      [tx({}), tx({ type: "free_agent", leg: 12 }), tx({ type: "trade" }), tx({ status: "failed" })],
+      playerOf,
+      (roster) => `team ${roster}`,
+    );
+
+    expect(got).toEqual([
+      { owner: "team 1", key: "Ace", name: "Ace", week: 13 },
+      { owner: "team 1", key: "Ace", name: "Ace", week: 12 },
+    ]);
+  });
+
+  it("leaves out a player it cannot name", () => {
+    expect(sleeperPickups([tx({ adds: { "9999": 1 } })], playerOf, String)).toEqual([]);
   });
 });

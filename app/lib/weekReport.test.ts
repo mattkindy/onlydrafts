@@ -323,6 +323,39 @@ describe("reportFor, on the lineups", () => {
   });
 });
 
+describe("reportFor, on waiver pickups", () => {
+  const added = (owner: string, slot: string, week = 3) =>
+    ({ owner, key: `${owner}-${slot}`, week });
+
+  it("names a pickup who started over a bench player's big week", () => {
+    // Eli started his new flex receiver over a 60 point receiver
+    const report = reportFor(input({ pickups: [added("Eli", "FLEX")] }));
+
+    expect(report.pickups).toHaveLength(1);
+    expect(report.pickups[0]?.owner).toBe("Eli");
+    expect(report.pickups[0]?.name).toBe("Eli-FLEX");
+    expect(report.pickups[0]?.benched).toEqual({ name: "Eli-super", points: 60 });
+  });
+
+  it("names a pickup who scored well under his line", () => {
+    const games: Matchup[] = [{
+      sides: [side("Ida", [20, 20, 20, 20, 20, 20, 1]), side("Jo", flat(100))],
+    }];
+    const report = reportFor(input({ games, pickups: [added("Ida", "FLEX")] }));
+
+    expect(report.pickups.map((p) => p.name)).toEqual(["Ida-FLEX"]);
+    expect(report.pickups[0]?.benched).toBe(null);
+  });
+
+  it("leaves out a pickup who did his job, and one from another week", () => {
+    const report = reportFor(input({
+      pickups: [added("Ace", "WR"), added("Eli", "FLEX", 2)],
+    }));
+
+    expect(report.pickups).toEqual([]);
+  });
+});
+
 describe("reportFor, on the players nobody had", () => {
   const weeks = [
     {
@@ -508,10 +541,11 @@ describe("windowSays", () => {
 });
 
 describe("quantileSays", () => {
-  it("reads the spread as the share of his weeks a week beat or fell under", () => {
-    expect(quantileSays(0.9)).toBe("top 10% week");
-    expect(quantileSays(0.21)).toBe("bottom 21% week");
-    expect(quantileSays(0.13)).toBe("bottom 13% week");
+  it("reads the spread as a percentile", () => {
+    expect(quantileSays(0.9)).toBe("90th percentile");
+    expect(quantileSays(0.21)).toBe("21st percentile");
+    expect(quantileSays(0.13)).toBe("13th percentile");
+    expect(quantileSays(0.72)).toBe("72nd percentile");
   });
 
   it("reads a week near the middle as his usual", () => {
@@ -519,11 +553,11 @@ describe("quantileSays", () => {
     expect(quantileSays(0.58)).toBe("about his usual");
   });
 
-  it("reads either tail as the odds of a boom or a bust, to two figures", () => {
-    expect(quantileSays(0.97)).toBe("1-in-33 boom");
-    expect(quantileSays(0.9971)).toBe("1-in-340 boom");
-    expect(quantileSays(0.02)).toBe("1-in-50 bust");
-    expect(quantileSays(0.0000004)).toBe("1-in-1,000,000 bust");
-    expect(quantileSays(1)).toBe("1-in-1,000,000 boom");
+  it("calls either tail a boom or a bust, the percentile held between the 1st and the 99th", () => {
+    expect(quantileSays(0.97)).toBe("97th percentile boom");
+    expect(quantileSays(0.9971)).toBe("99th percentile boom");
+    expect(quantileSays(0.02)).toBe("2nd percentile bust");
+    expect(quantileSays(0.0000004)).toBe("1st percentile bust");
+    expect(quantileSays(1)).toBe("99th percentile boom");
   });
 });

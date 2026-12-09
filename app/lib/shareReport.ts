@@ -142,6 +142,12 @@ export interface ReportRow {
    * reads the two parts as one line.
    */
   foot: string;
+  /**
+   * The break in the foot only fits it to a column of the picture, so the
+   * page joins the two halves with a space, not a dot: a sentence broken
+   * at its middle is still one sentence.
+   */
+  soft?: boolean;
   tone: Tone;
   chart?: RowChart;
   /** across the whole card, where its line would not fit in a column */
@@ -152,7 +158,8 @@ export interface ReportRow {
 export type Place = "left" | "right" | "wide";
 
 /** the foot as one line, for the page and for reading the picture back */
-export const footLine = (row: ReportRow) => row.foot.split("\n").join(" · ");
+export const footLine = (row: ReportRow) =>
+  row.foot.split("\n").join(row.soft ? " " : " · ");
 
 /** one team's bar on the scores strip */
 export interface ScoreBar extends SideScore {
@@ -424,6 +431,7 @@ const awardRows = (report: Report): ReportRow[] =>
       figure: given.figure,
       // a chance bar's row is across the card, and the rest share a line
       foot: given.fill === undefined ? inTwo(given.note ?? "") : given.note ?? "",
+      soft: given.fill === undefined,
       tone: AWARD_TONE[given.award],
       ...(given.fill === undefined
         ? {}
@@ -443,6 +451,19 @@ const zeroRows = (report: Report): ReportRow[] =>
     // a count only says anything when a manager started more than one
     figure: its.names.length > 1 ? String(its.names.length) : "",
     foot: "",
+    tone: "down" as Tone,
+  }));
+
+/** a pickup who let his team down: under his line, or over a big week on the bench */
+const pickupRows = (report: Report): ReportRow[] =>
+  report.pickups.map((its) => ({
+    label: `${its.owner} pickup`,
+    head: its.name,
+    figure: scoredSays(its.points),
+    foot: its.benched
+      ? inTwo(`started over ${its.benched.name}, who scored ${scoredSays(its.benched.points)}`)
+      : `proj ${its.line.toFixed(1)} · ${quantileSays(its.quantile)}`,
+    soft: Boolean(its.benched),
     tone: "down" as Tone,
   }));
 
@@ -498,7 +519,7 @@ const leadRows = (report: Report): ReportRow[] => [
 /** how much of the week is in, for one somebody is still playing */
 const noteFor = (report: Report) =>
   report.provisional
-    ? `${report.finished} of ${report.games} games final, numbers will move`
+    ? `${report.finished} out of ${report.games} games final, numbers will move`
     : null;
 
 export function layoutReport(report: Report): ReportLayout {
@@ -530,6 +551,7 @@ export function layoutReport(report: Report): ReportLayout {
     report.benched.map((his) => scorerRow(his.position, his, "flat")),
   );
   rows("goose eggs", zeroRows(report));
+  rows("waiver pickups that hurt", pickupRows(report));
   rows("best stack", stackRows(report));
   rows("best free agents", freeAgentRows(report));
 

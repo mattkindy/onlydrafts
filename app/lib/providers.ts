@@ -119,6 +119,11 @@ export interface League {
    * Nothing where the provider does not say.
    */
   pending?: Move[] | null;
+  /**
+   * Players added off waivers or free agency in the weeks read, by the
+   * team that added them, so the recap can say how a pickup did.
+   */
+  pickups?: Pickup[];
 }
 
 export interface Provider {
@@ -1014,6 +1019,15 @@ async function sleeperLeagues(username: string): Promise<League[]> {
         ? Number(settings["trade_deadline"])
         : null,
       dynasty: type === 2,
+      pickups: sleeperPickups(
+        moves,
+        (id) => sleeperPlayerOf(players, id),
+        (id) => {
+          const owner = ownerOfRoster.get(id) ?? String(id);
+
+          return nameOf.get(owner) ?? owner;
+        },
+      ),
       pending: sleeperPendingTrades(
         moves,
         (id) => sleeperPlayerOf(players, id),
@@ -1043,11 +1057,41 @@ export const legsToRead = (state: { leg?: number; week?: number } | null | undef
   return leg > 1 ? [leg - 1, leg] : leg === 1 ? [1] : [];
 };
 
-/** one of Sleeper's transactions, as much of it as a trade needs */
+/** a player a team added off waivers or free agency, and the week it did */
+export interface Pickup {
+  owner: string;
+  key: string;
+  name: string;
+  week: number;
+}
+
+/**
+ * Every finished waiver claim and free agent add in the transactions
+ * read. A claim the league turned down never put the player on a roster,
+ * so only finished ones count.
+ */
+export function sleeperPickups(
+  txs: SleeperTransaction[],
+  playerOf: (id: string) => RosterPlayer | null,
+  ownerOf: (rosterId: number) => string,
+): Pickup[] {
+  return txs
+    .filter((tx) => (tx.type === "waiver" || tx.type === "free_agent") &&
+      tx.status === "complete" && tx.leg)
+    .flatMap((tx) => Object.entries(tx.adds ?? {}).flatMap(([id, roster]) => {
+      const his = playerOf(id);
+
+      return his ? [{ owner: ownerOf(roster), key: his.key, name: his.name, week: tx.leg! }] : [];
+    }));
+}
+
+/** one of Sleeper's transactions, as much of it as a trade or a pickup needs */
 export interface SleeperTransaction {
   transaction_id: string;
   type: string;
   status: string;
+  /** the week it was made in */
+  leg?: number;
   created?: number;
   adds?: Record<string, number> | null;
   drops?: Record<string, number> | null;

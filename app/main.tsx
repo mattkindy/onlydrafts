@@ -1499,6 +1499,7 @@ function App() {
                   league={active.name}
                   status={gamesStatus || weekStatus || playoffNote}
                   rosters={active.allRosters}
+                  pickups={active.pickups}
                   weekPointsFor={weekPointsFor}
                   lastWeek={lastWeek}
                   picker={{ weeks: pickable, picked: week, onWeek: setWeek }}

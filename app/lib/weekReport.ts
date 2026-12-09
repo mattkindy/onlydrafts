@@ -129,6 +129,16 @@ export interface FreeAgents {
   positions: { position: string; top: Scorer | null }[];
 }
 
+/**
+ * A player a team added this week and started, who let it down: he
+ * scored well under his line, or a player left on the bench who could
+ * have taken his slot scored far more.
+ */
+export interface PickupNote extends PlayerNote {
+  /** the bench player who could have had his slot, where he outscored him by a lot */
+  benched: { name: string; points: number } | null;
+}
+
 /** everybody a manager started who scored nothing, with why where it is known */
 export interface Zeroes {
   owner: string;
@@ -160,6 +170,8 @@ export interface Report {
   zeroes: Zeroes[];
   stack: Stack | null;
   freeAgents: FreeAgents | null;
+  /** pickups started this week who flopped, or kept a big week on the bench */
+  pickups: PickupNote[];
 }
 
 /** how a game looked before anybody kicked off */
@@ -191,6 +203,8 @@ export interface ReportInput {
    * otherwise leave an old week's recap saying its numbers will move.
    */
   over?: boolean;
+  /** players added off waivers or free agency, by the team and the week */
+  pickups?: { owner: string; key: string; week: number }[];
 }
 
 type Starter = Side["starters"][number];
@@ -772,7 +786,8 @@ const AWARD_PICKS: Record<Award, (sides: SideLine[]) => Superlative | null> = {
 
     return worst && {
       award: "swap", owner: worst.owner, figure: scoredSays(worst.swap.by),
-      note: `starting ${worst.swap.starts} over ${worst.swap.benches} wins it`,
+      // short enough for two lines of a column in the picture
+      note: `starting ${worst.swap.starts} instead of ${worst.swap.benches} would have won it`,
     };
   },
 };
@@ -827,6 +842,76 @@ const noteOf = (
   spread: line.spread,
   quantile: quantileOf(line.spread, starter.points ?? 0),
 });
+
+/** a pickup's week as a flop, at or under this far up his spread */
+const PICKUP_FLOP = 0.25;
+
+/** and a bench player outscoring him by this much is a big week kept out */
+const BENCH_BURN = 8;
+
+/** the most pickups a recap names */
+const PICKUPS_SHOWN = 4;
+
+/**
+ * Pickups started this week who let their team down. A waiver claim is
+ * the one lineup call a manager made fresh that week, so how it went is
+ * the part of a recap a league argues about.
+ */
+function pickupsOf(input: ReportInput): PickupNote[] {
+  const added = new Set((input.pickups ?? [])
+    .filter((p) => p.week === input.week)
+    .map((p) => `${p.owner}|${p.key}`));
+
+  if (!added.size) {
+    return [];
+  }
+
+  const out: (PickupNote & { by: number })[] = [];
+
+  for (const game of input.games) {
+    for (const side of game.sides) {
+      for (const starter of side.starters) {
+        if (!added.has(`${side.owner}|${starter.key}`)) {
+          continue;
+        }
+
+        const line = lineFor(starter, input.rows, input.lines);
+
+        if (!line || line.blend <= 0 || !played(starter, input.rows, input.states, input.lines)) {
+          continue;
+        }
+
+        const note = noteOf(starter, side.owner, line, input);
+        const bench = pickBy(
+          side.bench.filter((b) => {
+            const its = lineOf(b.key, input.rows, input.lines);
+
+            return its && slotTakes(starter.slot, its.position);
+          }),
+          (b) => b.points,
+        );
+        const burned = bench && bench.points - note.points >= BENCH_BURN ? bench : null;
+
+        if (!burned && note.quantile > PICKUP_FLOP) {
+          continue;
+        }
+
+        out.push({
+          ...note,
+          benched: burned
+            ? { name: namedAs(burned.key, burned.name, input.rows, input.lines), points: burned.points }
+            : null,
+          by: burned ? burned.points - note.points : note.line - note.points,
+        });
+      }
+    }
+  }
+
+  return out
+    .sort((a, b) => b.by - a.by || a.name.localeCompare(b.name))
+    .slice(0, PICKUPS_SHOWN)
+    .map(({ by: _, ...note }) => note);
+}
 
 /** every starter in the league whose game is over, against his own spread */
 function notesOf(input: ReportInput): PlayerNote[] {
@@ -996,49 +1081,38 @@ function freeAgentsOf(input: ReportInput): FreeAgents | null {
   };
 }
 
-/** past this far into either tail, a percentile stops saying much */
+/** past this far into either tail, a week reads as a boom or a bust */
 const TAIL = 0.05;
-
-/**
- * The tail past the 90th is a normal fitted to the top of the spread,
- * so the odds it gives a monster week are a model's, and get silly fast.
- * A million is where they stop.
- */
-const LONGEST_ODDS = 1_000_000;
-
-/** one in so many, to two figures, with commas */
-function oneIn(share: number): string {
-  const n = Math.min(LONGEST_ODDS, 1 / Math.max(share, 1e-12));
-  const digits = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1);
-  const rounded = Math.round(n / digits) * digits;
-
-  return "1 in " + rounded.toLocaleString("en-US");
-}
 
 /** how near his projection a week has to land to read as just that */
 const PAR = 0.1;
 
+/** 1st, 2nd, 3rd, 11th, 21st */
+function ordinalOf(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const end = teen ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th";
+
+  return n + end;
+}
+
 /**
- * Where a week's points fall on his spread, in words a newcomer reads:
- * out in either tail the odds of a week that far out, a boom or a bust,
- * which says more about a 40 point week than "top 1%" does; near the
- * middle, about what he was projected; and otherwise the share of his
- * weeks it beat or fell under.
+ * Where a week's points fall on his spread, as a percentile a newcomer
+ * reads: near the middle, about what he was projected; out in either
+ * tail, a boom or a bust. The percentile stops at the 1st and the 99th,
+ * since the far tail is a fitted curve and "1 in 340" claimed more than
+ * it knew.
  */
 export function quantileSays(quantile: number): string {
-  const tail = Math.min(quantile, 1 - quantile);
-
-  if (tail < TAIL) {
-    return oneIn(tail).replace(/^1 in /, "1-in-") + (quantile > 0.5 ? " boom" : " bust");
-  }
-
   if (Math.abs(quantile - 0.5) <= PAR) {
     return "about his usual";
   }
 
-  const at = Math.round(quantile * 100);
+  const at = quantile > 0.5
+    ? Math.min(99, Math.floor(quantile * 100))
+    : Math.max(1, Math.ceil(quantile * 100));
+  const tail = Math.min(quantile, 1 - quantile) < TAIL;
 
-  return quantile > 0.5 ? `top ${100 - at}% week` : `bottom ${at}% week`;
+  return `${ordinalOf(at)} percentile` + (tail ? (quantile > 0.5 ? " boom" : " bust") : "");
 }
 
 /** what one player's week reads as next to his line */
@@ -1073,5 +1147,6 @@ export function reportFor(input: ReportInput): Report {
     zeroes: zeroesOf(input),
     stack: stackOf(notes, input),
     freeAgents: freeAgentsOf(input),
+    pickups: pickupsOf(input),
   };
 }
