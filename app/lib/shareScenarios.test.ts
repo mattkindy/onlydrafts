@@ -1,125 +1,147 @@
 import { describe, expect, it } from "vitest";
 
-import type { Result } from "./clinching.ts";
+import type { Atom, GoalPaths, Run, TeamPaths } from "./clinching.ts";
 import {
-  layoutScenarios, MOST_SURE, scenariosText, type ScenarioItem, type ScenariosInput,
+  gameLine, layoutScenarios, MOST_WAYS, scenariosText, wrapRuns,
+  type ScenarioItem, type ScenariosInput,
 } from "./shareScenarios.ts";
 
-const beat = (winner: string, loser: string, week = 0): Result => ({ winner, loser, week });
+const loss = (loser: string, winner: string): Atom =>
+  ({ kind: "result", winner, loser, week: 0, about: "loser" });
+const ahead = (team: string, of: string, lead: number): Atom => ({ kind: "ahead", team, of, lead });
+
+const BYE: GoalPaths = {
+  goal: "bye", win: true, exact: true,
+  chains: [[loss("bo", "al")], [ahead("me", "bo", 12.78)]],
+  games: [["me", "sam"], ["al", "bo"]],
+};
+const SPOT: GoalPaths = {
+  goal: "playoffs", win: false, exact: true,
+  chains: [[{ kind: "margin", winner: "me", loser: "sam", gap: 120.79, more: true }]],
+  games: [["me", "sam"]],
+};
+const PATHS: TeamPaths = { owner: "me", open: [BYE, SPOT], settled: [{ goal: "division", standing: "out" }] };
 
 const INPUT: ScenariosInput = {
   league: "Test League",
-  week: 13,
+  week: 14,
   team: "me",
   mine: "me",
-  clinch: { playoffs: "open" },
-  scenarios: {
-    sure: [[beat("me", "sam")], [beat("me", "sam"), beat("al", "bo")]],
-    onPoints: [[beat("al", "bo")]],
-    pointsWith: ["bo", "al"],
-  },
+  paths: PATHS,
   worked: true,
-  pf: new Map([["me", 1000], ["bo", 1017], ["al", 961]]),
-  ties: { won: 0.05, lost: 0.26, by: [{ by: "pf", share: 1 }], against: [] },
+  games: [
+    { a: "me", b: "sam", odds: 0.62, projected: [118.44, 104.2] },
+    { a: "al", b: "bo", odds: 0.3, projected: [100, 120] },
+  ],
 };
 
 const of = <K extends ScenarioItem["kind"]>(items: ScenarioItem[], kind: K) =>
   items.filter((i): i is Extract<ScenarioItem, { kind: K }> => i.kind === kind);
+// the no-break space that holds a dot to the word before it reads as a space
+const plain = (lines: string[]) => lines.map((line) => line.replace(/ /g, " "));
+const text = (runs: Run[]) => runs.map((r) => r.text).join("");
 
-describe("the ways-in picture", () => {
+describe("the ways-to-clinch picture", () => {
   const picture = layoutScenarios(INPUT);
-  const said = scenariosText(picture);
 
-  it("says whose ways in they are, and the week", () => {
-    expect(said[0]).toBe("Test League");
-    expect(picture.subtitle).toBe("how me gets in, week 13");
-  });
-
-  it("lists the ways that do it whatever the points, then the ones that need points", () => {
-    expect(said).toEqual([
+  it("reads like the team's card: settled, each open goal's ways, then the games that matter", () => {
+    expect(plain(scenariosText(picture))).toEqual([
       "Test League",
-      "how me gets in, week 13",
-      "in if any one of these happens",
-      "me beats sam",
-      "me beats sam",
-      "and al beats bo",
-      "in if these happen and me is ahead on points",
-      "al beats bo",
-      "If it comes down to points for, me trails bo by 17 and leads al by 39.",
-      "me won a tiebreak for a spot in 5% of simulated seasons and lost one in 26%,",
-      "mostly on points for.",
+      "how me clinches, week 14",
+      "Can't win the division",
+      "Clinches a first-round bye with",
+      "Win · Plus any one of these:",
+      "1. bo loss",
+      "2. Stay ahead of bo (lead: 12.78) in total points",
+      "Clinches a playoff spot with",
+      "Win by 120.80+",
+      "games that matter",
+      "me 62% 118.4",
+      "sam 38% 104.2",
+      "al 30% 100.0",
+      "bo 70% 120.0",
       "onlydrafts · from the table now and the games left",
     ]);
   });
 
-  it("numbers each way and puts it on a card tall enough for its results", () => {
+  it("puts each goal's ways on a card tall enough for its lines", () => {
     const cards = of(picture.items, "card");
-    const results = of(picture.items, "result");
+    const lines = of(picture.items, "line");
 
-    expect(results.map((r) => r.n)).toEqual(["1", "2", null, "1"]);
-    expect(cards.map((c) => c.height)).toEqual([68, 112, 68]);
-    results.forEach((r) => {
-      const card = cards.filter((c) => c.y <= r.y).at(-1)!;
+    expect(cards).toHaveLength(2);
+    lines.forEach((line) => {
+      const card = cards.filter((c) => c.y <= line.y).at(-1)!;
 
-      expect(r.y + 44).toBeLessThanOrEqual(card.y + card.height);
+      expect(line.y + 42).toBeLessThanOrEqual(card.y + card.height);
     });
   });
 
-  it("marks the team's own wins, the way the page outlines them", () => {
-    expect(of(picture.items, "result").map((r) => r.own)).toEqual(["win", "win", null, null]);
+  it("marks the team and your team in the games, and fills each bar by its chance", () => {
+    const sides = of(picture.items, "side");
+
+    expect(sides.map((s) => s.team)).toEqual([true, false, false, false]);
+    expect(sides.map((s) => s.share)).toEqual([0.62, 1 - 0.62, 0.3, 0.7]);
+
+    const theirs = of(layoutScenarios({ ...INPUT, team: "al" }).items, "side");
+
+    expect(theirs.map((s) => s.mine)).toEqual([true, false, false, false]);
   });
 
-  it("marks your team where the picture is about somebody else's", () => {
-    const theirs = layoutScenarios({ ...INPUT, team: "al", mine: "me" });
+  it("numbers the ways only where there is more than one, and wraps a long one under its number", () => {
+    const long: Atom[] = [
+      loss("bo", "al"), loss("cy", "di"), loss("ed", "flo"),
+      ahead("me", "bo", 1.5), ahead("me", "cy", 22.25), ahead("me", "ed", 70),
+    ];
+    const wrapped = layoutScenarios({
+      ...INPUT, paths: { ...PATHS, open: [{ ...SPOT, chains: [long, [loss("gus", "hal")]] }] },
+    });
+    const lines = of(wrapped.items, "line");
 
-    expect(of(theirs.items, "result").map((r) => r.mine)).toEqual(["winner", "winner", null, null]);
-    expect(of(picture.items, "result").every((r) => r.mine === null)).toBe(true);
+    expect(text(lines[0]!.runs)).toBe("Any one of these:");
+    expect(lines[1]!.n).toBe("1");
+    expect(lines[2]!.n).toBeNull();
+    expect(lines.filter((l) => l.n).map((l) => l.n)).toEqual(["1", "2"]);
+    lines.forEach((l) => expect(text(l.runs).startsWith("·")).toBe(false));
+    expect(plain(lines.map((l) => text(l.runs))).join(" ")).toContain(
+      "bo loss · cy loss · ed loss · Stay ahead of bo (lead: 1.50), cy (lead: 22.25) and ed (lead: 70.00) in total points",
+    );
+    expect(of(picture.items, "line").find((l) => text(l.runs).startsWith("Win by"))!.n).toBeNull();
   });
 
-  it("says the week of each result where more than one week is left", () => {
-    const later = layoutScenarios({
+  it("counts the ways it leaves off, without a bare count of a count", () => {
+    const many = Array.from({ length: MOST_WAYS + 3 }, (_, k) => [loss(`t${k}`, "x")]);
+    const said = scenariosText(layoutScenarios({
+      ...INPUT, paths: { ...PATHS, open: [{ ...SPOT, chains: many }] },
+    }));
+
+    expect(said.filter((s) => / loss$/.test(s))).toHaveLength(MOST_WAYS);
+    expect(said).toContain("Plus 3 more ways on the stats tab");
+  });
+
+  it("says where a settled team stands, and leaves the games off", () => {
+    const done = layoutScenarios({
       ...INPUT,
-      scenarios: { sure: [[beat("me", "sam"), beat("al", "bo", 1)]], onPoints: [], pointsWith: [] },
+      paths: {
+        owner: "me", open: [],
+        settled: [{ goal: "bye", standing: "clinched" }, { goal: "playoffs", standing: "clinched" }],
+      },
     });
 
-    expect(of(later.items, "result").map((r) => r.week)).toEqual(["wk 13", "wk 14"]);
-    expect(of(picture.items, "result").every((r) => r.week === null)).toBe(true);
-  });
-
-  it("counts the ways it leaves off, so the count adds up", () => {
-    const many = Array.from({ length: MOST_SURE + 3 }, (_, k) => [beat("me", `t${k}`)]);
-    const long = layoutScenarios({
-      ...INPUT, scenarios: { sure: many, onPoints: [], pointsWith: [] },
-    });
-
-    expect(of(long.items, "card").length).toBe(MOST_SURE);
-    expect(scenariosText(long)).toContain(`${MOST_SURE} of the ${MOST_SURE + 3} ways shown.`);
-  });
-
-  it("says a settled team is in or out, and what else it has clinched", () => {
-    const won = layoutScenarios({
-      ...INPUT, scenarios: null, clinch: { playoffs: "clinched", bye: "clinched" },
-    });
-    const gone = layoutScenarios({ ...INPUT, scenarios: null, clinch: { playoffs: "out" } });
-
-    expect(won.subtitle).toBe("me is in, week 13");
-    expect(scenariosText(won)).toContain("In the playoffs no matter what.");
-    expect(scenariosText(won)).toContain("Has clinched a bye.");
-    expect(gone.subtitle).toBe("me is out, week 13");
-    expect(scenariosText(gone)).toContain("Out of the playoffs no matter what.");
-  });
-
-  it("says so where there is no way in, or too many games left to list them", () => {
+    expect(done.subtitle).toBe("where me stands, week 14");
+    expect(scenariosText(done)).toContain("Clinched a first-round bye");
+    expect(scenariosText(done)).not.toContain("Clinched a playoff spot");
+    expect(of(done.items, "side")).toHaveLength(0);
     expect(scenariosText(layoutScenarios({
-      ...INPUT, scenarios: { sure: [], onPoints: [], pointsWith: [] },
-    }))).toContain("No way in.");
-    expect(scenariosText(layoutScenarios({ ...INPUT, scenarios: null, worked: false })))
-      .toContain("Too many games are left to list every way in.");
+      ...INPUT, paths: { owner: "me", open: [], settled: [{ goal: "playoffs", standing: "out" }] },
+    }))).toContain("Out of the playoffs");
   });
 
-  it("leaves the tiebreak line off where it is not given, as under a what-if", () => {
-    expect(scenariosText(layoutScenarios({ ...INPUT, ties: undefined })).join(" "))
-      .not.toContain("tiebreak");
+  it("says so where the points are not worked out, or too many games are left", () => {
+    expect(scenariosText(layoutScenarios({
+      ...INPUT, paths: { ...PATHS, open: [{ ...SPOT, exact: false }] },
+    }))).toContain("Where it comes down to total points, the points it takes are not worked out.");
+    expect(scenariosText(layoutScenarios({ ...INPUT, paths: null, worked: false })))
+      .toContain("Too many games are left to work out the ways to clinch.");
   });
 
   it("goes down the picture without two things in the same place", () => {
@@ -128,5 +150,42 @@ describe("the ways-in picture", () => {
     expect([...ys].sort((a, b) => a - b)).toEqual(ys);
     expect(new Set(ys).size).toBe(ys.length);
     expect(picture.height).toBeGreaterThan(ys.at(-1)! + 60);
+  });
+});
+
+describe("breaking a way into lines", () => {
+  it("breaks at spaces only, keeps each word's tone and holds the dot to the word before it", () => {
+    const lines = wrapRuns([
+      { text: "Win", tone: "win" }, { text: " · " },
+      { text: "Outscore " }, { text: "Kaifeng", tone: "team" }, { text: " by 3.02+ this week" },
+    ], 12);
+
+    expect(lines.map(text)).toEqual(["Win ·", "Outscore", "Kaifeng by", "3.02+ this", "week"]);
+    expect(lines[0]![0]).toEqual({ text: "Win", tone: "win" });
+    expect(lines[2]![0]).toEqual({ text: "Kaifeng", tone: "team" });
+  });
+});
+
+describe("a game's chance and projected points", () => {
+  const live = [{
+    a: "bo", b: "me", odds: 0.7, projected: [120, 100] as [number, number],
+    started: true, points: [40, 30] as [number, number],
+  }];
+
+  it("takes the matchup tab's, turned round to the order asked for", () => {
+    const turned = gameLine("me", "bo", live, undefined)!;
+
+    expect(turned).toMatchObject({ a: "me", b: "bo", projected: [100, 120] });
+    expect(turned.odds).toBeCloseTo(0.3, 9);
+    expect(gameLine("bo", "me", live, undefined)!.odds).toBe(0.7);
+  });
+
+  it("works it out from each side's projected scoring where the game is not live", () => {
+    const strength = new Map([["me", { mean: 110, sd: 20 }], ["al", { mean: 110, sd: 25 }], ["cy", { mean: 90, sd: 20 }]]);
+
+    expect(gameLine("me", "al", undefined, strength)!.odds).toBeCloseTo(0.5, 6);
+    expect(gameLine("me", "cy", undefined, strength)!.odds).toBeCloseTo(0.76, 2);
+    expect(gameLine("me", "cy", undefined, strength)!.projected).toEqual([110, 90]);
+    expect(gameLine("me", "zed", undefined, strength)).toBeNull();
   });
 });
