@@ -5217,9 +5217,9 @@ bands, share of weeks landing        80% range: below  inside  above     50% ran
   the same as Sleeper's (5.34 against 5.35 points).
 - On these weeks the blend weight sweeps toward Sleeper: 0.5 ships at
   65.2%, 1.0 reads 65.6%. Sleeper is ahead in eight of the thirteen weeks
-  and we are ahead in five. That is one season of weeks, and the weeks 4-9
-  read earlier (63.6% pairs) leaned the other way, so it is a lead to
-  test on past seasons with the same harness and not a change to make.
+  and we are ahead in five, four of them in weeks 4-9. That is one season
+  of weeks that splits by stretch, so it is a lead to test on past seasons
+  with the same harness and not a change to make.
 - The bands are right: 79.6% of weeks land inside the 80% range and 48.0%
   inside the 50% range. Quarterbacks clear their ceiling a little more
   often than they fall under their floor (12.3% against 8.4%), and tight
