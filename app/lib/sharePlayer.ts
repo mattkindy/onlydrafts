@@ -99,7 +99,7 @@ function aheadTiles(input: PlayerInput, weeks: WeekAhead[]): TileText[] {
   const apart = playoffs.length > 0 && playoffs.length < weeks.length;
 
   return [
-    { label: spanSays(weeks), value: String(Math.round(total)), note: `${(total / games).toFixed(1)} a game` },
+    { label: spanSays(weeks), value: String(Math.round(total)), note: `${(total / games).toFixed(1)} per game` },
     ...(apart
       ? [{ label: "playoffs", value: String(Math.round(expectedOf(playoffs))), note: spanSays(playoffs) }]
       : []),
@@ -132,7 +132,7 @@ export function layoutPlayer(input: PlayerInput): PlayerPicture {
     tiles: [
       ...(input.thisWeek && !now ? [{ label: `wk ${input.thisWeek.week}`, value: "bye", note: "no game" }] : []),
       ...(now ? [weekTile(now)] : []),
-      ...(input.ppg !== undefined ? [{ label: "a game", value: input.ppg.toFixed(1), note: "projected" }] : []),
+      ...(input.ppg !== undefined ? [{ label: "per game", value: input.ppg.toFixed(1), note: "projected" }] : []),
     ],
   });
   y += TILES + GAP;
@@ -189,10 +189,10 @@ export function layoutPlayer(input: PlayerInput): PlayerPicture {
     y += KEY;
 
     say(now.got !== null
-      ? `He scored ${now.got.toFixed(1)}. He does that well ` +
-        `${chanceSays(atLeast(shape.band, shape.chance, now.got))} of the time.`
-      : `Half the time he scores ${Math.round(shape.q1)} to ${Math.round(shape.q3)}` +
-        (shape.showSits ? `, and ${chanceSays(shape.sits)} of the time he does not play.` : "."));
+      ? `He scored ${now.got.toFixed(1)}. He scores that or more in ` +
+        `${chanceSays(atLeast(shape.band, shape.chance, now.got))} of simulations.`
+      : `Scores between ${Math.round(shape.q1)} and ${Math.round(shape.q3)} in 50% of simulations` +
+        (shape.showSits ? `, and does not play in ${chanceSays(shape.sits)}.` : "."));
     y += 10;
 
     items.push({ kind: "label", y, text: "his chance of scoring at least" });

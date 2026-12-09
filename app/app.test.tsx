@@ -130,7 +130,7 @@ const paneNames = (at: HTMLElement) =>
   Array.from(at.querySelectorAll(".ptabs [role=tab]")).map((b) => b.textContent);
 
 /** a player sheet's pane, opened on its tab */
-async function openPane(at: HTMLElement, name: "this week" | "ahead" | "so far" | "why") {
+async function openPane(at: HTMLElement, name: "this week" | "projections" | "history" | "why") {
   const tab = Array.from(at.querySelectorAll(".ptabs [role=tab]"))
     .find((b) => b.textContent === name) as HTMLButtonElement | undefined;
 
@@ -196,7 +196,7 @@ describe("the views", () => {
     // by heading rather than by count, since a board with sleeper
     // claims on it draws a third table between these two
     expect(headings(where)).toContain("every free agent");
-    expect(headings(where)).toContain("what each drop costs");
+    expect(headings(where)).toContain("value of your players");
     expect(where.querySelectorAll("table.line tbody tr").length)
       .toBeGreaterThan(5);
   });
@@ -361,7 +361,7 @@ describe("the views", () => {
 
     expect(headings(where)).toContain("sleepers");
     expect(where.textContent).toContain(free.name);
-    expect(where.textContent).toContain("+2.1 a game vs his draft spot");
+    expect(where.textContent).toContain("+2.1 per game vs his draft spot");
     expect(where.textContent).toContain("work share, scoring so far");
     // the term dragging his claim down is not a reason to add him
     expect(where.textContent).not.toContain("games played");
@@ -473,7 +473,7 @@ describe("the views", () => {
 
     // with no slate out and nothing played, the weeks ahead lead and the
     // reasons sit behind their own tab
-    expect(paneNames(where)).toEqual(["ahead", "why"]);
+    expect(paneNames(where)).toEqual(["projections", "why"]);
 
     // the next few weeks show, and the rest of the season opens on a tap
     const coming = () => where.querySelectorAll(".wk .bar").length;
@@ -500,7 +500,7 @@ describe("the views", () => {
       />,
       where,
     );
-    await openPane(where, "so far");
+    await openPane(where, "history");
     expect(headings(where)).toContain("played");
 
     // newest first, the work a column each, four weeks before the rest open
@@ -525,7 +525,7 @@ describe("the views", () => {
     await openPane(where, "why");
     const claim = where.querySelector(".claim")!;
 
-    expect(claim.querySelector("b")!.textContent).toBe("+2.1 a game vs his draft spot");
+    expect(claim.querySelector("b")!.textContent).toBe("+2.1 per game vs his draft spot");
     expect(claim.textContent).toContain("wk 1 · work share, scoring so far");
   });
 });
@@ -846,7 +846,7 @@ describe("a week row keeps its shape", () => {
       />,
       where,
     );
-    await openPane(where, "so far");
+    await openPane(where, "history");
 
     // the played weeks, newest first, with what he scored against his line
     const [week2, week1] = Array.from(where.querySelectorAll("table.played tbody tr"));
@@ -860,7 +860,7 @@ describe("a week row keeps its shape", () => {
     expect(week2!.querySelector(".vs")!.textContent).toBe("−7.0");
 
     // and the one still to come, with only its line
-    await openPane(where, "ahead");
+    await openPane(where, "projections");
     const coming = Array.from(where.querySelectorAll(".wk"))
       .filter((one) => one.querySelector(".wkpts"));
 
@@ -892,7 +892,7 @@ describe("a week row keeps its shape", () => {
       />,
       where,
     );
-    await openPane(where, "ahead");
+    await openPane(where, "projections");
 
     const [week2, week3] = Array.from(where.querySelectorAll(".wk"));
     const line = (week: Element) =>
@@ -1004,7 +1004,7 @@ describe("a player's recent weeks, the weeks ahead and the read", () => {
     const now = where.querySelector(".tiles.key .tile")!;
 
     expect(now.querySelector("i")!.textContent).toBe("wk 4 v DDD");
-    expect(paneNames(where)).toEqual(["this week", "ahead", "so far"]);
+    expect(paneNames(where)).toEqual(["this week", "projections", "history"]);
     expect(where.querySelector(".ptabs [aria-selected=true]")!.textContent).toBe("this week");
     expect(where.querySelector(".wshape")).not.toBeNull();
 
@@ -1042,13 +1042,13 @@ describe("a player's recent weeks, the weeks ahead and the read", () => {
       />,
       where,
     );
-    await openPane(where, "ahead");
+    await openPane(where, "projections");
 
     const tiles = Array.from(where.querySelectorAll(".ppane .tiles.key .tile"))
       .map((t) => Array.from(t.children).map((k) => k.textContent));
 
     expect(tiles).toEqual([
-      ["wk 14–17", "42", "10.5 a game"],
+      ["wk 14–17", "42", "10.5 per game"],
       ["playoffs", "30", "wk 15–17"],
       ["rank", "WR2", "of 3"],
     ]);
@@ -1073,7 +1073,7 @@ describe("a player's recent weeks, the weeks ahead and the read", () => {
       />,
       where,
     );
-    await openPane(where, "ahead");
+    await openPane(where, "projections");
 
     expect(where.querySelector(".ppane .hint")!.textContent)
       .toBe("Not expected to play again this season.");
@@ -1101,7 +1101,7 @@ describe("this week as a shape", () => {
 
     expect(shape.querySelectorAll(".wbar").length).toBeGreaterThanOrEqual(8);
     expect(shape.querySelector(".wbar.sits")).toBeNull();
-    expect(where.querySelector(".wsays")!.textContent).toBe("Half the time he scores 8 to 12.");
+    expect(where.querySelector(".wsays")!.textContent).toBe("Scores between 8 and 12 in 50% of simulations.");
     expect(Array.from(where.querySelectorAll(".tiles.chance .tile"))
       .map((t) => [t.querySelector("i")!.textContent, t.querySelector("b")!.textContent]))
       .toEqual([["10+ pts", "50%"], ["15+ pts", "10%"], ["20+ pts", "1%"], ["25+ pts", "<1%"]]);
@@ -1130,7 +1130,7 @@ describe("this week as a shape", () => {
     expect(now.querySelector("b")!.textContent).toBe("21.0");
     expect(now.querySelector("span")!.textContent).toBe("scored · proj 10.0");
     expect(where.querySelector(".wshape .wgot")).not.toBeNull();
-    expect(where.querySelector(".wsays")!.textContent).toMatch(/^He scored 21\.0\. He does that well/);
+    expect(where.querySelector(".wsays")!.textContent).toMatch(/^He scored 21\.0\. He scores that or more in/);
   });
 
   it("gives the week he may sit a bar of its own", () => {
@@ -1179,10 +1179,10 @@ describe("this week as a shape", () => {
     const bars = where.querySelectorAll(".wshape .whit");
 
     await tap(bars[4]!);
-    expect(where.querySelector(".wsays")!.textContent).toMatch(/points: \d+% of weeks/);
+    expect(where.querySelector(".wsays")!.textContent).toMatch(/points: \d+% of simulations/);
     expect(where.querySelectorAll(".wshape .wbar.on").length).toBe(1);
     await tap(bars[4]!);
-    expect(where.querySelector(".wsays")!.textContent).toBe("Half the time he scores 8 to 12.");
+    expect(where.querySelector(".wsays")!.textContent).toBe("Scores between 8 and 12 in 50% of simulations.");
   });
 
   describe("a week gone by opens on a tap", () => {
@@ -1214,7 +1214,7 @@ describe("this week as a shape", () => {
 
       expect(past.querySelector("h2")!.textContent).toBe("wk 12 @ SEA: how it could have gone");
       expect(past.querySelector(".wgot")).not.toBeNull();
-      expect(past.querySelector(".wsays")!.textContent).toMatch(/^He scored 19\.0\. He does that well/);
+      expect(past.querySelector(".wsays")!.textContent).toMatch(/^He scored 19\.0\. He scores that or more in/);
       expect(past.querySelector(".tiles.chance")).toBeNull();
       await tap(past.querySelector("button.textbtn")!);
       expect(where.querySelector(".pastweek")).toBeNull();
@@ -1222,12 +1222,12 @@ describe("this week as a shape", () => {
 
     it("from the season so far, drawn as a line over the ranges", async () => {
       sheet();
-      await openPane(where, "so far");
+      await openPane(where, "history");
 
       const chart = where.querySelector(".spath")!;
 
       expect(chart.querySelectorAll(".sdot").length).toBe(3);
-      expect(where.querySelector(".ppane .wsays")!.textContent).toBe("Over his proj in 1 of 3 games.");
+      expect(where.querySelector(".ppane .wsays")!.textContent).toBe("Beat his projection in 1 out of 3 games (33%).");
       await tap(chart.querySelectorAll(".whit")[2]!);
       expect(where.querySelector(".ppane .wsays")!.textContent)
         .toBe("Wk 13 @ NYG: scored 9.0, proj 10.0, 80% range 5.0 to 15.0.");
@@ -1236,7 +1236,7 @@ describe("this week as a shape", () => {
 
     it("from a row of the weeks played, opened under the row", async () => {
       sheet();
-      await openPane(where, "so far");
+      await openPane(where, "history");
       await tap(where.querySelector("table.played tr.opens")!);
       expect(where.querySelector("table.played tr.opened .pastweek h2")!.textContent)
         .toBe("wk 13 @ NYG: how it could have gone");
@@ -1700,7 +1700,7 @@ describe("the card reads like a draft card", () => {
 
     expect(rows.length).toBe(2);
     expect(rows.map((r) => r.children[0]!.textContent))
-      .toEqual(["season", "a game"]);
+      .toEqual(["season", "per game"]);
     expect(table.querySelectorAll("thead th").length)
       .toBe(rows[0]!.children.length);
   });

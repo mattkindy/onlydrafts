@@ -250,7 +250,7 @@ export function groupsFor(
     .slice(0, GROUP_SIZE)
     .map(({ row, average, work }) => ({
       p: row.p,
-      why: `${average.toFixed(1)} a game on ${Math.round(work.recent.snaps)}% ` +
+      why: `${average.toFixed(1)} per game on ${Math.round(work.recent.snaps)}% ` +
         "of snaps",
     }));
 

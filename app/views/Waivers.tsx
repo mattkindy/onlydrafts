@@ -17,6 +17,7 @@ import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
 
 import { keep, normalizeName, stored } from "../lib/store.ts";
+import { searchMatches } from "../lib/teamNames.ts";
 import type { Player } from "../lib/scoring.ts";
 import { claimWords, reasonWords } from "../lib/sleeperWords.ts";
 import type { League, Matchup } from "../lib/providers.ts";
@@ -261,7 +262,7 @@ interface Paid {
 }
 
 function AddRow(
-  { row, at, figures, absent, paid, span, sky, hurt, onMore }: {
+  { row, at, figures, absent, paid, span, sky, hurt, thisWeek, onMore }: {
     row: Add;
     /** where he is in this week's lineup, when the week is loaded */
     at: { slot: string | null } | null;
@@ -274,9 +275,15 @@ function AddRow(
     sky?: SlateRow;
     /** what the injury report says of him, so a man on a list says so */
     hurt?: { status: string; part?: string } | undefined;
+    /** the week being played, so a bye still to come can be named */
+    thisWeek?: number | null | undefined;
     onMore: () => void;
   },
 ) {
+  const byeAhead = row.p.bye != null && thisWeek != null && row.p.bye >= thisWeek
+    ? row.p.bye
+    : null;
+
   const badge = injuryBadge(hurt);
 
   return (
@@ -302,6 +309,8 @@ function AddRow(
         {/* his work beside his points, which is how a role reads apart
             from a fluke */}
         {workWords(row.p) && <i class="work">{workWords(row.p)}</i>}
+        {/* the week he cannot help you, which matters more than any reason */}
+        {byeAhead !== null && <i class="work">bye week {byeAhead}</i>}
       </td>
       <td data-label="pos">{row.p.position}</td>
       {/* a season of him says nothing about one week, and the week's own
@@ -399,8 +408,7 @@ function missingWeek(
 export function notOnTheWire(
   query: string, league: League, players: Player[], posFilter: string,
 ): string {
-  const wanted = normalizeName(query);
-  const named = (name: string) => normalizeName(name).includes(wanted);
+  const named = (name: string) => searchMatches({ name }, query);
   const held = league.allRosters
     .flatMap((r) => r.keys.map((m) => ({ m, owner: r.owner })))
     .filter(({ m }) => named(m.name));
@@ -415,7 +423,7 @@ export function notOnTheWire(
       .join(" ");
   }
 
-  const known = players.find((p) => named(p.name));
+  const known = players.find((p) => searchMatches(p, query));
 
   if (known && !matchesFilter(known, posFilter)) {
     return `${known.name} is a ${known.position}; switch the filter to see him.`;
@@ -454,7 +462,7 @@ export interface BestMove {
  * and a half a game either way (`kickerSeasonEval.ts --rest`).
  */
 const LEANS: Record<string, string> = {
-  K: "Kicker projections miss by about a point and a half a game either way, " +
+  K: "Kicker projections miss by about a point and a half per game either way, " +
     "so this is a lean, not a lock.",
 };
 
@@ -697,8 +705,7 @@ export function Waivers(props: Props) {
   const worth = priced.filter(({ paid }) => worthMaking(paid));
   const rest = listed.slice(PRICED).filter((row) => row.added >= WORTH_ADDING);
   const wanted = normalizeName(query.trim());
-  const matching = (row: { p: Player }) =>
-    !wanted || normalizeName(row.p.name).includes(wanted);
+  const matching = (row: { p: Player }) => searchMatches(row.p, query);
   const paidFor = new Map(priced.map(({ row, paid }) => [row.p.key, paid]));
 
   /**
@@ -951,6 +958,7 @@ export function Waivers(props: Props) {
               span={span}
               sky={span === "week" ? props.rows.get(row.p.key) : undefined}
               hurt={hurtWord(props.listed.get(row.p.key), props.rows.get(row.p.key))}
+              thisWeek={props.week}
               {...addSeen(row, paid)}
               onMore={() => props.onMore(row.p)}
             />
@@ -968,13 +976,12 @@ export function Waivers(props: Props) {
         </p>
       )}
 
+      {/* the rest are not worth a row each, but a reader looking for one
+          of them can still find him by name */}
       {hidden > 0 && (
-        <p class="hint" title={span === "week"
-          ? "they add less than 1% to your win chance this week, or are " +
-            "too far down the list to check"
-          : "they add less than 1% to your win chance, which is within " +
-            "the noise of the simulation"}>
-          {hidden} hidden
+        <p class="hint">
+          {hidden} more add less than 1% to your win chance
+          {span === "week" ? " this week" : ""}. Search a name to see any of them.
         </p>
       )}
 
@@ -990,7 +997,7 @@ export function Waivers(props: Props) {
         aria-expanded={showDrops}
         onClick={() => setShowDrops((on) => !on)}
       >
-        <h2>what each drop costs</h2>
+        <h2>value of your players</h2>
         <svg
           class={"chev" + (showDrops ? " open" : "")}
           viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"

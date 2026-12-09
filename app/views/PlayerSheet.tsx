@@ -7,7 +7,7 @@
  */
 
 import { Fragment } from "preact";
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { SEASON_WEEKS } from "../lib/availability.ts";
 import type { Pays, Player } from "../lib/scoring.ts";
@@ -112,7 +112,7 @@ function KeyTiles(
         </div>
       )}
       {p.ppg !== undefined && (
-        <div class="tile"><i>a game</i><b>{p.ppg.toFixed(1)}</b></div>
+        <div class="tile"><i>per game</i><b>{p.ppg.toFixed(1)}</b></div>
       )}
       <div class="tile">
         <i>adp</i>
@@ -346,7 +346,7 @@ function RecentForm({ rows, position }: { rows: WeekRow[]; position: string }) {
       <p class="pkey">
         <span><i class="kseg k-box" />proj</span>
         <span><i class="kseg k-won" /><i class="kseg k-under" />scored, over or under</span>
-        <span class="ktap">tap a week to open it</span>
+        <span class="ktap">Tap a week for details.</span>
       </p>
       {opened && <PastWeek row={opened} position={position} onClose={() => setOpen(null)} />}
     </>
@@ -503,13 +503,13 @@ function WeekShape({ row, position, title = "how his week could go", tiles = tru
   };
   const says = at === null
     ? got !== null
-      ? `He scored ${got.toFixed(1)}. He does that well ${pct(atLeast(band, chance, got))} of the time.`
-      : `Half the time he scores ${Math.round(q1)} to ${Math.round(q3)}.`
+      ? `He scored ${got.toFixed(1)}. He scores that or more in ${pct(atLeast(band, chance, got))} of simulations.`
+      : `Scores between ${Math.round(q1)} and ${Math.round(q3)} in 50% of simulations.`
     : at < 0
       ? `Does not play: ${pct(sits)}.`
       : at === bins.length - 1
-        ? `${edge(bins[at]!.from)} points or more: ${pct(bins[at]!.share)} of weeks.`
-        : `${edge(bins[at]!.from)} to ${edge(bins[at]!.to)} points: ${pct(bins[at]!.share)} of weeks` +
+        ? `${edge(bins[at]!.from)} points or more: ${pct(bins[at]!.share)} of simulations.`
+        : `${edge(bins[at]!.from)} to ${edge(bins[at]!.to)} points: ${pct(bins[at]!.share)} of simulations` +
           ` · ${edge(bins[at]!.from)} or more: ${pct(atLeast(band, chance, bins[at]!.from))}.`;
 
   return (
@@ -517,7 +517,7 @@ function WeekShape({ row, position, title = "how his week could go", tiles = tru
       <h2>{title}</h2>
       <svg
         class="wshape" viewBox={`0 0 ${SHAPE_W} ${SHAPE_H}`} role="img"
-        aria-label={`Half the time ${Math.round(q1)} to ${Math.round(q3)} points` +
+        aria-label={`Between ${Math.round(q1)} and ${Math.round(q3)} points in 50% of simulations` +
           (showSits ? `, ${pct(sits)} he does not play` : "")}
         onPointerLeave={(e) => byMouse(e) && setHover(null)}
       >
@@ -585,8 +585,16 @@ const pastTitle = (row: WeekRow) =>
 function PastWeek({ row, position, onClose }: {
   row: WeekRow; position: string; onClose: () => void;
 }) {
+  const at = useRef<HTMLDivElement>(null);
+
+  // the week opens under the figure, often past the bottom of a phone,
+  // so it is brought up to where the tap was rather than left unseen
+  useEffect(() => {
+    at.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }, [row.week.w]);
+
   return (
-    <div class="pastweek">
+    <div class="pastweek" ref={at}>
       <WeekShape key={row.week.w} row={row} position={position} title={pastTitle(row)} tiles={false} />
       <button class="textbtn" onClick={onClose}>close wk {row.week.w}</button>
     </div>
@@ -627,7 +635,7 @@ function AheadSum(
         <div class="tile">
           <i>{spanSays(weeks)}</i>
           <b>{Math.round(total)}</b>
-          <span>{(total / games).toFixed(1)} a game</span>
+          <span>{(total / games).toFixed(1)} per game</span>
         </div>
         {apart && (
           <div class="tile">
@@ -756,7 +764,8 @@ function SeasonPath({ rows, position }: { rows: WeekRow[]; position: string }) {
       ? `Wk ${shown.week.w} ${shown.week.opp}: did not play.`
       : `Wk ${shown.week.w} ${shown.week.opp}: scored ${shown.got.toFixed(1)}, ` +
         `proj ${shown.band.pts.toFixed(1)}, 80% range ${shown.band.low.toFixed(1)} to ${shown.band.high.toFixed(1)}.`
-    : `Over his proj in ${over} of ${scored.length} ${scored.length === 1 ? "game" : "games"}.`;
+    : `Beat his projection in ${over} out of ${scored.length} ${scored.length === 1 ? "game" : "games"}` +
+      ` (${Math.round((100 * over) / scored.length)}%).`;
   const opened = rows.find((r) => r.week.w === pick && r.got !== null);
 
   return (
@@ -810,14 +819,14 @@ function SeasonPath({ rows, position }: { rows: WeekRow[]; position: string }) {
         <span><i class="kline median" />proj</span>
         <span><i class="kseg k-rib80" />80% range</span>
         <span><i class="kseg k-rib50" />50% range</span>
-        <span class="ktap">tap a week to open it</span>
+        <span class="ktap">Tap a week's point for details.</span>
       </p>
       {opened && <PastWeek row={opened} position={position} onClose={() => setPick(null)} />}
     </>
   );
 }
 
-/** what the season so far adds up to: his points, a game, and the games */
+/** what the season so far adds up to: his points, per game, and the games */
 function SoFar({ rows }: { rows: WeekRow[] }) {
   const scored = rows.filter((r) => r.got !== null);
 
@@ -831,11 +840,11 @@ function SoFar({ rows }: { rows: WeekRow[] }) {
   return (
     <div class="tiles key">
       <div class="tile"><i>points</i><b>{Math.round(total)}</b><span>{scored.length} games</span></div>
-      <div class="tile"><i>a game</i><b>{(total / scored.length).toFixed(1)}</b></div>
+      <div class="tile"><i>per game</i><b>{(total / scored.length).toFixed(1)}</b></div>
       <div class="tile">
         <i>vs proj</i>
         <b>{total >= line ? "+" : "−"}{Math.abs((total - line) / scored.length).toFixed(1)}</b>
-        <span>a game</span>
+        <span>per game</span>
       </div>
     </div>
   );
@@ -848,7 +857,7 @@ const hasWhy = (p: Player, plus: string[], minus: string[]) =>
 type Pane = "week" | "ahead" | "behind" | "why";
 
 const PANE_SAYS: Record<Pane, string> = {
-  week: "this week", ahead: "ahead", behind: "so far", why: "why",
+  week: "this week", ahead: "projections", behind: "history", why: "why",
 };
 
 /** the sheet's tabs, a row of them under the figures that lead it */

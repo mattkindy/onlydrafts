@@ -10,7 +10,7 @@
  * gap is not read as if it settled anything.
  */
 
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import {
   hurtWord, isSplit, onRoster, splitBy, splitNote, verdict, SPLIT_AT,
@@ -18,6 +18,7 @@ import {
 } from "../lib/slate.ts";
 import type { Listed } from "../lib/availability.ts";
 import { normalizeName } from "../lib/store.ts";
+import { searchMatches } from "../lib/teamNames.ts";
 import { injuryBadge } from "./Draft.tsx";
 import { WeatherMark } from "./WeatherMark.tsx";
 import { Reading } from "./Reading.tsx";
@@ -43,7 +44,7 @@ function Chips({ row, his }: { row: SlateRow; his: Listed | undefined }) {
   // the word alone does not say why his number moved, so the chance rides
   // along with it
   const marked = chance !== undefined && chance > 0 && chance < 1;
-  const odds = marked ? `, ${Math.round(chance! * 100)}%` : "";
+  const odds = marked ? ` · ${Math.round(chance! * 100)}% to play` : "";
   const why = marked
     ? `. About ${Math.round(chance! * 100)}% of players with this status ` +
       "end up playing, and his projection is lowered to match"
@@ -67,7 +68,7 @@ function Chips({ row, his }: { row: SlateRow; his: Listed | undefined }) {
           class="badge even"
           title={`he has missed ${row.gamesMissedRecent} of the last few games`}
         >
-          missed {row.gamesMissedRecent}
+          missed {row.gamesMissedRecent} {row.gamesMissedRecent === 1 ? "game" : "games"}
         </span>
       )}
       {row.absenceShare >= STARTER_OUT_AT && (
@@ -102,13 +103,21 @@ function Spread({ row, max }: { row: SlateRow; max: number }) {
 function Compare({ pair }: { pair: [SlateRow, SlateRow] }) {
   const [a, b] = pair;
   const call = verdict(a, b);
+  const at = useRef<HTMLDivElement>(null);
+
+  // the comparison opens above the table, out of sight of the row just
+  // tapped, so the page goes to it
+  useEffect(() => {
+    at.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }, [a.playerId, b.playerId]);
 
   return (
-    <div class="clock">
+    <div class="clock" ref={at}>
       <div class="big">{call.says}</div>
       <div class="sub">
-        {call.gap.toFixed(1)} points between them
-        {call.start ? `, ${call.start.name} ahead` : ""}
+        {call.start
+          ? `${call.start.name} ahead by ${call.gap.toFixed(1)} points`
+          : `${call.gap.toFixed(1)} points apart`}
       </div>
       <table class="line">
         <thead>
@@ -156,8 +165,7 @@ export function WeekRanks({ slate, rows: priced, roster, listed }: Props) {
     return all
       .filter((row) => posFilter === "ALL" || row.position === posFilter)
       .filter((row) => !mineOnly || onRoster(roster, row))
-      .filter((row) => !wanted ||
-        normalizeName(row.name).includes(normalizeName(wanted)))
+      .filter((row) => searchMatches(row, wanted))
       .sort((a, b) => b.blend - a.blend);
   }, [slate, priced, posFilter, mineOnly, query, roster]);
 

@@ -191,8 +191,8 @@ export function Advice(
             />{" "}
             at {swap.slot}{" "}
             <span class="gain">
-              ({gainPct(swap.gains)} to win, outscores him{" "}
-              {pct(swap.outscores)} of the time)
+              ({gainPct(swap.gains)} to win, projected to outscore him in{" "}
+              {pct(swap.outscores)} of simulations)
             </span>
           </li>
         ))}

@@ -52,7 +52,7 @@ export function reasonWords(said: Sleeper, most = REASONS_SHOWN): string {
 export function claimWords(said: Sleeper): string {
   const sign = said.score > 0 ? "+" : "";
 
-  return `${sign}${said.score.toFixed(1)} a game vs his draft spot`;
+  return `${sign}${said.score.toFixed(1)} per game vs his draft spot`;
 }
 
 /**
@@ -63,7 +63,7 @@ export function claimWords(said: Sleeper): string {
 const WORTH_SAYING = 0.2;
 
 /**
- * The other claim, as "14.2 a game, about a 35% chance he gets the job".
+ * The other claim, as "14.2 per game, about a 35% chance he gets the job".
  * Nothing comes back when the board has no contingent parts for him or
  * when the job is too far off to be worth the room.
  */
@@ -75,6 +75,6 @@ export function roleWords(said: Sleeper): string {
     return "";
   }
 
-  return `${would.toFixed(1)} a game, about a ` +
+  return `${would.toFixed(1)} per game, about a ` +
     `${Math.round(chance * 100)}% chance he gets the job`;
 }

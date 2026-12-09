@@ -367,7 +367,7 @@ function StatLine({ p }: { p: Player }) {
           {season.map((f) => <td key={f.label}>{f.value.toFixed(0)}</td>)}
         </tr>
         <tr>
-          <th>a game</th>
+          <th>per game</th>
           {game.map((f) => <td key={f.label}>{f.value.toFixed(1)}</td>)}
         </tr>
       </tbody>

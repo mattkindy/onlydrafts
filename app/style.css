@@ -629,6 +629,10 @@
   .ptabs { position: sticky; top: 0; z-index: 2; display: flex;
     background: var(--panel); padding: var(--s2) 0; margin: var(--s2) 0 0; }
   .ppane { min-height: 14rem; }
+  /* each section of a pane set apart by a rule and room above it, so a
+     chart's key does not run into the next heading */
+  .ppane h2:not(:first-child) { margin-top: var(--s5); padding-top: var(--s4);
+    border-top: 1px solid var(--edge); }
   /* this week as bars: the middle half darker, the rest of the 80% lighter,
      the long tail lighter still and the week he sits apart in grey */
   .wshape { display: block; width: 100%; height: auto; margin-top: var(--s2);
@@ -815,7 +819,8 @@
      highlight so a player of yours still shows the disagreement. */
   table.ranks tr.split td { background: color-mix(in srgb, var(--mark) 10%, transparent); }
   table.ranks tr.picked td { background: color-mix(in srgb, var(--go) 16%, transparent); }
-  table.ranks .badge { margin-left: var(--s1); }
+  /* a badge never breaks inside itself; a row of them wraps between badges */
+  table.ranks .badge { margin-left: var(--s1); white-space: nowrap; display: inline-block; }
 
   /* one head to head. The two sides sit either side of the score, and
      the bar under them is the win chance, filled from the left for the

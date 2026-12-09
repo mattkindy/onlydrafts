@@ -167,7 +167,7 @@ describe("who to start", () => {
 
     const badge = rowFor("Ja'Marr Chase").querySelector(".badge")!;
 
-    expect(badge.textContent).toBe("questionable, 64%");
+    expect(badge.textContent).toBe("questionable · 64% to play");
     expect(badge.getAttribute("title")).toContain("64% of players with this status");
   });
 

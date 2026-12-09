@@ -40,7 +40,7 @@ describe("the player picture", () => {
   it("leads with this week's line and his average, each with its label", () => {
     expect(of(picture.items, "tiles")[0]!.tiles).toEqual([
       { label: "wk 13 @ NYG", value: "18.4", note: "proj · 80% range 9–29" },
-      { label: "a game", value: "19.1", note: "projected" },
+      { label: "per game", value: "19.1", note: "projected" },
     ]);
   });
 
@@ -51,7 +51,7 @@ describe("the player picture", () => {
       { label: "wk 13 @ NYG", value: "29.3", note: "scored · proj 18.4" });
     expect(of(played.items, "shape")[0]!.ticks.map((t) => t.kind)).toEqual(["proj", "got"]);
     expect(playerText(played)).toContain("scored");
-    expect(playerText(played).join(" ")).toMatch(/He scored 29\.3\. He does that well \d+% of the time\./);
+    expect(playerText(played).join(" ")).toMatch(/He scored 29\.3\. He scores that or more in \d+% of simulations\./);
   });
 
   it("draws a bar for every bar on the card, coloured by the range it falls in", () => {
@@ -81,11 +81,11 @@ describe("the player picture", () => {
     expect(drawn.sits).not.toBeNull();
     expect(drawn.sits!.x + drawn.sits!.w).toBeLessThan(drawn.bars[0]!.x);
     expect(drawn.scale[0]!.text).toBe("out");
-    expect(playerText(doubtful).join(" ")).toContain("25% of the time he does not play");
+    expect(playerText(doubtful).join(" ")).toContain("does not play in 25%");
   });
 
   it("says the middle half of his weeks, and keys every mark on the bars", () => {
-    expect(said).toContain(`Half the time he scores ${Math.round(shape.q1)} to ${Math.round(shape.q3)}.`);
+    expect(said).toContain(`Scores between ${Math.round(shape.q1)} and ${Math.round(shape.q3)} in 50% of simulations.`);
     expect(of(picture.items, "key")[0]!.keys.map((k) => k.text))
       .toEqual(["80% range", "50% range", "proj"]);
   });
@@ -101,7 +101,7 @@ describe("the player picture", () => {
 
   it("adds up the rest of his season, the playoffs apart, and ranks it", () => {
     expect(of(picture.items, "tiles")[2]!.tiles).toEqual([
-      { label: "wk 14–17", value: "76", note: "19.0 a game" },
+      { label: "wk 14–17", value: "76", note: "19.0 per game" },
       { label: "playoffs", value: "57", note: "wk 15–17" },
       { label: "rank", value: "QB3", note: "of 32 at QB" },
     ]);

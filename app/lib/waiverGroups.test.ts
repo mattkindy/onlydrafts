@@ -113,7 +113,7 @@ describe("the wire, grouped", () => {
     );
 
     expect(said.fluke.map((g) => g.p.key)).toEqual(["lucky"]);
-    expect(said.fluke[0]!.why).toBe("14.0 a game on 32% of snaps");
+    expect(said.fluke[0]!.why).toBe("14.0 per game on 32% of snaps");
   });
 });
 

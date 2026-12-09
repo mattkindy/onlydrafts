@@ -284,7 +284,6 @@ const ALSO = 0.25;
 const SPARE = 0.2;
 
 /** out of ten, which reads easier on a card than a percentage */
-const tenths = (share: number) => Math.round(10 * share);
 
 const pctOf = (share: number) => `${Math.round(100 * share)}%`;
 
@@ -311,7 +310,7 @@ function byeWords(byes: ByeCover[]): string {
     return "";
   }
 
-  const lead = `starts ${pctOf(first.share)} of the time in week ${first.week}, ` +
+  const lead = `starts in ${pctOf(first.share)} of simulations in week ${first.week}, ` +
     `when ${first.name} is on bye`;
 
   if (!second) {
@@ -324,24 +323,26 @@ function byeWords(byes: ByeCover[]): string {
 
 /**
  * Outscoring the man he replaces this close to half the time is a coin
- * flip, and "5 weeks of 10" read as a reason when it is the absence of one.
+ * flip, and a bare 50% reads as a reason when it is the absence of one,
+ * so the line says so.
  */
 const A_COIN_FLIP = [0.45, 0.56];
 
 const PART_WORDS: Record<WhyKind, (part: WhyPart) => string> = {
   over: (part) =>
     part.outscored >= A_COIN_FLIP[0]! && part.outscored < A_COIN_FLIP[1]!
-      ? `starts over ${part.name}, though he outscores him only about half ` +
-        "the time"
-      : `starts over ${part.name} and outscores him in ` +
-        `${tenths(part.outscored)} weeks of 10`,
+      ? `starts over ${part.name}: a coin flip, projected to outscore him in ` +
+        `${pctOf(part.outscored)} of weeks`
+      : `starts over ${part.name}: projected to outscore him in ` +
+        `${pctOf(part.outscored)} of weeks`,
   bye: (part) => byeWords(part.byes),
   hurt: (part) => `fills in for ${part.name}, who is ${listedAs(part.status)}`,
-  missing: (part) => `fills in when ${part.name} misses a game`,
+  missing: (part) => `starts in ${pctOf(part.starts)} of weeks, the ones ` +
+    `${part.name} is projected to miss through injury`,
   wire: (part) => part.empty
     ? `you have no ${NOBODY_AT[part.empty] ?? part.empty} to start, so he starts ` +
-      `${tenths(part.starts)} weeks of 10`
-    : `starts ${tenths(part.starts)} weeks of 10 in a spot nobody on your ` +
+      `in ${pctOf(part.starts)} of weeks`
+    : `starts in ${pctOf(part.starts)} of weeks in a spot nobody on your ` +
       "roster can fill",
 };
 

@@ -763,31 +763,19 @@ export interface Verdict {
 export function verdict(a: SlateRow, b: SlateRow): Verdict {
   const gap = Math.abs(a.blend - b.blend);
   const ahead = a.blend >= b.blend ? a : b;
+  const behind = ahead === a ? b : a;
+  const outscores = (share: number) =>
+    `${ahead.name} is projected to outscore ${behind.name} in ${share}% of weeks.`;
 
   if (gap < 2) {
-    return {
-      gap,
-      start: null,
-      says: "coin flip, either one. Under two points apart, whichever " +
-        "you start wins about 54% of the time.",
-    };
+    return { gap, start: null, says: `coin flip. ${outscores(54)}` };
   }
 
   if (gap < 5) {
-    return {
-      gap,
-      start: ahead,
-      says: `lean ${ahead.name}. Two to five points apart, the higher ` +
-        "projection wins about 66% of the time.",
-    };
+    return { gap, start: ahead, says: `lean ${ahead.name}. ${outscores(66)}` };
   }
 
-  return {
-    gap,
-    start: ahead,
-    says: `start ${ahead.name}. Five points or more apart, the higher ` +
-      "projection wins about 83% of the time.",
-  };
+  return { gap, start: ahead, says: `start ${ahead.name}. ${outscores(83)}` };
 }
 
 /**

@@ -72,7 +72,7 @@ describe("why a waiver add is worth it", () => {
     const [add] = addsFor(roster, [aMan("Spare", "WR", 9.5, 14)], SLOTS, aRoom());
 
     expect(whyWords(add!.why)).toMatch(
-      /^Starts \d+% of the time in week 7, when Nacua is on bye\. You can drop him after week 7\.$/);
+      /^Starts in \d+% of simulations in week 7, when Nacua is on bye\. You can drop him after week 7\.$/);
   });
 
   it("is no help in a bye week that is his own too", () => {
@@ -89,7 +89,7 @@ describe("why a waiver add is worth it", () => {
     expect(over?.kind).toBe("over");
     expect(over?.name).toBe("Pittman");
     expect(whyWords(add!.why)).toMatch(
-      /^Starts over Pittman and outscores him in \d+ weeks of 10\./);
+      /^Starts over Pittman: projected to outscore him in \d+% of weeks\./);
   });
 
   it("names the starter the injury report has out", () => {
@@ -144,12 +144,12 @@ describe("a pickup who starts over a man he barely outscores", () => {
     weekly: [], from: 11,
   } as unknown as Parameters<typeof whyWords>[0]);
 
-  it("says it is about half the time", () => {
+  it("calls about half the time a coin flip, with the share", () => {
     expect(over(0.53)).toBe(
-      "Starts over Spencer Shrader, though he outscores him only about half the time.");
+      "Starts over Spencer Shrader: a coin flip, projected to outscore him in 53% of weeks.");
   });
 
-  it("gives the count where it says something", () => {
-    expect(over(0.7)).toBe("Starts over Spencer Shrader and outscores him in 7 weeks of 10.");
+  it("gives the share where it says something", () => {
+    expect(over(0.7)).toBe("Starts over Spencer Shrader: projected to outscore him in 70% of weeks.");
   });
 });
