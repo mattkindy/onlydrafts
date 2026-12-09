@@ -5227,3 +5227,37 @@ bands, share of weeks landing        80% range: below  inside  above     50% ran
 - The shipped quarterback line runs 1.2 points a game under what they
   scored, and the correction on Sleeper's line takes Sleeper from a point
   over to nearly two under. The correction may be too strong this season.
+
+# How the August board did as a draft board
+
+`draftReview.ts` reads the board as it stood before the league's draft
+(committed 30 August 2026) and orders each position two ways: by the
+board, and by Sleeper's standard ADP. Both are scored against the points
+each player has scored through week 13, season totals, so a player who
+got hurt counts as the miss he was. The pool at each position is everyone
+either order would have drafted (24 quarterbacks, 48 backs, 60 receivers
+and 20 tight ends from each).
+
+```
+position   players   ours    adp     pairs right where they disagree by 6+ spots: ours / adp
+QB              26    63.4%   56.3%     6 / 5
+RB              53    66.8%   68.3%     7 / 9
+WR              64    66.7%   72.5%     14 / 24
+TE              22    74.3%   59.6%     6 / 1
+```
+
+- The board beat the room at quarterback (63.4% of pairs ordered right
+  against 56.3%) and at tight end (74.3% against 59.6%), was level at
+  running back, and lost at receiver (66.7% against 72.5%).
+- Receiver is where the room knew more. Where the two disagreed by six
+  places or more, the room was closer 24 times and the board 14. The
+  biggest misses were rookies the board had low: Carnell Tate (board WR56,
+  room WR28, finished WR22) and Luther Burden (WR40, WR17, WR20), with
+  Jameson Williams (WR36, WR22, WR18) the veteran the room had right.
+- The board's best calls were at quarterback and tight end: Travis Kelce
+  (board TE5, room TE19, finished TE4), Jaxson Dart and Jayden Daniels
+  below the room and finishing there, and Rome Odunze (WR17 against WR31,
+  finished WR17).
+- A lead for next August: how the board prices rookie receivers against
+  where they are drafted. It is one season and one position, so it goes
+  to a bench over past drafts before it changes anything.
