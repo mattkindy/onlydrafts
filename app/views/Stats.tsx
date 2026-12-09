@@ -27,7 +27,7 @@ import {
   standingsNow, withGames,
   TIE, weekOfPair, winShare,
   type PathOutcome, type PlayoffOdds, type PlayoffRun, type ScenarioPath,
-  type Strength, type TeamSeason, type TieOdds,
+  type Strength, type TeamSeason,
 } from "../lib/seasonStats.ts";
 import type { SlateRow } from "../lib/slate.ts";
 import { pct } from "./Advice.tsx";
@@ -43,12 +43,12 @@ import {
 import { SeasonCharts } from "./OverTime.tsx";
 import { PowerRanks } from "./PowerRanks.tsx";
 import { layoutBracket, layoutBracketGames, shareBracket } from "../lib/shareBracket.ts";
-import { layoutScenarios, shareScenarios } from "../lib/shareScenarios.ts";
+import { cardId, Scenarios } from "./Scenarios.tsx";
 import { layoutStandings, shareStandings, type ClinchTag } from "../lib/shareStandings.ts";
 import { ordinal, recordSays } from "./Standings.tsx";
 import { asItStands, whatIfSays, WhatIfTrades, type WhatIfState } from "./WhatIf.tsx";
 import {
-  clinching, mostAGameFrom, type Clinching, type Result, type Standing, type TeamClinch,
+  clinching, mostAGameFrom, type Clinching, type Standing, type TeamClinch,
 } from "../lib/clinching.ts";
 
 interface Props {
@@ -481,15 +481,14 @@ function clinchTag(t: TeamClinch | undefined): ClinchTag | null {
 /**
  * Each division's table: the record now, and across the simulated seasons
  * the wins each team ends on, how often it takes the division and how
- * often it makes the playoffs. A team opens to how its ties went and what
- * this week can settle for it.
+ * often it makes the playoffs. A team's row takes you to its card in the
+ * ways to clinch below.
  */
 function DivisionTables(props: {
   odds: PlayoffOdds[];
   divisions: { id: number; name: string }[];
   divisionOf: Map<string, number> | undefined;
   records: Map<string, { wins: number; losses: number; ties: number }>;
-  pf: Map<string, number>;
   clinches: Clinching | null;
   mine: string;
   playoffTeams: number;
@@ -500,7 +499,6 @@ function DivisionTables(props: {
   league: string;
   whatIf: string | undefined;
 }) {
-  const [open, setOpen] = useState<string | null>(props.mine);
   const byDivision = props.divisions.length > 1 && props.divisionOf;
   const groups = byDivision
     ? props.divisions.map((d) => ({
@@ -536,7 +534,7 @@ function DivisionTables(props: {
       </div>
       <p class="hint">
         {props.rule}. Projected wins and chances from the simulated seasons. Tags: clinched a
-        bye, the division or a spot; out. Tap a team for how it gets in.
+        bye, the division or a spot; out. Tap a team for what it needs to clinch.
       </p>
       {groups.map((g) => (
         <section key={g.name} class="dtable">
@@ -550,40 +548,24 @@ function DivisionTables(props: {
               || y.wins - x.wins)
             .map((o) => {
               const record = props.records.get(o.owner);
-              const clinch = clinchOf.get(o.owner);
-              const tag = clinchTag(clinch);
-              const isOpen = open === o.owner;
+              const tag = clinchTag(clinchOf.get(o.owner));
 
               return (
-                <Fragment key={o.owner}>
-                  <button
-                    class={"drow" + (o.owner === props.mine ? " on" : "") + (isOpen ? " open" : "")}
-                    aria-expanded={isOpen}
-                    onClick={() => setOpen(isOpen ? null : o.owner)}
-                  >
-                    <span class="dname">
-                      {o.owner}
-                      {tag && <i class={"dtag " + tag}>{tag}</i>}
-                    </span>
-                    <span>{record ? recordSays(record) : ""}</span>
-                    <span>{o.wins.toFixed(1)}</span>
-                    {byDivision && <span>{pct(o.division ?? 0)}</span>}
-                    <b>{pct(o.playoffs)}</b>
-                  </button>
-                  {isOpen && (
-                    <TeamScenarios
-                      owner={o.owner}
-                      clinch={clinch}
-                      clinches={props.clinches}
-                      ties={o.ties}
-                      coming={props.coming}
-                      pf={props.pf}
-                      league={props.league}
-                      mine={props.mine}
-                      whatIf={props.whatIf}
-                    />
-                  )}
-                </Fragment>
+                <button
+                  key={o.owner}
+                  class={"drow" + (o.owner === props.mine ? " on" : "")}
+                  onClick={() => document.getElementById(cardId(o.owner))
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                >
+                  <span class="dname">
+                    {o.owner}
+                    {tag && <i class={"dtag " + tag}>{tag}</i>}
+                  </span>
+                  <span>{record ? recordSays(record) : ""}</span>
+                  <span>{o.wins.toFixed(1)}</span>
+                  {byDivision && <span>{pct(o.division ?? 0)}</span>}
+                  <b>{pct(o.playoffs)}</b>
+                </button>
               );
             })}
         </section>
@@ -618,127 +600,6 @@ function Moves(props: { odds: PlayoffOdds[]; baseline: PlayoffRun | null; mine: 
           );
         })}
       </div>
-    </div>
-  );
-}
-
-/** the scenarios a team shows before "show all" */
-const SHOWN_SCENARIOS = 3;
-
-/** one result in a scenario: "Kaifeng beats Tarpstone", with its week where more than one is left */
-function ResultChip({ result, coming, weeks, owner }: {
-  result: Result; coming: number; weeks: boolean; owner: string;
-}) {
-  return (
-    <span class={"res" + (result.winner === owner ? " own" : result.loser === owner ? " ownl" : "")}>
-      <b>{result.winner}</b> beats {result.loser}
-      {weeks && <small>wk {coming + result.week}</small>}
-    </span>
-  );
-}
-
-/**
- * How one team gets in: each scenario a row of the results it takes, the
- * ones that do it whatever the points first, then the ones that also need
- * points. Under it, a line on how often a tiebreaker settled its spot.
- */
-function TeamScenarios(props: {
-  owner: string;
-  clinch: TeamClinch | undefined;
-  clinches: Clinching | null;
-  ties: TieOdds | undefined;
-  coming: number;
-  pf: Map<string, number>;
-  league: string;
-  mine: string;
-  /** the what-if in place, under which the ties line is left off the picture */
-  whatIf: string | undefined;
-}) {
-  const found = useMemo(
-    () => props.clinches?.scenariosFor?.(props.owner) ?? null,
-    [props.clinches, props.owner]);
-  const [all, setAll] = useState(false);
-  const weeks = found
-    ? new Set([...found.sure, ...found.onPoints].flat().map((r) => r.week)).size > 1
-    : false;
-  const list = (scenarios: Result[][]) => (
-    <ol class="scen">
-      {scenarios.slice(0, all ? scenarios.length : SHOWN_SCENARIOS).map((results, k) => (
-        <li key={k}>
-          {results.map((r) => (
-            <ResultChip key={r.winner + r.loser + r.week} result={r} coming={props.coming} weeks={weeks} owner={props.owner} />
-          ))}
-        </li>
-      ))}
-    </ol>
-  );
-  const hidden = found
-    ? Math.max(0, found.sure.length - SHOWN_SCENARIOS) + found.onPoints.length
-    : 0;
-  const t = props.ties;
-
-  return (
-    <div class="dwhy">
-      {props.clinch?.playoffs === "clinched" && <p class="scenhead">In the playoffs no matter what.</p>}
-      {props.clinch?.playoffs === "out" && <p class="scenhead">Out of the playoffs no matter what.</p>}
-      {found && found.sure.length > 0 && (
-        <>
-          <p class="scenhead">In if any of these happen</p>
-          {list(found.sure)}
-        </>
-      )}
-      {found && all && found.onPoints.length > 0 && (
-        <>
-          <p class="scenhead">In if these happen and you win on points</p>
-          {list(found.onPoints)}
-        </>
-      )}
-      {hidden > 0 && (
-        <button class="pill scenmore" onClick={() => setAll(!all)}>
-          {all ? "show fewer" : `show all ${found!.sure.length + found!.onPoints.length} ways in`}
-        </button>
-      )}
-      {found && !found.sure.length && found.onPoints.length > 0 && !all && (
-        <p class="scenhead">Only in by winning on points</p>
-      )}
-      {found && !found.sure.length && !found.onPoints.length && (
-        <p class="scenhead">No way in.</p>
-      )}
-      {!props.clinches?.worked && <p class="scenhead">Too many games left to list every scenario.</p>}
-      {found && found.onPoints.length > 0 && found.pointsWith.length > 0 && (
-        <p class="scenpts">
-          If it comes down to points, {props.owner}{" "}
-          {found.pointsWith.slice(0, 3).map((rival, k) => {
-            const gap = (props.pf.get(rival) ?? 0) - (props.pf.get(props.owner) ?? 0);
-
-            return (
-              <Fragment key={rival}>
-                {k > 0 && (k === Math.min(found.pointsWith.length, 3) - 1 ? " and " : ", ")}
-                {gap > 0 ? "trails " : "leads "}<b>{rival}</b> by {Math.abs(gap).toFixed(0)}
-              </Fragment>
-            );
-          })}
-          .
-        </p>
-      )}
-      {t && (t.won >= 0.005 || t.lost >= 0.005) && (
-        <p class="scentie">
-          {t.won >= 0.005 && <>Won a tiebreak for a spot in {pct(t.won)} of seasons</>}
-          {t.won >= 0.005 && t.lost >= 0.005 && ", "}
-          {t.lost >= 0.005 && <>{t.won >= 0.005 ? "lost" : "Lost"} one in {pct(t.lost)}{t.won < 0.005 && " of seasons"}</>}
-          {t.by[0] && <>, mostly on {deciderSays(t.by[0].by)}</>}.
-        </p>
-      )}
-      <ShareButton
-        label="share"
-        onShare={() => shareScenarios(layoutScenarios({
-          league: props.league, week: props.coming, team: props.owner, mine: props.mine,
-          clinch: props.clinch, scenarios: found, worked: Boolean(props.clinches?.worked),
-          pf: props.pf,
-          // the ties come from the seasons played out, which a what-if changes
-          ...(props.whatIf ? {} : { ties: props.ties }),
-        }))}
-      />
     </div>
   );
 }
@@ -1108,13 +969,6 @@ export function Stats(props: Props) {
 
     return [t.owner, { wins, losses, ties }];
   }));
-  // each team's points for with this week's games as they stand
-  const pfNow = new Map(season.map((t) => {
-    const g = (thisWeekAsItStands ?? []).find((x) => x.a === t.owner || x.b === t.owner);
-    const extra = g ? g.points[g.a === t.owner ? 0 : 1] : 0;
-
-    return [t.owner, t.pf + extra];
-  }));
   const placed = ranked
     ? ranked.flatMap((owner) => season.filter((t) => t.owner === owner))
     : [...season].sort((a, b) => (b.wins + b.ties / 2) - (a.wins + a.ties / 2) || b.pf - a.pf);
@@ -1345,7 +1199,6 @@ export function Stats(props: Props) {
             divisions={league.divisions ?? []}
             divisionOf={divisionOf}
             records={recordsNow}
-            pf={pfNow}
             clinches={clinches}
             mine={league.team}
             playoffTeams={playoffTeams}
@@ -1353,6 +1206,18 @@ export function Stats(props: Props) {
             coming={coming}
             league={league.name}
             whatIf={whatIfTagged}
+          />
+          {/* what each team needs to clinch, from the table as it stands */}
+          <Scenarios
+            clinches={clinches}
+            odds={baseline?.odds ?? run.odds}
+            records={recordsNow}
+            order={ranked}
+            live={thisWeekAsItStands}
+            strength={asProjected.byWeek[0] ?? asProjected.strength}
+            mine={league.team}
+            coming={coming}
+            league={league.name}
           />
           {/* the ties that settled playoff spots in the simulated seasons,
               on their final records, picks included */}
