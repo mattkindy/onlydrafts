@@ -8,13 +8,16 @@
 
 import { useState } from "preact/hooks";
 
+import { KEPT_AGAIN_SAYS, type KeeperRule } from "../lib/keeperPool.ts";
 import {
-  KIND_SAYS, MOST_KEEPERS, settingsSaid, type LeagueKind, type LeagueSettings, type Said,
+  KIND_SAYS, MOST_KEEPERS, keeperRuleOf, settingsSaid,
+  type LeagueKind, type LeagueSettings, type Said,
 } from "../lib/leagueSettings.ts";
 import { readRules, rulesKey, type PlayoffRules } from "../lib/playoffRules.ts";
 import type { League } from "../lib/providers.ts";
 import { keep, stored } from "../lib/store.ts";
 import { RulesPanel } from "./RulesPanel.tsx";
+import { ordinal } from "./Card.tsx";
 
 const PROVIDER_SAYS: Record<string, string> = { sleeper: "Sleeper", espn: "ESPN" };
 
@@ -45,6 +48,9 @@ export function LeagueSettingsPanel({ league, settings, onSettings }: {
   const last = said.lastRegularWeek.value;
   const deadline = said.tradeDeadline.value;
   const keepers = said.keepersPerTeam.value;
+  const rule = keeperRuleOf(league, settings);
+  const setRule = (change: Partial<KeeperRule>) =>
+    set({ keeperRule: { ...settings.keeperRule, ...change } });
 
   return (
     <div class="lsettings rhythm">
@@ -83,6 +89,11 @@ export function LeagueSettingsPanel({ league, settings, onSettings }: {
               onReset={() => unset("keepersPerTeam")}
             />
           </div>
+        )}
+
+        {said.kind.value === "keeper" && (
+          <KeeperRules rule={rule} onRule={setRule} yours={settings.keeperRule !== undefined}
+            onReset={() => unset("keeperRule")} />
         )}
 
         <div class="rrow">
@@ -133,6 +144,84 @@ export function LeagueSettingsPanel({ league, settings, onSettings }: {
       <h3 class="lsub">playoffs</h3>
       <RulesPanel league={league} rules={rules} onRules={setRules} />
     </div>
+  );
+}
+
+/** what a keeper costs and who can be kept, row by row */
+function KeeperRules({ rule, onRule, yours, onReset }: {
+  rule: KeeperRule;
+  onRule: (change: Partial<KeeperRule>) => void;
+  yours: boolean;
+  onReset: () => void;
+}) {
+  const chips = <T,>(options: [T, string][], on: T, pick: (value: T) => void) => (
+    <div class="chips flow">
+      {options.map(([value, says]) => (
+        <button key={says} class={on === value ? "on" : ""} aria-pressed={on === value} onClick={() => pick(value)}>
+          {says}
+        </button>
+      ))}
+    </div>
+  );
+
+  return (
+    <>
+      <div class="rrow">
+        <i>a pickup costs</i>
+        <div class="stepper">
+          <button aria-label="a round earlier" disabled={rule.pickupRound <= 1}
+            onClick={() => onRule({ pickupRound: rule.pickupRound - 1 })}>−</button>
+          <b>{ordinal(rule.pickupRound)}</b>
+          <button aria-label="a round later" disabled={rule.pickupRound >= 30}
+            onClick={() => onRule({ pickupRound: rule.pickupRound + 1 })}>+</button>
+        </div>
+      </div>
+      <div class="rrow">
+        <i>each further pickup</i>
+        {chips<number>([[1, "a round earlier"], [0, "the same round"]], rule.pickupStep > 0 ? 1 : 0,
+          (pickupStep) => onRule({ pickupStep }))}
+      </div>
+      <div class="rrow">
+        <i>kept again, he costs</i>
+        {chips<KeeperRule["keptAgain"]>(
+          [["earlierOfAdp", KEPT_AGAIN_SAYS.earlierOfAdp], ["same", KEPT_AGAIN_SAYS.same]],
+          rule.keptAgain, (keptAgain) => onRule({ keptAgain }))}
+      </div>
+      <div class="rrow">
+        <i>kept at most</i>
+        <div class="stepper">
+          <button aria-label="one season fewer" disabled={rule.timesKept <= 0}
+            onClick={() => onRule({ timesKept: rule.timesKept - 1 })}>−</button>
+          <b>{rule.timesKept === 0 ? "no limit" : `${rule.timesKept}×`}</b>
+          <button aria-label="one season more" disabled={rule.timesKept >= 10}
+            onClick={() => onRule({ timesKept: rule.timesKept + 1 })}>+</button>
+        </div>
+      </div>
+      <div class="rrow">
+        <i>keepers fit one lineup</i>
+        {chips<boolean>([[true, "yes"], [false, "no"]], rule.fitLineup, (fitLineup) => onRule({ fitLineup }))}
+      </div>
+      <div class="rrow">
+        <i>keeper pool freezes</i>
+        <div class="rline">
+          <div class="stepper">
+            <button aria-label="a week earlier" disabled={rule.freezeWeek !== null && rule.freezeWeek <= 1}
+              onClick={() => onRule({ freezeWeek: Math.max(1, (rule.freezeWeek ?? 12) - 1) })}>−</button>
+            <b>{rule.freezeWeek === null ? "never" : `after wk ${rule.freezeWeek}`}</b>
+            <button aria-label="a week later" disabled={rule.freezeWeek !== null && rule.freezeWeek >= 17}
+              onClick={() => onRule({ freezeWeek: rule.freezeWeek === null ? 11 : rule.freezeWeek + 1 })}>+</button>
+          </div>
+          {rule.freezeWeek !== null && (
+            <button class="textbtn" onClick={() => onRule({ freezeWeek: null })}>never</button>
+          )}
+        </div>
+        {yours && (
+          <p class="rsrc">
+            your keeper rules <button class="textbtn" onClick={onReset}>put back the usual</button>
+          </p>
+        )}
+      </div>
+    </>
   );
 }
 

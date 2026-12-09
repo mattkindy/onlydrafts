@@ -6,7 +6,8 @@
  * site it came from.
  */
 
-import { PLAYED_POSITIONS, type Listed } from "./availability.ts";
+import { PLAYED_POSITIONS, SEASON_WEEKS, type Listed } from "./availability.ts";
+import type { KeeperFacts } from "./keeperPool.ts";
 import type { Tiebreak } from "./playoffRules.ts";
 import {
   boardKeyOf, boardPositionOf, boardTeamOf, ESPN_TEAMS,
@@ -140,6 +141,8 @@ export interface Provider {
    * games decided so far and the games whose two sides are known.
    */
   playoffBracket?: (league: League) => Promise<PlayoffBracket>;
+  /** what the keeper rules need to price every player a team could keep */
+  keeperFacts?: (league: League, freezeWeek: number | null) => Promise<KeeperFacts | null>;
 }
 
 /** one playoff game that has been played, by the round it was in */
@@ -1170,6 +1173,102 @@ export function sleeperPendingTrades(
   return out;
 }
 
+/** a draft pick as Sleeper lists it, as much as the keeper rules read */
+interface SleeperPick {
+  player_id: string;
+  picked_by?: string;
+  roster_id?: number;
+  round: number;
+  is_keeper?: boolean | null;
+}
+
+/**
+ * What the keeper rules need from Sleeper: this season's draft and who
+ * was kept in it, who was kept the season before, every finished move,
+ * and each roster when the pool froze. Nothing when the league has no
+ * draft to read.
+ */
+async function sleeperKeeperFacts(league: League, freezeWeek: number | null): Promise<KeeperFacts | null> {
+  const id = league.leagueId;
+  const [lg, rosters, drafts, players] = await Promise.all([
+    ask("/league/" + id),
+    ask("/league/" + id + "/rosters") as Promise<SleeperRoster[]>,
+    ask("/league/" + id + "/drafts").catch(() => []),
+    sleeperPlayers(),
+  ]);
+  const draft = (drafts as { draft_id: string; status: string }[])?.find((d) => d.status === "complete");
+
+  if (!draft) {
+    return null;
+  }
+
+  const ownerOfRoster = new Map(rosters.map((r) => [r.roster_id, league.members[r.owner_id] ?? r.owner_id]));
+  const ownerOfUser = (user: string | undefined) => (user ? league.members[user] ?? user : undefined);
+  const keyOf = (playerId: string) => sleeperPlayerOf(players, playerId)?.key;
+  const lastWeek = Math.min(SEASON_WEEKS, (league.lastRegularWeek ?? 14) + 3);
+  const previous = lg?.["previous_league_id"] as string | undefined;
+  const [picks, before, moves, frozenAt] = await Promise.all([
+    ask("/draft/" + draft.draft_id + "/picks") as Promise<SleeperPick[]>,
+    previous
+      ? ask("/league/" + previous + "/drafts")
+        .then((ds: { draft_id: string; status: string }[]) => ds?.find((d) => d.status === "complete"))
+        .then((d) => (d ? ask("/draft/" + d.draft_id + "/picks") as Promise<SleeperPick[]> : null))
+        .catch(() => null)
+      : Promise.resolve(null),
+    Promise.all(Array.from({ length: lastWeek }, (_, k) =>
+      ask("/league/" + id + "/transactions/" + (k + 1)).catch(() => [])))
+      .then((all) => all.flatMap((txs) => Array.isArray(txs) ? txs as SleeperTransaction[] : [])),
+    freezeWeek
+      ? ask("/league/" + id + "/matchups/" + freezeWeek).catch(() => null) as Promise<SleeperMatchup[] | null>
+      : Promise.resolve(null),
+  ]);
+  const side = (entries: Record<string, number> | null | undefined) =>
+    Object.entries(entries ?? {}).flatMap(([playerId, roster]) => {
+      const key = keyOf(playerId);
+
+      return key ? [{ key, owner: ownerOfRoster.get(roster) ?? String(roster) }] : [];
+    });
+  const frozen = Array.isArray(frozenAt) && frozenAt.some((m) => m.players?.length)
+    ? Object.fromEntries(frozenAt.map((m) => [
+      ownerOfRoster.get(m.roster_id) ?? String(m.roster_id),
+      (m.players ?? []).flatMap((p) => keyOf(p) ?? []),
+    ]))
+    : null;
+
+  return {
+    season: league.season,
+    drafted: (picks ?? []).flatMap((pick) => {
+      const key = keyOf(pick.player_id);
+      const owner = (pick.roster_id !== undefined ? ownerOfRoster.get(pick.roster_id) : undefined) ??
+        ownerOfUser(pick.picked_by);
+
+      return key && owner ? [{ key, owner, round: pick.round, kept: Boolean(pick.is_keeper) }] : [];
+    }),
+    // last season's rosters may be numbered differently, so a keeper there
+    // is matched by the manager who kept him
+    keptLastSeason: before
+      ? before.filter((pick) => pick.is_keeper).flatMap((pick) => {
+        const key = keyOf(pick.player_id);
+        const owner = ownerOfUser(pick.picked_by);
+
+        return key && owner ? [{ key, owner }] : [];
+      })
+      : null,
+    moves: moves
+      .filter((tx) => tx.status === "complete" && tx.leg)
+      .map((tx) => ({
+        week: tx.leg!,
+        at: tx.created ?? 0,
+        kind: tx.type === "trade" ? "trade" as const
+          : tx.type === "waiver" || tx.type === "free_agent" ? "pickup" as const
+            : "other" as const,
+        adds: side(tx.adds),
+        drops: side(tx.drops),
+      })),
+    frozen,
+  };
+}
+
 /** the draft as Sleeper has it right now, or nothing before it exists */
 async function sleeperDraft(league: League): Promise<DraftNow | null> {
   const drafts = await ask("/league/" + league.leagueId + "/drafts");
@@ -2135,6 +2234,7 @@ export const PROVIDERS: Record<string, Provider> = {
     matchupsFor: sleeperMatchups,
     weekPointsFor: sleeperWeekPoints,
     playoffBracket: sleeperPlayoffBracket,
+    keeperFacts: sleeperKeeperFacts,
   },
   espn: {
     label: "ESPN",

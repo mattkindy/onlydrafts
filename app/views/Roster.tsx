@@ -19,6 +19,7 @@ import { injuryBadge } from "./Draft.tsx";
 import { GoLink } from "./GoLink.tsx";
 import { lineupLink, PROVIDER_NAME } from "../lib/deepLinks.ts";
 import { KeeperRow, keeperDraft, keeperRounds } from "./Keepers.tsx";
+import type { TeamKeepers } from "../lib/keeperGrades.ts";
 import { asRound } from "../lib/picks.ts";
 import { keep, stored } from "../lib/store.ts";
 import { useEffect, useState } from "preact/hooks";
@@ -67,6 +68,8 @@ interface Props {
   boardPerCatch?: number | undefined;
   /** says which way the tab is read, since the trade tab wants this week's scoreboard */
   onMode?: ((mode: Mode) => void) | undefined;
+  /** your keepers next season by the league's rules, once they are read */
+  keeperPlan?: TeamKeepers | null;
 }
 
 export type Mode = "week" | "season" | "trade";
@@ -295,6 +298,7 @@ export function Roster(props: Props) {
                         kept={isKept}
                         onMark={() => props.onMark(p)}
                         onChange={props.onKeeperChange ?? (() => {})}
+                        plan={props.keeperPlan ?? null}
                       />
                     </div>
                   )}

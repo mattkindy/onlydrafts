@@ -19,6 +19,7 @@ import {
   saveKeeperCost, worthUpToEach, type Beaten,
 } from "../lib/keepers.ts";
 import { ordinal } from "./Card.tsx";
+import type { TeamKeepers } from "../lib/keeperGrades.ts";
 
 function Figures(
   { players, p, costPick, draft, teams }:
@@ -247,7 +248,7 @@ function keeperCall(net: number) {
  * him, whether to keep him, and the mark that says you are.
  */
 export function KeeperRow(
-  { players, p, league, perTeam, round, kept, onMark, onChange }: {
+  { players, p, league, perTeam, round, kept, onMark, onChange, plan }: {
     players: Player[];
     p: Player;
     league: League;
@@ -257,11 +258,19 @@ export function KeeperRow(
     kept: boolean;
     onMark: () => void;
     onChange: () => void;
+    /** your keepers next season by the league's rules, where they are read */
+    plan?: TeamKeepers | null;
   },
 ) {
   const [open, setOpen] = useState(false);
   const teams = league.size || 12;
-  const cost = Number(keeperCosts(league.leagueId)[p.key]) || 0;
+  const typed = Number(keeperCosts(league.leagueId)[p.key]) || 0;
+
+  if (plan) {
+    return <KeeperPlanRow p={p} plan={plan} typed={typed} league={league} kept={kept} onMark={onMark} onChange={onChange} />;
+  }
+
+  const cost = typed;
   const draft = keeperDraft(
     league, new Map(players.map((one) => [one.key, one])), perTeam);
   const costPick = cost ? pickForRound(cost, draft) : null;
@@ -310,16 +319,71 @@ export function KeeperRow(
   );
 }
 
+/**
+ * The same line once the league's rules have priced him: what he costs,
+ * and whether he is in your best set of keepers for next season.
+ */
+function KeeperPlanRow({ p, plan, typed, league, kept, onMark, onChange }: {
+  p: Player;
+  plan: TeamKeepers;
+  typed: number;
+  league: League;
+  kept: boolean;
+  onMark: () => void;
+  onChange: () => void;
+}) {
+  const option = plan.pool.find((o) => o.key === p.key);
+  const keeps = plan.best.find((o) => o.key === p.key);
+  const barred = plan.barred.find((b) => b.key === p.key);
+  const gain = (keeps ?? option)?.gain ?? 0;
+  const call = barred || !option
+    ? { word: "can't keep", how: "down" }
+    : keeps
+      ? { word: "keep", how: "up" }
+      : gain > 0 ? { word: "close", how: "even" } : { word: "let go", how: "down" };
+  const why = barred ? barred.why : !option
+    ? ""
+    : option.value <= 0
+      ? "not a starter next season"
+      : `${gain > 0.5 ? "+" : ""}${Math.round(gain)} next season`;
+
+  return (
+    <div class="keeprow">
+      <CostRow
+        p={p}
+        cost={typed}
+        computed={(keeps ?? option)?.round ?? null}
+        leagueId={league.leagueId}
+        onChange={onChange}
+      />
+      <span class={"verdict " + call.how}>
+        <b>{call.word}</b>
+        {why ? <i>{why}</i> : null}
+      </span>
+      <button
+        class={"keepbtn" + (kept ? " on" : "")}
+        aria-pressed={kept}
+        disabled={Boolean(barred)}
+        onClick={(e) => { e.stopPropagation(); onMark(); }}
+      >
+        {kept ? "kept" : "keep"}
+      </button>
+    </div>
+  );
+}
+
 /** what the league charges for him, which you can correct */
-function CostRow({ p, cost, leagueId, onChange }: {
+function CostRow({ p, cost, computed, leagueId, onChange }: {
   p: Player; cost: number; leagueId: string;
+  /** what the league's rules say he costs, shown until you type over it */
+  computed?: number | null;
   onChange: () => void;
 }) {
   return (
     <label class="costrow">
       <i>costs</i>
       <input
-        type="number" min="1" max="15" placeholder="?"
+        type="number" min="1" max="15" placeholder={computed ? String(computed) : "?"}
         value={cost || ""}
         onChange={(e) => {
           saveKeeperCost(leagueId, p.key, Number(e.currentTarget.value));

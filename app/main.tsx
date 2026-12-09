@@ -32,9 +32,10 @@ import { EspnSheet } from "./views/EspnSheet.tsx";
 import { Roster, type Mode as TeamMode } from "./views/Roster.tsx";
 import { LeagueSettingsPanel } from "./views/LeagueSettings.tsx";
 import {
-  MOST_KEEPERS, readSettings, settingsKey, withSettings, type LeagueSettings,
+  keeperRuleOf, MOST_KEEPERS, readSettings, settingsKey, withSettings, type LeagueSettings,
 } from "./lib/leagueSettings.ts";
 import { DraftRating, MyDraftPicks } from "./views/DraftRating.tsx";
+import { KeeperGrades, MyKeepers, useKeeperPlans } from "./views/KeeperGrades.tsx";
 import { DraftView, type DraftNow } from "./views/Draft.tsx";
 import { MyMatchup } from "./views/Matchup.tsx";
 import { Matchups } from "./views/Matchups.tsx";
@@ -175,6 +176,7 @@ const THEME_ICON: Record<"system" | "light" | "dark", string> = {
 
 /** what the keeper section is called, since it has its own heading */
 const KEEPERS_SAY = "Enter what each keeper costs. Green means keep.";
+const KEEPERS_PRICED = "Costs follow the league's keeper rules. Type over one to change it. Green means keep.";
 
 const POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "FLEX", "K", "DEF", "ROOKIES"];
 
@@ -1076,6 +1078,16 @@ function App() {
   const keeperLeague = active
     ? active.keepers ?? stored(keeperKey(active), false)
     : false;
+  // next season's keepers by the league's rules, read where they are shown
+  const keeperRule = useMemo(() => (active ? keeperRuleOf(active, settings) : null), [active, settings]);
+  const [keeperGradesOpen, setKeeperGradesOpen] = useState(false);
+  const keeperNow = useKeeperPlans(
+    keeperLeague && board && active &&
+      ((view === "team" && teamMode !== "trade") || (view === "league" && keeperGradesOpen))
+      ? active
+      : null,
+    players, keeperRule,
+  );
 
   const grades = gradesAsked ?? weeks.length <= 1;
   const [title, blurb, legend] = COPY[view];
@@ -1367,7 +1379,7 @@ function App() {
               onMark={markKeeper}
               onMore={setShowing}
               keeperLeague={keeperLeague}
-              keepersSay={KEEPERS_SAY}
+              keepersSay={keeperNow.plans ? KEEPERS_PRICED : KEEPERS_SAY}
               onKeeperChange={() => setMarks((n) => n + 1)}
               listed={listed}
               week={weeks.length ? weeks[weeks.length - 1]!.week : null}
@@ -1383,7 +1395,12 @@ function App() {
               thisWeek={comingWeek ? statsWeek : undefined}
               boardPerCatch={board.perCatch}
               onMode={setTeamMode}
+              keeperPlan={keeperNow.plans?.find((t) => t.owner === active.team) ?? null}
             />
+
+            {keeperLeague && keeperRule && teamMode !== "trade" && (
+              <MyKeepers league={active} now={keeperNow} rule={keeperRule} />
+            )}
 
             {active.keepers === undefined || active.keepers === null
               ? (
@@ -1560,6 +1577,29 @@ function App() {
                   made={draft.made ?? []}
                 />
               </AfterPaint>
+            )}
+
+            {keeperLeague && keeperRule && (
+              <>
+                <button
+                  class="fold"
+                  aria-expanded={keeperGradesOpen}
+                  onClick={() => setKeeperGradesOpen((on) => !on)}
+                >
+                  <h2>keeper grades</h2>
+                  <svg
+                    class={"chev" + (keeperGradesOpen ? " open" : "")}
+                    viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"
+                  >
+                    <path
+                      d="M4 6l4 4 4-4" fill="none" stroke="currentColor"
+                      stroke-width="1.8" stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </button>
+                {keeperGradesOpen && <KeeperGrades league={active} now={keeperNow} rule={keeperRule} />}
+              </>
             )}
           </>
         )}

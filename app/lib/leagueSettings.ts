@@ -14,6 +14,7 @@
 
 import type { League } from "./providers.ts";
 import { SEASON_WEEKS } from "./availability.ts";
+import { defaultRule, type KeeperRule } from "./keeperPool.ts";
 
 /** whether players carry over: none, the few each team keeps, or all of them */
 export type LeagueKind = "redraft" | "keeper" | "dynasty";
@@ -34,6 +35,8 @@ export interface LeagueSettings {
   kind?: LeagueKind;
   /** how many players each team keeps, in a keeper league */
   keepersPerTeam?: number;
+  /** how the league prices its keepers, where it differs from the usual */
+  keeperRule?: Partial<Omit<KeeperRule, "most">>;
 }
 
 /** where a league's settings are kept */
@@ -83,7 +86,70 @@ export function readSettings(saved: unknown): LeagueSettings {
     out.keepersPerTeam = keepers;
   }
 
+  const rule = readKeeperRule(said["keeperRule"]);
+
+  if (rule) {
+    out.keeperRule = rule;
+  }
+
   return out;
+}
+
+/** a saved keeper rule, kept only where each part still makes sense */
+function readKeeperRule(saved: unknown): LeagueSettings["keeperRule"] | undefined {
+  if (!saved || typeof saved !== "object") {
+    return undefined;
+  }
+
+  const said = saved as Record<string, unknown>;
+  const out: NonNullable<LeagueSettings["keeperRule"]> = {};
+  const round = week(said["pickupRound"], 1, 30);
+  const step = week(said["pickupStep"], 0, 3);
+  const times = week(said["timesKept"], 0, 10);
+  const freeze = said["freezeWeek"] === null ? null : week(said["freezeWeek"], 1, SEASON_WEEKS);
+
+  if (round !== undefined) {
+    out.pickupRound = round;
+  }
+
+  if (step !== undefined) {
+    out.pickupStep = step;
+  }
+
+  if (said["keptAgain"] === "same" || said["keptAgain"] === "earlierOfAdp") {
+    out.keptAgain = said["keptAgain"];
+  }
+
+  if (times !== undefined) {
+    out.timesKept = times;
+  }
+
+  if (typeof said["fitLineup"] === "boolean") {
+    out.fitLineup = said["fitLineup"];
+  }
+
+  if (freeze !== undefined) {
+    out.freezeWeek = freeze;
+  }
+
+  return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * How the league prices its keepers: the usual rules, with the pool
+ * frozen at the trade deadline, and whatever you set over them.
+ */
+export function keeperRuleOf(league: League, settings: LeagueSettings): KeeperRule {
+  const rounds = Math.max(0, ...(league.allRosters ?? []).flatMap((r) => r.picks), ...(league.myPicks ?? []));
+
+  return {
+    ...defaultRule({
+      rounds: rounds || 15,
+      most: settings.keepersPerTeam ?? league.keepersPerTeam ?? 3,
+      freezeWeek: league.tradeDeadline ?? null,
+    }),
+    ...settings.keeperRule,
+  };
 }
 
 /** what the provider says of the league's kind, or nothing where it does not */

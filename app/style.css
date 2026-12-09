@@ -333,6 +333,14 @@
   .verdict.down b { color: var(--muted); }
   .verdict.even b { color: var(--mark); }
   .keeprow .keeperfold { flex: 1 1 100%; min-width: 0; }
+  /* next season's keepers: your pool, and every team's best set graded */
+  .mykeep { margin-top: var(--s5); }
+  .mykeep > .textbtn { margin-top: var(--s2); }
+  table.rating .pos { color: var(--muted); font-size: var(--t1); font-weight: 600; }
+  table.rating .keepit { margin-left: 6px; padding: 1px 7px; border-radius: 999px;
+    font-size: var(--t1); font-weight: 800; color: var(--go);
+    background: color-mix(in srgb, var(--go) 14%, transparent); }
+  span.verdict { cursor: default; }
   .pickline { grid-column: 1 / -1; display: flex; align-items: center;
     gap: var(--s2); margin: var(--s1) 0; color: var(--mark);
     font-size: var(--t1); font-weight: 700; letter-spacing: .06em;

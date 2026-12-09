@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readSettings, settingsSaid, withSettings } from "./leagueSettings.ts";
+import { keeperRuleOf, readSettings, settingsSaid, withSettings } from "./leagueSettings.ts";
 import type { League } from "./providers.ts";
 
 const league = (over: Partial<League>): League =>
@@ -50,5 +50,33 @@ describe("league settings set by hand", () => {
     const mine = settingsSaid(league({ tradeDeadline: 12 }), { tradeDeadline: 10 }).tradeDeadline;
 
     expect(mine).toEqual({ value: 10, provider: 12, known: true, yours: true });
+  });
+});
+
+describe("the keeper rules", () => {
+  const sleeperLeague = league({
+    tradeDeadline: 11,
+    keepersPerTeam: 3,
+    allRosters: [{ owner: "a", picks: Array.from({ length: 14 }, (_, k) => k + 1), keys: [] }],
+    myPicks: [],
+  });
+
+  it("start from the usual, frozen at the trade deadline", () => {
+    expect(keeperRuleOf(sleeperLeague, {})).toEqual({
+      pickupRound: 10, pickupStep: 1, keptAgain: "earlierOfAdp", timesKept: 2,
+      most: 3, fitLineup: true, freezeWeek: 11,
+    });
+  });
+
+  it("take what you set over the usual", () => {
+    const rule = keeperRuleOf(sleeperLeague, { keepersPerTeam: 2, keeperRule: { pickupRound: 8, freezeWeek: null } });
+
+    expect(rule).toMatchObject({ pickupRound: 8, freezeWeek: null, most: 2, pickupStep: 1 });
+  });
+
+  it("keep only the parts of a saved rule that make sense", () => {
+    expect(readSettings({ keeperRule: { pickupRound: 0, pickupStep: 1, keptAgain: "never", fitLineup: false, freezeWeek: null } }))
+      .toEqual({ keeperRule: { pickupStep: 1, fitLineup: false, freezeWeek: null } });
+    expect(readSettings({ keeperRule: { pickupRound: "x" } })).toEqual({});
   });
 });
