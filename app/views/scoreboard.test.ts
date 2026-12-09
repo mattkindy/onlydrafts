@@ -25,6 +25,11 @@ describe("nextReadIn", () => {
       .toBe(30 * MINUTE);
   });
 
+  it("reads every ten minutes in the two hours a game's inactives come out", () => {
+    expect(nextReadIn(week(PRE), NOW + 90 * MINUTE, NOW)).toBe(10 * MINUTE);
+    expect(nextReadIn(week(PRE), NOW + 150 * MINUTE, NOW)).toBe(30 * MINUTE);
+  });
+
   it("reads every minute while a game is on", () => {
     expect(nextReadIn(week(IN, PRE), NOW + 180 * MINUTE, NOW)).toBe(MINUTE);
   });

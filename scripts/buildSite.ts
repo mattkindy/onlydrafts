@@ -130,7 +130,7 @@ import {
 } from "../src/features/jointParts.js";
 import type { StatParts } from "../src/features/seasonSummary.js";
 import { partsIn } from "../src/data/advancedParts.js";
-import { loadWeeklyInjuryStatus } from "../src/data/weeklyStatus.js";
+import { loadWeeklyStatus } from "../src/data/weeklyStatus.js";
 import {
   clubCalendar, recentClubWeeks,
 } from "../src/features/recentWindow.js";
@@ -964,7 +964,8 @@ async function main(): Promise<void> {
         catchShare: touches > 0 ? (parts?.targets ?? 0) / touches : 0,
       };
     });
-  const injuries = await loadWeeklyInjuryStatus(season);
+  // Sleeper's word laid over the report, as the modelled rows have it
+  const injuries = await loadWeeklyStatus(season);
   const calendar = clubCalendar(thisSeason);
 
   for (const week of weeks) {

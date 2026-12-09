@@ -16,7 +16,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import {
-  gameStates, type GameState, type LiveSituation,
+  gameStates, INACTIVES_BEFORE, type GameState, type LiveSituation,
 } from "../lib/matchups.ts";
 import type { League } from "../lib/providers.ts";
 import {
@@ -31,6 +31,9 @@ const EVERY = 60_000;
 
 /** the longest wait before the first kickoff, in case the schedule moves */
 const LONGEST_WAIT = 30 * 60_000;
+
+/** how often the scoreboard is read in the hours a game's inactives come out */
+const INACTIVES_EVERY = 10 * 60_000;
 
 /**
  * How long to wait before reading the scoreboard again, or null once
@@ -58,7 +61,11 @@ export function nextReadIn(
     return EVERY;
   }
 
-  return Math.min(LONGEST_WAIT, Math.max(EVERY, nextKickoff - now));
+  // inside the two hours before a kickoff the inactives can come at any
+  // moment, and a starter scratched at 11:30 should not wait until 12:00
+  const longest = nextKickoff - now <= INACTIVES_BEFORE ? INACTIVES_EVERY : LONGEST_WAIT;
+
+  return Math.min(longest, Math.max(EVERY, nextKickoff - now));
 }
 
 interface Reading {

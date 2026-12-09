@@ -202,11 +202,20 @@ async function withSleeperStatus(
   return status;
 }
 
+/**
+ * Every listed player, week by week, with Sleeper's status laid over the
+ * report: the same word the weekly model reads, so a player Sleeper has
+ * on reserve is out on every row of the slate and not only the modelled
+ * ones.
+ */
+export const loadWeeklyStatus = (season: number): Promise<Map<string, WeekStatus>> =>
+  loadWeeklyInjuryStatus(season).then((s) => withSleeperStatus(season, s));
+
 export async function loadWeeklyAvailability(
   season: number,
 ): Promise<WeeklyAvailability> {
   const [status, depth] = await Promise.all([
-    loadWeeklyInjuryStatus(season).then((s) => withSleeperStatus(season, s)),
+    loadWeeklyStatus(season),
     loadWeeklyDepthRanks(season),
   ]);
 

@@ -17,7 +17,7 @@ import { useMemo, useState } from "preact/hooks";
 import type { Listed } from "../lib/availability.ts";
 import {
   bestLineupFor, lineFor, linesFor, myGameIn, settledGames, standingFor,
-  starterState, type GameState, type Lines,
+  starterState, withGameDayOuts, type GameState, type Lines,
 } from "../lib/matchups.ts";
 import { playOrSitFor, type PlayOrSit } from "../lib/playOrSit.ts";
 import type { League, Matchup, Roster, Side } from "../lib/providers.ts";
@@ -937,6 +937,10 @@ export function MyMatchup(props: Props) {
   );
   const ours = useMemo(
     () => myGameIn(games, mine, mineId), [games, mine, mineId]);
+  // the injury report, with anyone scratched from a game about to kick off
+  const listed = useMemo(
+    () => withGameDayOuts(props.listed, states, (key) => nameOf(key, rows, lines)),
+    [props.listed, states, rows, lines]);
   // the headline and the card under it have to price the same game
   const standing = useMemo(
     () => ours && states
@@ -971,7 +975,7 @@ export function MyMatchup(props: Props) {
       return [];
     }
 
-    const found = worriesOf(ours.side, slots, rows, states, lines, props.listed);
+    const found = worriesOf(ours.side, slots, rows, states, lines, listed);
     // everybody on a roster in the league, so a fill is somebody you can add
     const rostered = new Set([
       ...(props.teams ?? []).flatMap((team) => team.keys.map((p) => p.key)),
@@ -980,7 +984,7 @@ export function MyMatchup(props: Props) {
       ...ours.against.starters.map((p) => p.key),
       ...ours.against.bench.map((p) => p.key),
     ]);
-    const pricing = { rows, states, lines, listed: props.listed, remainder };
+    const pricing = { rows, states, lines, listed, remainder };
 
     return found.map((worry) => {
       if (worry.how !== "bad") {
@@ -993,7 +997,7 @@ export function MyMatchup(props: Props) {
       // a free agent worth less than a point is not worth a claim
       return fill && fill.gains >= WORTH_A_MOVE ? { ...worry, fill } : worry;
     });
-  }, [ours, slots, rows, states, lines, props.listed, props.teams, odds, remainder]);
+  }, [ours, slots, rows, states, lines, listed, props.teams, odds, remainder]);
   // the lineup the bench makes best, then the free agents for the slots
   // it cannot fill, and what all of it together does to the week
   const best = useMemo(
@@ -1136,7 +1140,7 @@ export function MyMatchup(props: Props) {
             rows={rows}
             states={states}
             lines={lines}
-            listed={props.listed}
+            listed={listed}
             onMore={onMore}
             moves={moves}
             onFind={props.onFind}

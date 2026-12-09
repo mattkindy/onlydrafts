@@ -37,6 +37,7 @@ import {
   normalCdf, normalQuantile, quantileOf, weeksFromSpread, type Spread,
 } from "./spread.ts";
 import { weekResult, winChance } from "./winShare.ts";
+import type { Listed } from "./availability.ts";
 
 export const SCOREBOARD =
   "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard";
@@ -502,19 +503,69 @@ async function readingOf(id: string, where: Where): Promise<GameReading> {
 }
 
 /**
- * Who has gone off in each game that has kicked off. Neither scoreboard
- * says, and Sleeper has nothing newer than its weekly injury report, so
- * every started game costs a call to ESPN's summary of it. A read that
- * fails leaves that game saying nothing.
+ * How long before kickoff a game's own summary is read. Clubs name their
+ * inactives about ninety minutes before a game, and the summary lists
+ * them as out, a day or more ahead of anything Sleeper's weekly report
+ * will say.
+ */
+export const INACTIVES_BEFORE = 2 * 60 * 60 * 1000;
+
+/**
+ * The games whose summary is worth a call: every one that has kicked off,
+ * and every one about to, for its inactives.
+ */
+export const gamesToRead = (games: EspnGame[], now: number = Date.now()) =>
+  games.filter((game): game is EspnGame & { id: string } =>
+    game.id !== undefined &&
+    (game.where !== "pre" ||
+      (game.kickoff !== undefined && now >= game.kickoff - INACTIVES_BEFORE)));
+
+/**
+ * Who has gone off in each game that has kicked off, and who was ruled
+ * out of each one about to. Neither scoreboard says, and Sleeper has
+ * nothing newer than its weekly injury report, so each of those games
+ * costs a call to ESPN's summary of it. A read that fails leaves that game
+ * saying nothing.
  */
 async function readGames(games: EspnGame[]): Promise<ReadingByGame> {
-  const started = games.filter(
-    (game): game is EspnGame & { id: string } =>
-      game.id !== undefined && game.where !== "pre");
+  const read = gamesToRead(games);
   const asked = await Promise.all(
-    started.map((game) => readingOf(game.id, game.where)));
+    read.map((game) => readingOf(game.id, game.where)));
 
-  return new Map(started.map((game, at) => [game.id, asked[at]!]));
+  return new Map(read.map((game, at) => [game.id, asked[at]!]));
+}
+
+/**
+ * The injury report with everyone a game's own summary has ruled out
+ * before kickoff added, so a starter scratched an hour before his game
+ * reads as out on the lineup and not only in the odds. Once a game is on,
+ * the sideline's word is the game's business and the report is left be.
+ */
+export function withGameDayOuts(
+  listed: Map<string, Listed>,
+  states: Map<string, GameState> | null | undefined,
+  nameOf: (key: string) => string,
+): Map<string, Listed> {
+  let out: Map<string, Listed> | undefined;
+
+  for (const state of states?.values() ?? []) {
+    if (state.where !== "pre" || !state.hurt) {
+      continue;
+    }
+
+    for (const [key, status] of state.hurt) {
+      const was = (out ?? listed)?.get(key);
+
+      if (status !== "out" || was?.status === "Out" || was?.status === "IR") {
+        continue;
+      }
+
+      out = out ?? new Map(listed);
+      out.set(key, { ...was, name: was?.name ?? nameOf(key), status: "Out", note: "inactive for this game" });
+    }
+  }
+
+  return out ?? listed;
 }
 
 /**
