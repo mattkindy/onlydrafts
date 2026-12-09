@@ -45,9 +45,10 @@ import {
   weeklyStrengths, type LiveGame,
 } from "../lib/seasonSim.ts";
 import { keeperCosts } from "../lib/keepers.ts";
+import { nextSeasonCurve, nextSeasonValues } from "../lib/keeperGrades.ts";
 import { keep, stored } from "../lib/store.ts";
 import {
-  dealIsEmpty, draftCurve, dynastyValue, evenUp, evenWithin, keeperGain, keptValue, NO_DEAL,
+  dealIsEmpty, draftCurve, dynastyValue, evenUp, evenWithin, keptValue, NO_DEAL,
   overallPick, overTheLimit, pickId, pickValue, restOfSeason, rostersAfter, SEASON_OUT,
   SEASONS_AHEAD, slotsFromWins, stageOf, tradeVerdict, valueSays, type Deal, type Offer,
 } from "../lib/trade.ts";
@@ -312,17 +313,24 @@ export function Trade(props: Props) {
   const costs = useMemo(() => keeperCosts(league.leagueId), [league.leagueId]);
   const teams = league.size || 12;
   // a keeper costs the pick in the round he is kept for, at the middle of it
+  // next season's points over next season's last starter, and what a pick
+  // then gets you on the same numbers, as the keeper grades read them
+  const nextValues = useMemo(
+    () => nextSeasonValues(players, league.slots, teams), [players, league.slots, teams]);
+  const nextCurve = useMemo(() => nextSeasonCurve(nextValues), [nextValues]);
   const costOf = (key: string) => {
     const round = Number(costs[key]) || 0;
 
-    return round ? curve(overallPick(round, Math.ceil(teams / 2), teams, league.snake)) : 0;
+    return round ? nextCurve(overallPick(round, Math.ceil(teams / 2), teams, league.snake)) : 0;
   };
   const laterOf = (key: string): number | null => {
     const p = sim.byKey.get(key);
 
     return carries === "dynasty"
       ? dynastyValue(p)
-      : carries === "keeper" ? keeperGain(p, costOf(key)) : null;
+      : carries === "keeper" && p?.ahead?.length
+        ? Math.max(0, (nextValues.get(key) ?? 0) - costOf(key))
+        : null;
   };
   // whether the board projects anyone's next seasons yet
   const boardLooksAhead = useMemo(() => players.some((p) => p.ahead?.length), [players]);
