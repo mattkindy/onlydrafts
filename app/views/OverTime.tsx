@@ -514,8 +514,8 @@ export function SeasonCharts(props: Props) {
       </div>
       <p class="hint" aria-live="polite">
         {full
-          ? `${MOST_FOLLOWED} at once is the most. Tap one you follow to drop it.`
-          : `Tap a team, or its line, to follow it, up to ${MOST_FOLLOWED} at once.`}
+          ? `That's ${MOST_FOLLOWED}. Tap one to remove it.`
+          : `Tap teams to compare, up to ${MOST_FOLLOWED}.`}
       </p>
       <div class="chips otpick" role="group" aria-label="teams to follow">
         {names.map((owner) => {

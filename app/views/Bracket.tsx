@@ -219,9 +219,8 @@ export function Bracket({ odds, games, rounds, playoffTeams, reseed, mine, seeds
   return (
     <div class="brk rhythm">
       <p class="hint">
-        {final ? "The seeds are set" : "If the season ended today"}, with every favourite
-        winning. {playoffTeams} teams{byes ? `, the top ${byeCount} sitting out the first round` : ""},{" "}
-        {reseed ? "reseeded after each round" : "on a fixed bracket"}. Tap a team for its odds.
+        {final ? "The seeds are set. Here" : "If the season ended today and"} every favourite
+        won. Tap a team to see its odds.
       </p>
 
       {placed && ahead && (
@@ -340,8 +339,9 @@ export function Bracket({ odds, games, rounds, playoffTeams, reseed, mine, seeds
           </table>
         </div>
         <p class="hint">
-          Usual seed is the one a team lands on most often. A team with a bye counts as
-          playing in the round after it.
+          {playoffTeams} teams make it{byes ? `, the top ${byeCount} with a bye` : ""},{" "}
+          {reseed ? "reseeded each round" : "on a fixed bracket"}. Usual seed is the one a team
+          lands on most often. A team with a bye counts as playing in the round after it.
           {out.length > 0 && ` Out in every season: ${out.join(", ")}.`}
         </p>
 

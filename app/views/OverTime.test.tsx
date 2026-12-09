@@ -138,17 +138,17 @@ describe("every team, week by week", () => {
   it("follows four at most, and says so plainly when a fifth is tapped", () => {
     const into = drawn({ order: [...owners, "eve"] });
 
-    expect(hint(into)).toBe("Tap a team, or its line, to follow it, up to 4 at once.");
+    expect(hint(into)).toBe("Tap teams to compare, up to 4.");
     tap(into, "ann", "cy", "dee", "eve");
 
     expect(colours(into).map(([name]) => name)).toEqual(["bo", "ann", "cy", "dee"]);
     expect(chip(into, "eve").getAttribute("aria-pressed")).toBe("false");
-    expect(hint(into)).toBe("4 at once is the most. Tap one you follow to drop it.");
+    expect(hint(into)).toBe("That's 4. Tap one to remove it.");
 
     tap(into, "dee", "eve");
 
     expect(colours(into)).toEqual([["bo", "1"], ["ann", "2"], ["cy", "3"], ["eve", "4"]]);
-    expect(hint(into)).toBe("Tap a team, or its line, to follow it, up to 4 at once.");
+    expect(hint(into)).toBe("Tap teams to compare, up to 4.");
   });
 
   it("moves the names apart where two lines end together", () => {
