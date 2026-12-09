@@ -36,6 +36,8 @@ import { NOTHING_KICKED_OFF, useLiveWeek, type WeekPoll } from "./scoreboard.ts"
 import { GoLink } from "./GoLink.tsx";
 import { lineupLink, playersLink, PROVIDER_NAME } from "../lib/deepLinks.ts";
 import { standingSays } from "./Standings.tsx";
+import { winPath } from "../lib/winPath.ts";
+import { WinPath } from "./WinPath.tsx";
 
 interface Props {
   weeks: WeekRef[];
@@ -943,6 +945,13 @@ export function MyMatchup(props: Props) {
     [ours, rows, states, lines, remainder],
   );
   const odds = ours ? standing?.odds[ours.at] : undefined;
+  // the chance going into each group of games, for a week under way or over
+  const path = useMemo(
+    () => (ours && states && !ahead
+      ? winPath({ game: ours.game, at: ours.at === 0 ? 0 : 1, rows, states, lines, ...(odds !== undefined ? { now: odds } : {}) })
+      : null),
+    [ours, rows, states, lines, odds, ahead],
+  );
   const doubts = useMemo((): Doubt[] => {
     if (!ours || !states) {
       return [];
@@ -1102,6 +1111,7 @@ export function MyMatchup(props: Props) {
               doubts={doubts}
             />
           )}
+          {path && path.length >= 2 && <WinPath points={path} />}
           {/* on a wide screen the lineup sits beside the game it is in;
               on a phone the two follow each other */}
           <div class="mcols rhythm">

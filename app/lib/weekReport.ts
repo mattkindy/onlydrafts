@@ -288,14 +288,14 @@ export interface Turn {
  * and 4:25 games, or a Monday doubleheader, are one window. The early and
  * late Sunday games are three hours apart.
  */
-const GROUP_SPAN = 2 * 60 * 60 * 1000;
+export const GROUP_SPAN = 2 * 60 * 60 * 1000;
 
 /**
  * The kickoff of every NFL team a starter in this matchup plays for, or
  * null when a team that played has no kickoff to go on. A team with no
  * game at all is on a bye and is left out.
  */
-function kickoffsOf(
+export function kickoffsOf(
   game: Matchup, rows: Map<string, SlateRow>,
   states: Map<string, GameState>, lines?: Lines,
 ): Map<string, number> | null {

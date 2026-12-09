@@ -679,6 +679,11 @@
   table.played tr.opened td { padding: 0 0 var(--s2); text-align: left; border-top: 0; }
   .wsays { margin: var(--s2) 0 0; font-size: var(--t2); color: var(--ink);
     font-variant-numeric: tabular-nums; min-height: 1.4em; }
+  /* the matchup's chance going into each group of games */
+  .winpath { margin-top: var(--s4); }
+  .winpath h2 { margin-bottom: 0; }
+  .spath .sgrid.even { stroke-dasharray: 3 3; }
+  .wsays.wswing { margin-top: 2px; color: var(--muted); min-height: 0; }
   .tiles.chance { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: var(--s3) 0 var(--s1); }
   .hint.chances { margin: var(--s1) 0 var(--s2); }
   /* a season over the simulations: three figures, then one bar */
