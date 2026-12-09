@@ -1870,6 +1870,47 @@
     color: var(--faint); font-size: var(--t2); text-align: center;
     border: 1px dashed var(--edge); border-radius: 8px; padding: var(--s4); }
 
+  /*
+   * Power rankings, at the head of the standings pane: rank, its move
+   * since last week, team, record, luck and playoff chance, narrow
+   * enough for a phone, each team opening to its eight measures. The
+   * rows are the standings' own and the chart is the season pane's, so
+   * only the columns and the breakdown are new here.
+   */
+  .power { display: flex; flex-direction: column; gap: var(--s2); }
+  .power > * { margin: 0; }
+  .power > h2 { margin-top: var(--s4); }
+  .power > .ottitle { margin-top: var(--s4); }
+  .power > .ottitle + .hint { margin: 0; }
+  /* the playoffs column is as wide as its heading, which would otherwise
+     run past the row's edge; the rank and its move need little */
+  .pwtable .drow { grid-template-columns: 1.2rem 1.8rem minmax(0, 1fr) 2.9rem 2.4rem 4.2rem;
+    gap: 6px; }
+  /* a heading wider than its figures runs left, into the team's room, not off the row */
+  .pwtable .drow.dhead > span { justify-self: end; white-space: nowrap; }
+  /* "rank" heads both the rank and its move, and reads as a column, not a group's name */
+  .pwtable .drow.dhead > span.pwrk { grid-column: span 2; justify-self: start;
+    color: var(--faint); font-weight: 600; }
+  .pwtable .drow.dhead > span:nth-child(2) { justify-self: start; }
+  .pwrank { text-align: left; font-weight: 800; color: var(--ink); }
+  .pwtable .pwmove { text-align: left; font-size: var(--t1); font-weight: 700; white-space: nowrap;
+    color: var(--faint); }
+  .pwtable .pwmove.up { color: var(--go); }
+  .pwtable .pwmove.down { color: var(--mark); }
+  /* a team's eight measures: what each is, its place, and how much it counts */
+  .pwwhy { gap: 0; }
+  .pwpart { display: grid; grid-template-columns: minmax(0, 1fr) 4.2rem 3rem; gap: var(--s2);
+    align-items: baseline; padding: 3px 0; font-variant-numeric: tabular-nums; }
+  .pwpart > span:not(:first-child) { text-align: right; white-space: nowrap; }
+  .pwpart > span:nth-child(2) { color: var(--ink); }
+  .pwwhat b { color: var(--ink); font-weight: 600; }
+  .pwhead { font-size: var(--t1); text-transform: uppercase; letter-spacing: .06em;
+    color: var(--faint); }
+  .pwhead > span:nth-child(2) { color: var(--faint); }
+  .pwwhy .pwnote { margin: var(--s2) 0 0; font-size: var(--t1); color: var(--faint); }
+  .pwwhy .pwnote + .pwnote { margin-top: 2px; }
+  .pwkey { margin: 0; }
+
   /* what the what-if comes to, above its chart */
   .whatnow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s2);
     margin: 0 0 var(--s2); font-size: var(--t2); color: var(--muted);

@@ -41,6 +41,7 @@ import {
   whatIfTag,
 } from "../lib/shareStats.ts";
 import { SeasonCharts } from "./OverTime.tsx";
+import { PowerRanks } from "./PowerRanks.tsx";
 import { layoutBracket, layoutBracketGames, shareBracket } from "../lib/shareBracket.ts";
 import { layoutScenarios, shareScenarios } from "../lib/shareScenarios.ts";
 import { layoutStandings, shareStandings, type ClinchTag } from "../lib/shareStandings.ts";
@@ -783,7 +784,7 @@ export function Stats(props: Props) {
   // the rosters after the trades in the what-if, where any went in
   const moved = world.applied.length > 0;
   const {
-    weeks, trouble, played, season, strength, weekly, setup, lastRegular, standing, decided,
+    weeks, trouble, played, season, strength, weekly, setup, lastRegular, standing, decided, positionOf,
   } = useSeasonSim({
     league, players, coming, listed: props.listed,
     rosters: moved ? world.league.allRosters : undefined,
@@ -1327,6 +1328,18 @@ export function Stats(props: Props) {
 
       {run && shownPane === "standings" && (
         <div class="sstand rhythm">
+          {/* the power rankings head the pane, since the tab bar has no
+              room on a phone for a pane of their own */}
+          <PowerRanks
+            league={league}
+            played={played}
+            weeks={weeks}
+            lastRegular={lastRegular}
+            positionOf={positionOf}
+            season={season}
+            odds={run.odds}
+            whatIf={inWhatIf}
+          />
           <DivisionTables
             odds={run.odds}
             divisions={league.divisions ?? []}

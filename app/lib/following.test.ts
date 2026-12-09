@@ -57,6 +57,18 @@ describe("the line under a chart", () => {
       .toBe("wk 13 Tarpstone 56% · 3rd, mattkindy 41% · 8th of 12, new –");
   });
 
+  it("says a place alone on a chart of places, with no league size after it", () => {
+    const places = {
+      ...two,
+      readings: [
+        { owner: "Tarpstone", slot: 0, value: "1st", place: null },
+        { owner: "mattkindy", slot: 1, value: "5th", place: null },
+      ],
+    };
+
+    expect(readoutSays(places)).toBe("wk 13 Tarpstone 1st, mattkindy 5th");
+  });
+
   it("says so when no team is followed", () => {
     expect(readoutSays({ ...two, readings: [] })).toBe("wk 13 no team followed");
   });

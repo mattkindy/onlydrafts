@@ -10,6 +10,9 @@
  * line follows its team. Tapping or dragging across a chart reads its
  * week out under it, for every team followed. The share button makes a
  * picture of the charts as they stand, for the league chat.
+ *
+ * The power rankings draw their rank by week with the same lines and
+ * team names, so the two read alike.
  */
 
 import { Fragment } from "preact";
@@ -43,13 +46,13 @@ const NAME_ROOM = R - 8;
 const NAME_APART = 11;
 
 /** one place along a chart: what its axis says, and what the readout calls it */
-interface Col {
+export interface Col {
   tick: string;
   say: string;
 }
 
 /** one of the charts: its words, its lines, and how its figures are said */
-interface Chart {
+export interface Chart {
   title: string;
   /** the sentence under the title saying what it shows */
   hint: string;
@@ -66,6 +69,11 @@ interface Chart {
   across: string;
   /** anything more the readout says about the week where one team is followed */
   more?: (at: number, owner: string) => string | null;
+  /**
+   * Whether the figures are places themselves, 1st the best, so the
+   * readout says the place alone rather than "1st · 1st".
+   */
+  places?: boolean;
 }
 
 /**
@@ -135,7 +143,7 @@ const colourOf = (slot: number) => `follow${slot + 1}`;
  * the order of its colour, with its figure and where that put it in the
  * league. The share picture reads the same words.
  */
-function readoutAt(chart: Chart, lines: ByWeek, at: number, followed: Followed): Readout {
+export function readoutAt(chart: Chart, lines: ByWeek, at: number, followed: Followed): Readout {
   const field = [...lines.values()].map((line) => line[at]).filter((v): v is number => v != null);
   const readings = followed.flatMap((owner, slot) => {
     if (owner === null) {
@@ -148,7 +156,7 @@ function readoutAt(chart: Chart, lines: ByWeek, at: number, followed: Followed):
       owner,
       slot,
       value: value === null ? null : chart.say(value),
-      place: value === null ? null : ordinal(1 + field.filter((v) => v > value).length),
+      place: value === null || chart.places ? null : ordinal(1 + field.filter((v) => v > value).length),
     }];
   });
   const one = readings.length === 1 && readings[0]!.value !== null ? readings[0]! : null;
@@ -170,7 +178,7 @@ function readoutAt(chart: Chart, lines: ByWeek, at: number, followed: Followed):
  * moves; a finger reads them out as it drags sideways, and still
  * scrolls the page when it drags up or down.
  */
-function TeamLines(props: {
+export function TeamLines(props: {
   chart: Chart;
   lines: ByWeek;
   followed: Followed;
@@ -366,14 +374,16 @@ interface Props {
   underWay: boolean;
 }
 
-export function SeasonCharts(props: Props) {
-  const { league, played, coming, lastRegular } = props;
+/**
+ * The teams a set of charts follows: yours to begin with, or the top of
+ * the table where you have no team, and the teams tapped since. A tap
+ * that asks for a fifth team changes nothing and says so in the hint.
+ */
+export function useFollowed(order: string[], mine: string) {
   const [chosen, choose] = useState<Followed | null>(null);
   // whether the last tap asked for a fifth team, which the hint then answers
   const [full, setFull] = useState(false);
-  // the week each chart reads out, by its title; the latest until one is picked
-  const [picks, setPicks] = useState<Record<string, number>>({});
-  const yours = props.order.includes(league.team) ? league.team : props.order[0];
+  const yours = order.includes(mine) ? mine : order[0];
   const followed = chosen ?? (yours ? [yours] : []);
   const tap = (owner: string) => {
     const next = followTapped(followed, owner);
@@ -384,10 +394,53 @@ export function SeasonCharts(props: Props) {
       choose(next);
     }
   };
-  // yours first, where a thumb starts, then the table's order
+
+  return { followed, tap, full };
+}
+
+/**
+ * The hint and the row of team names above a set of charts, yours first
+ * where a thumb starts, then the table's order. A followed team's name
+ * wears its colour, so the row doubles as the key.
+ */
+export function FollowChips(props: {
+  order: string[]; mine: string; followed: Followed; full: boolean; onTap: (owner: string) => void;
+}) {
   const names = [
-    ...props.order.filter((o) => o === league.team), ...props.order.filter((o) => o !== league.team),
+    ...props.order.filter((o) => o === props.mine), ...props.order.filter((o) => o !== props.mine),
   ];
+
+  return (
+    <>
+      <p class="hint" aria-live="polite">
+        {props.full
+          ? `That's ${MOST_FOLLOWED}. Tap one to remove it.`
+          : `Tap teams to compare, up to ${MOST_FOLLOWED}.`}
+      </p>
+      <div class="chips otpick" role="group" aria-label="teams to follow">
+        {names.map((owner) => {
+          const slot = props.followed.indexOf(owner);
+
+          return (
+            <button
+              key={owner} class={slot >= 0 ? "on " + colourOf(slot) : ""} aria-pressed={slot >= 0}
+              onClick={() => props.onTap(owner)}
+            >
+              {slot >= 0 && <i aria-hidden="true" />}
+              {owner}
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+export function SeasonCharts(props: Props) {
+  const { league, played, coming, lastRegular } = props;
+  const { followed, tap, full } = useFollowed(props.order, league.team);
+  // the week each chart reads out, by its title; the latest until one is picked
+  const [picks, setPicks] = useState<Record<string, number>>({});
 
   const seasons = useMemo(() => seasonsByWeek(played), [played]);
   const allPlay = useMemo(() => allPlayByWeek(seasons), [seasons]);
@@ -512,26 +565,7 @@ export function SeasonCharts(props: Props) {
         <h2>week by week</h2>
         <ShareButton label="share" onShare={sharePicture} />
       </div>
-      <p class="hint" aria-live="polite">
-        {full
-          ? `That's ${MOST_FOLLOWED}. Tap one to remove it.`
-          : `Tap teams to compare, up to ${MOST_FOLLOWED}.`}
-      </p>
-      <div class="chips otpick" role="group" aria-label="teams to follow">
-        {names.map((owner) => {
-          const slot = followed.indexOf(owner);
-
-          return (
-            <button
-              key={owner} class={slot >= 0 ? "on " + colourOf(slot) : ""} aria-pressed={slot >= 0}
-              onClick={() => tap(owner)}
-            >
-              {slot >= 0 && <i aria-hidden="true" />}
-              {owner}
-            </button>
-          );
-        })}
-      </div>
+      <FollowChips order={props.order} mine={league.team} followed={followed} full={full} onTap={tap} />
 
       {charts.map((chart) => {
         const shown = drawn.find((d) => d.chart === chart);
