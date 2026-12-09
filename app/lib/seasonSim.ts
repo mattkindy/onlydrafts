@@ -406,6 +406,8 @@ export function useSeasonSim(input: {
 
   return {
     weeks, trouble, byKey, played, season, strength, weekly, setup, lastRegular, decided,
+    /** each player's position, which the best lineups of weeks gone by are worked out with */
+    positionOf,
     /** the strengths as the rosters stand, the same as above outside a what-if */
     standing: { strength: standingStrength, weekly: standingWeekly },
   };

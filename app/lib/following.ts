@@ -89,8 +89,13 @@ export function readingSays(readout: Readout, i: number): { name: string; value:
   const comma = i < readout.readings.length - 1 ? "," : "";
   const lastPlaced = readout.readings.map((r) => r.place !== null).lastIndexOf(true);
 
-  if (reading.value === null || reading.place === null) {
+  if (reading.value === null) {
     return { name: reading.owner, value: "–", rest: comma };
+  }
+
+  // a chart of places says the place alone
+  if (reading.place === null) {
+    return { name: reading.owner, value: reading.value, rest: comma };
   }
 
   return {
