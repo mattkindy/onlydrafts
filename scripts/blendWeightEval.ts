@@ -14,6 +14,8 @@
  * game for a player the ridge has no row for. Sleeper's quarterbacks have
  * the shipped in-season debias taken off. Scored at half a point a catch.
  *
+ * The rows are loaded by blendRows.ts, which blendBeatEval.ts reads too.
+ *
  * Rows count only where the shipped blend is five points or more, as the
  * slate scorecard does. Pair accuracy is every two players at a position
  * in a week, pooled. A weight is picked on two seasons and scored on the
@@ -23,40 +25,19 @@
  * Needs data/raw/games.csv and the stat files, which fetchData downloads.
  */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { addPairs, emptyTally, pairRate } from "../src/backtest/pairs.js";
-import { loadGames, loadPlayerStats } from "../src/data/nflverse.js";
-import {
-  parseWeekly,
-  projectionKey,
-  sleeperPointsUnder,
-} from "../src/data/sleeperProjections.js";
-import {
-  fitWeeklyByPosition,
-  predictWeeklyByPosition,
-} from "../src/features/fitWeeklyByPosition.js";
 import {
   blendPoints,
   fitBlendWeight,
-  sleeperQbBias,
   type BlendEntry,
 } from "../src/features/sleeperBlend.js";
-import type { WeeklyExample } from "../src/features/weekly.js";
-import { weeklyExamplesForSeason } from "../src/features/weeklyModel.js";
-import { setScoring } from "../src/scoring/active.js";
-import { fantasyPoints, presets } from "../src/scoring/fantasyPoints.js";
+import {
+  BLEND_POSITIONS as POSITIONS,
+  BLEND_SEASONS as SEASONS,
+  loadBlendRows,
+  type BlendRow as Row,
+} from "./blendRows.js";
 
-const ROOT = join(import.meta.dirname, "..");
-const SEASONS = [2024, 2025, 2026];
-const TRAIN_FROM = 2016;
-const LAST_WEEK = 17;
-const POSITIONS = ["QB", "RB", "WR", "TE"];
-/** the scorecard's cut: a shipped line under this is nobody's start or sit call */
-const RELEVANT = 5;
-const PER_CATCH = 0.5;
-const SLEEPER_FILE = "data/curated/sleeperWeekly.csv";
 const SWEEP = Array.from({ length: 11 }, (_, i) => i / 10);
 /** early weeks, where our line has the fewest of this season's games to read */
 const EARLY = 4;
@@ -66,18 +47,6 @@ const EARLY = 4;
  * shipped weight moved to 0.8.
  */
 const EVEN = 0.5;
-
-setScoring(presets.half);
-
-interface Row {
-  season: number;
-  week: number;
-  position: string;
-  ours: number;
-  /** Sleeper's number with the quarterback debias off */
-  sleeper: number;
-  actual: number;
-}
 
 /* ---------- small sums ---------- */
 
@@ -132,100 +101,12 @@ function standardError(xs: number[]): number {
   return Math.sqrt(mean(xs.map((x) => (x - m) ** 2)) / Math.max(1, xs.length - 1));
 }
 
-/* ---------- the harness ---------- */
+/* ---------- the rows ---------- */
 
-const games = await loadGames();
-const sleeperNow = parseWeekly(readFileSync(join(ROOT, SLEEPER_FILE), "utf8"));
-const examplesBy = new Map<number, WeeklyExample[]>();
+const { rows: every, notes } = await loadBlendRows();
 
-async function examples(season: number): Promise<WeeklyExample[]> {
-  if (!examplesBy.has(season)) {
-    examplesBy.set(season, (await weeklyExamplesForSeason(season, games))
-      .filter((e) => POSITIONS.includes(e.position)));
-  }
-
-  return examplesBy.get(season)!;
-}
-
-/** last season's points a game, for a player with four games or more of it */
-async function lastSeasonPpg(season: number): Promise<Map<string, number>> {
-  const sums = new Map<string, { points: number; games: number }>();
-
-  for (const s of await loadPlayerStats(season - 1)) {
-    const cell = sums.get(s.playerId) ?? { points: 0, games: 0 };
-
-    cell.points += fantasyPoints(s.statLine, presets.half);
-    cell.games++;
-    sums.set(s.playerId, cell);
-  }
-
-  return new Map([...sums].filter(([, c]) => c.games >= 4).map(([id, c]) => [id, c.points / c.games]));
-}
-
-const every: Row[] = [];
-
-for (const season of SEASONS) {
-  const past: WeeklyExample[] = [];
-
-  for (let s = TRAIN_FROM; s < season; s++) {
-    past.push(...(await examples(s)));
-  }
-
-  const ridge = fitWeeklyByPosition(past);
-  const lineOf = new Map((await examples(season))
-    .map((e) => [`${e.week}|${e.playerId}`, predictWeeklyByPosition(ridge, e)]));
-  const fallback = await lastSeasonPpg(season);
-  const raw: (Row & { rawSleeper: number })[] = [];
-  let fromRidge = 0;
-  let fromLast = 0;
-  let dropped = 0;
-
-  for (const s of await loadPlayerStats(season)) {
-    if (!POSITIONS.includes(s.position) || s.week > LAST_WEEK) {
-      continue;
-    }
-
-    const projection = sleeperNow.get(projectionKey(season, s.week, s.playerId));
-
-    if (!projection || projection.points <= 0) {
-      continue;
-    }
-
-    const ridged = lineOf.get(`${s.week}|${s.playerId}`);
-    const ours = ridged ?? fallback.get(s.playerId);
-
-    if (ours === undefined) {
-      dropped++;
-      continue;
-    }
-
-    ridged === undefined ? fromLast++ : fromRidge++;
-
-    const rawSleeper = sleeperPointsUnder(projection, PER_CATCH);
-
-    raw.push({
-      season, week: s.week, position: s.position, ours, rawSleeper,
-      sleeper: rawSleeper, actual: fantasyPoints(s.statLine, presets.half),
-    });
-  }
-
-  // the shipped in-season debias: Sleeper's quarterback misses in the weeks before
-  for (const row of raw) {
-    if (row.position === "QB") {
-      const misses = raw
-        .filter((r) => r.position === "QB" && r.week < row.week)
-        .map((r) => r.rawSleeper - r.actual);
-
-      row.sleeper = row.rawSleeper - sleeperQbBias(misses);
-    }
-  }
-
-  const kept = raw.filter((r) => blendPoints(r.ours, r.sleeper, EVEN) >= RELEVANT);
-
-  every.push(...kept.map(({ rawSleeper: _, ...row }) => row));
-  console.log(`${season}: ${kept.length} rows with a shipped line of ${RELEVANT} or more ` +
-    `(${fromRidge} on the ridge, ${fromLast} on last season's points a game, ${dropped} with neither left out, ` +
-    `weeks ${Math.min(...raw.map((r) => r.week))}-${Math.max(...raw.map((r) => r.week))})`);
+for (const note of notes) {
+  console.log(note);
 }
 
 const seasonRows = (season: number) => every.filter((r) => r.season === season);

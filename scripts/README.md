@@ -5431,3 +5431,67 @@ rookie shares, backs high and receivers low, through `boardShareEval.ts`,
 which is what the board's votes were weighed on. That bench reads every
 past season's draft prices, which this environment cannot download, so
 it waits for a run where they are on disk.
+
+# Trying to beat the 0.8 line
+
+With the weekly line at 0.8 of Sleeper's number and 0.2 of ours,
+`blendBeatEval.ts` tries eleven other ways of putting the two together.
+The rows are `blendWeightEval.ts`'s, now loaded from `blendRows.ts` so
+both benches read the same 7,722 player-weeks (the weight bench's tables
+are unchanged). Each way is fitted on two seasons and scored on the
+third, so 2026 is scored by a fit on 2024 and 2025 alone, the test the
+live site would have faced.
+
+The ways:
+
+- one weight for weeks 1-4 and another after;
+- a weight per position, and per position and stretch of season;
+- a weight by how many of this season's games he has played;
+- a weight by how far Sleeper's number moved since his last week;
+- a weight by the size of the line;
+- the blend taken on the log of each line;
+- a linear fit with the two lines and where they disagree, split by
+  week, position, games played, Sleeper's move and projected volume;
+- a boosted tree fitted to what the 0.8 line missed;
+- a ridge per position fitted to what the 0.8 line missed, on every
+  input the weekly model has, at a light and a heavy penalty.
+
+Gain in pairs against 0.8, in points of pair accuracy, with the standard
+error over the weeks and the weeks won and lost:
+
+```
+way                          2024                 2025                 2026                 mean
+by stretch of season         +0.10 (0.05) 11/5    +0.12 (0.08) 13/4    +0.07 (0.08) 8/5     +0.10
+by position                  -0.20 (0.06) 2/15    -0.00 (0.07) 8/8     -0.13 (0.07) 5/7     -0.11
+by position and stretch      +0.03 (0.07) 7/10    -0.01 (0.08) 7/9     -0.03 (0.10) 8/5     -0.00
+by games played              +0.07 (0.07) 11/6    +0.07 (0.12) 10/7    +0.02 (0.09) 6/7     +0.05
+by Sleeper's move            -0.18 (0.10) 6/11    -0.03 (0.09) 5/12    -0.01 (0.05) 8/3     -0.07
+by size of line              -0.11 (0.10) 6/11    -0.01 (0.06) 5/11    -0.14 (0.11) 6/7     -0.09
+on the log of each line      -0.11 (0.07) 5/11    +0.03 (0.03) 9/6     +0.00 (0.05) 6/5     -0.03
+linear fit                   -0.04 (0.09) 8/9     -0.11 (0.10) 5/11    -0.06 (0.12) 4/8     -0.07
+boosted tree on the miss     -0.07 (0.20) 9/7     +0.02 (0.16) 6/9     +0.00 (0.14) 5/8     -0.02
+ridge on the miss, light     -0.59 (0.18) 4/9     -0.50 (0.22) 3/10    -0.46 (0.24) 2/7     -0.52
+ridge on the miss, heavy     -0.12 (0.08) 5/8     -0.09 (0.11) 5/8     -0.04 (0.10) 4/5     -0.08
+```
+
+- One way comes out ahead in all three seasons: Sleeper alone for weeks
+  1-4 and 0.75 after. It gains a tenth of a point of pair accuracy per
+  season, and wins 32 weeks against 14 across the three. The average
+  miss moves by a hundredth of a point or less.
+- On the 2026 slates as they went out (`inSeasonScorecard.ts --from 1`)
+  the same split reads 65.5%, the same as 0.8 throughout. Weeks 1-4 go
+  from 65.8% to 65.9% and weeks 5 on from 65.3% to 65.2%.
+- The linear fit, left free to weigh the two lines, puts 0.24 on ours and
+  0.76 on Sleeper's, close to what ships. None of the splits it is given
+  on top of that hold from one season to the next.
+- The boosted tree and the ridges on the miss look for anything in the
+  weekly inputs that Sleeper's number leaves out. The tree finds nothing
+  and the ridges lose, the light one by half a point. What our line knows
+  that Sleeper does not is already in the 0.2.
+
+Nothing ships. For the rest of 2026 every week left is past week 4, where
+the split would move the weight from 0.8 to 0.75 for no gain. The one
+lead is Sleeper alone for the first four weeks of 2027, worth a tenth of
+a point on the bench, and to be rerun in August with 2026 among the
+fitted seasons. To move the line further it needs a source neither line
+reads, not a better mix of the two.

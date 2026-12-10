@@ -1221,6 +1221,18 @@ they went out agree (65.2% at a half, 65.5% at 0.8). Shipped at 0.8 on
 10 December 2026. The write-up is in scripts/README.md under "Three leads
 from the 2026 review, tested".
 
+### Nothing beats 0.8, December 2026
+
+scripts/blendBeatEval.ts tries eleven other ways to combine the two
+lines on the same rows, each scored on a season its fit did not see:
+weights by stretch of season, position, games played, Sleeper's move and
+size of line, a blend on the log of each line, a linear fit, a boosted
+tree and two ridges on what the 0.8 line missed. Only one is ahead in all
+three seasons, Sleeper alone for weeks 1-4 and 0.75 after, by a tenth of
+a point of pair accuracy. On the 2026 slates as they went out it ties 0.8
+at 65.5%. Nothing shipped. The write-up is in scripts/README.md under
+"Trying to beat the 0.8 line".
+
 ### Inside two points nobody knows anything
 
 Pairs are split by how far apart the two projections were. In the
