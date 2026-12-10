@@ -5336,6 +5336,9 @@ accuracy, most of it in the first month, with the error unchanged. The
 floor and ceiling on a card are drawn around the blend, so they move
 with it; their width does not change.
 
+Shipped on 10 December 2026. This bench and `qbLineBiasEval.ts` keep the
+even blend as their comparison, so their tables read as they did.
+
 ## Taking less off Sleeper's quarterbacks
 
 This one shipped on 8 December, before the scorecard was run. Every week

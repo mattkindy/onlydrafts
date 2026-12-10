@@ -23,13 +23,17 @@ const BLEND_WEIGHTS: readonly number[] = Array.from(
 );
 
 /**
- * What the start/sit tools rank by. The fitted weight comes out near a
- * half on both test seasons and the curve around it is flat, so an even
- * average is what ships rather than a number that moves with the fit.
- * Taking Sleeper's level bias off first was tried and left the pair
- * accuracy where it was, on both seasons.
+ * What the start/sit tools rank by. It was an even average from September,
+ * when the pooled ridge fitted near a half. On the per position ridge that
+ * ships now, scored on the players someone is choosing between,
+ * blendWeightEval.ts picks 0.85 to 0.9 for each of 2024, 2025 and 2026
+ * with the weight fitted on the other two, and 0.8 orders two to five
+ * tenths of a point more pairs right than a half with the error unchanged,
+ * most of it in the first month of a season. The 2026 slates as they went
+ * out read 65.2% at a half and 65.5% at 0.8. Moved to 0.8 on 10 December
+ * 2026; the curve is flat from 0.7 up, so this is not a number to chase.
  */
-export const SHIPPED_BLEND_WEIGHT = 0.5;
+export const SHIPPED_BLEND_WEIGHT = 0.8;
 
 /**
  * Sleeper gives a quarterback more points a week than he scores, and no

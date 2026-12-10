@@ -1217,8 +1217,8 @@ other two:
 
 On these rows the knob is there after all, and it points at Sleeper in
 all three seasons, mostly in the first four weeks. The 2026 slates as
-they went out agree (65.2% at a half, 65.5% at 0.8). Recommended, not
-shipped: 0.8. The write-up is in scripts/README.md under "Three leads
+they went out agree (65.2% at a half, 65.5% at 0.8). Shipped at 0.8 on
+10 December 2026. The write-up is in scripts/README.md under "Three leads
 from the 2026 review, tested".
 
 ### Inside two points nobody knows anything

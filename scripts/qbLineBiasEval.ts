@@ -54,7 +54,6 @@ import {
 import {
   blendPoints,
   fitBlendWeight,
-  SHIPPED_BLEND_WEIGHT,
 } from "../src/features/sleeperBlend.js";
 import type { WeeklyExample } from "../src/features/weekly.js";
 import { weeklyExamplesForSeason } from "../src/features/weeklyModel.js";
@@ -81,6 +80,12 @@ const SHIPPED_DEBIAS = 3;
 const SHRINK_GRID = [0, 16, 32, 64, 128, 256, 512, 1024, Infinity];
 /** about one week of quarterbacks, where the in-season debias is also shown held */
 const HELD_SHRINK = 32;
+/**
+ * The even blend the weight was read at when this bench was run; the
+ * shipped weight moved to 0.8 on 10 December 2026 and the tables here are
+ * kept as they were.
+ */
+const EVEN = 0.5;
 
 setScoring(presets.half);
 
@@ -561,7 +566,7 @@ for (const season of SEASONS) {
     (r) => r.ours,
     (r) => r.sleeper,
     (r) => r.sleeper - SHIPPED_DEBIAS,
-    (r) => blendPoints(r.ours, r.sleeper - SHIPPED_DEBIAS, SHIPPED_BLEND_WEIGHT),
+    (r) => blendPoints(r.ours, r.sleeper - SHIPPED_DEBIAS, EVEN),
   ];
   const cells = lines.map((line) =>
     `${signed(biasOf(scoredAs(early, line)))}/${signed(biasOf(scoredAs(late, line)))} ${fixed(maeOf(scoredAs(rows, line)))}`
@@ -646,7 +651,7 @@ function shrinkCurve(train: HarnessRow[][]): [number, number][] {
 
     train.forEach((rows, i) => {
       const prior = sleeperBias(train.filter((_, j) => j !== i).flat());
-      const picked = { debias: prior, weight: SHIPPED_BLEND_WEIGHT, prior, shrink };
+      const picked = { debias: prior, weight: EVEN, prior, shrink };
 
       errors.push(...scoreHarness(picked, rows).map((r) => Math.abs(r.line - r.actual)));
     });
@@ -661,11 +666,11 @@ function pickShrink(train: HarnessRow[][]): number {
 }
 
 const CANDIDATES: Candidate[] = [
-  { name: "shipped", pick: () => ({ debias: SHIPPED_DEBIAS, weight: SHIPPED_BLEND_WEIGHT }) },
-  { name: "no debias", pick: () => ({ debias: 0, weight: SHIPPED_BLEND_WEIGHT }) },
+  { name: "shipped", pick: () => ({ debias: SHIPPED_DEBIAS, weight: EVEN }) },
+  { name: "no debias", pick: () => ({ debias: 0, weight: EVEN }) },
   {
     name: "debias refit",
-    pick: (train) => ({ debias: sleeperBias(train.flat()), weight: SHIPPED_BLEND_WEIGHT }),
+    pick: (train) => ({ debias: sleeperBias(train.flat()), weight: EVEN }),
   },
   {
     name: "qb weight refit",
@@ -680,7 +685,7 @@ const CANDIDATES: Candidate[] = [
     pick: (train) => {
       const prior = sleeperBias(train.flat());
 
-      return { debias: prior, weight: SHIPPED_BLEND_WEIGHT, prior, shrink: pickShrink(train) };
+      return { debias: prior, weight: EVEN, prior, shrink: pickShrink(train) };
     },
   },
   {
@@ -690,7 +695,7 @@ const CANDIDATES: Candidate[] = [
     pick: (train) => {
       const prior = sleeperBias(train.flat());
 
-      return { debias: prior, weight: SHIPPED_BLEND_WEIGHT, prior, shrink: HELD_SHRINK };
+      return { debias: prior, weight: EVEN, prior, shrink: HELD_SHRINK };
     },
   },
 ];
@@ -781,7 +786,7 @@ candidateTable(
       // tenths the slate rounds its parts to cannot move the shipped row
       scored: shipped.map((r) => {
         const move = lineUnder(picked, liveHarness, r.ours, r.sleeper, r.week) -
-          blendPoints(r.ours, r.sleeper - SHIPPED_DEBIAS, SHIPPED_BLEND_WEIGHT);
+          blendPoints(r.ours, r.sleeper - SHIPPED_DEBIAS, EVEN);
 
         return {
           week: r.week, actual: r.actual, line: r.shipped + move,

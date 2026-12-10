@@ -40,7 +40,6 @@ import {
 import {
   blendPoints,
   fitBlendWeight,
-  SHIPPED_BLEND_WEIGHT,
   sleeperQbBias,
   type BlendEntry,
 } from "../src/features/sleeperBlend.js";
@@ -61,6 +60,12 @@ const SLEEPER_FILE = "data/curated/sleeperWeekly.csv";
 const SWEEP = Array.from({ length: 11 }, (_, i) => i / 10);
 /** early weeks, where our line has the fewest of this season's games to read */
 const EARLY = 4;
+/**
+ * The even blend this bench was written against, which shipped until 10
+ * December 2026. Kept here so its tables read as they did once the
+ * shipped weight moved to 0.8.
+ */
+const EVEN = 0.5;
 
 setScoring(presets.half);
 
@@ -215,7 +220,7 @@ for (const season of SEASONS) {
     }
   }
 
-  const kept = raw.filter((r) => blendPoints(r.ours, r.sleeper, SHIPPED_BLEND_WEIGHT) >= RELEVANT);
+  const kept = raw.filter((r) => blendPoints(r.ours, r.sleeper, EVEN) >= RELEVANT);
 
   every.push(...kept.map(({ rawSleeper: _, ...row }) => row));
   console.log(`${season}: ${kept.length} rows with a shipped line of ${RELEVANT} or more ` +
@@ -234,7 +239,7 @@ for (const weight of SWEEP) {
   const cells = SEASONS.map((s) => pct(pairsAt(seasonRows(s), weight)).padStart(9)).join("");
 
   console.log(`  ${weight.toFixed(1).padEnd(8)}${cells}   ${pct(pairsAt(every, weight)).padStart(6)}` +
-    (weight === SHIPPED_BLEND_WEIGHT ? "   ships" : ""));
+    (weight === EVEN ? "   shipped until December" : weight === 0.8 ? "   ships" : ""));
 }
 
 console.log("\n  mae at 0, 0.5 and 1: " + SEASONS.map((s) =>
@@ -250,13 +255,13 @@ for (const held of SEASONS) {
   const test = seasonRows(held);
   const picked = fitBlendWeight(slatesOf(train).map((slate) =>
     slate.map((r): BlendEntry => ({ ours: r.ours, sleeper: r.sleeper, actual: r.actual }))));
-  const gaps = weekGaps(test, picked, SHIPPED_BLEND_WEIGHT);
+  const gaps = weekGaps(test, picked, EVEN);
   const ahead = gaps.filter((g) => g > 0).length;
   const behind = gaps.filter((g) => g < 0).length;
 
   console.log(`  ${String(held).padEnd(11)}${picked.toFixed(2).padStart(6)}   ` +
-    `${pct(pairsAt(test, picked)).padStart(13)}   ${pct(pairsAt(test, SHIPPED_BLEND_WEIGHT)).padStart(12)}   ` +
-    `${pts(pairsAt(test, picked) - pairsAt(test, SHIPPED_BLEND_WEIGHT)).padStart(5)}   ` +
+    `${pct(pairsAt(test, picked)).padStart(13)}   ${pct(pairsAt(test, EVEN)).padStart(12)}   ` +
+    `${pts(pairsAt(test, picked) - pairsAt(test, EVEN)).padStart(5)}   ` +
     `${pts(standardError(gaps)).padStart(13)}   ${String(ahead).padStart(10)} / ${behind}`);
 }
 
@@ -267,11 +272,11 @@ console.log("  season   gap in pairs   se over weeks   weeks Sleeper ahead / beh
 
 for (const season of SEASONS) {
   const rows = seasonRows(season);
-  const gaps = weekGaps(rows, 1, SHIPPED_BLEND_WEIGHT);
+  const gaps = weekGaps(rows, 1, EVEN);
   const byGap = ["0-2", "2-5", "5+"].map((g) =>
-    pts(pairsAt(rows, 1, g) - pairsAt(rows, SHIPPED_BLEND_WEIGHT, g)).padStart(6)).join("  ");
+    pts(pairsAt(rows, 1, g) - pairsAt(rows, EVEN, g)).padStart(6)).join("  ");
 
-  console.log(`  ${String(season).padEnd(8)} ${pts(pairsAt(rows, 1) - pairsAt(rows, SHIPPED_BLEND_WEIGHT)).padStart(12)}` +
+  console.log(`  ${String(season).padEnd(8)} ${pts(pairsAt(rows, 1) - pairsAt(rows, EVEN)).padStart(12)}` +
     `   ${pts(standardError(gaps)).padStart(13)}   ` +
     `${String(gaps.filter((g) => g > 0).length).padStart(13)} / ${gaps.filter((g) => g < 0).length} / ` +
     `${gaps.filter((g) => g === 0).length}`.padEnd(16) + `   ${byGap}`);

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildResidualModel } from "../src/backtest/intervals.js";
 import { projectionKey } from "../src/data/sleeperProjections.js";
 import type { WeekStatus } from "../src/data/weeklyStatus.js";
+import { blendPoints, SHIPPED_BLEND_WEIGHT } from "../src/features/sleeperBlend.js";
 import {
   boardSlateRows, cardWeekOf, fixturesIn, type BoardPlayer, type BoardWeek,
 } from "./slateRows.js";
@@ -13,6 +14,9 @@ const residuals = buildResidualModel(
   })),
   4,
 );
+
+/** his line blended with Sleeper's 13.41 at the weight that ships */
+const BLENDED = Number(blendPoints(14.3, 13.41, SHIPPED_BLEND_WEIGHT).toFixed(1));
 
 const games = [
   { season: 2026, week: 3, homeTeamId: "NO", awayTeamId: "LV" },
@@ -62,7 +66,7 @@ describe("a board player the weekly model has no row for", () => {
     expect(row!.team).toBe("LV");
     expect(row!.ours).toBe(14.3);
     expect(row!.sleeper).toBe(13.4);
-    expect(row!.average).toBe(13.9);
+    expect(row!.average).toBe(BLENDED);
     expect(row!.catches).toBe(5.57);
     expect(row!.gamesMissed).toBe(2);
     expect(row!.lineFrom).toBe("board");
@@ -82,7 +86,7 @@ describe("a board player the weekly model has no row for", () => {
 
     expect(row!.questionable).toBe(true);
     expect(row!.status).toBe("Questionable");
-    expect(row!.average).toBe(13.9);
+    expect(row!.average).toBe(BLENDED);
   });
 
   it("reads zero when his club has ruled him out", () => {
@@ -171,7 +175,7 @@ describe("the week a board card shows", () => {
   it("is our own line, before Sleeper, for a player who is playing", () => {
     const [row] = boardSlateRows([bowers], weekOf());
 
-    expect(row!.average).toBe(13.9);
+    expect(row!.average).toBe(BLENDED);
     expect(cardWeekOf(row!, 14.3)).toBe(14.3);
   });
 });
