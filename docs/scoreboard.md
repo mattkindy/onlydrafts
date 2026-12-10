@@ -1233,6 +1233,28 @@ a point of pair accuracy. On the 2026 slates as they went out it ties 0.8
 at 65.5%. Nothing shipped. The write-up is in scripts/README.md under
 "Trying to beat the 0.8 line".
 
+### What the line does not know, December 2026
+
+Three benches, written up in scripts/README.md under "Looking for what
+the weekly line does not know":
+
+- scripts/lineCeiling.ts: the 0.8 line orders pairs right 64.9% of the
+  time. A line that knew each player's true average for the season would
+  get 64.2%, and one that knew his exact workload that week 77.7%. The
+  room is all in who gets the ball this week.
+- scripts/thirdSourceEval.ts: ESPN's projection is as good as Sleeper's
+  alone and having both gains a quarter of a point of pair accuracy in
+  each of 2024, 2025 and 2026, held out. FantasyPros' expert ranks add
+  nothing on 2024. Not shipped; the candidate is 0.1 ours, 0.45 Sleeper,
+  0.45 ESPN.
+- scripts/residualScan.ts: 24 signals in 23 slices of the rows, corrected
+  for the 1,178 looks. ESPN's gap to Sleeper is the one large find. The
+  side's implied total, the usual passer being out, a season average far
+  above the line and Sleeper's carries far above recent work also pass,
+  and together are worth five hundredths of a point once ESPN is in.
+  Recent form and usage are already in the line. Opponent softness and
+  the injury tags are too small to measure in three seasons.
+
 ### Inside two points nobody knows anything
 
 Pairs are split by how far apart the two projections were. In the

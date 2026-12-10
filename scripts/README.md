@@ -5495,3 +5495,190 @@ lead is Sleeper alone for the first four weeks of 2027, worth a tenth of
 a point on the bench, and to be rerun in August with 2026 among the
 fitted seasons. To move the line further it needs a source neither line
 reads, not a better mix of the two.
+
+# Looking for what the weekly line does not know
+
+Mixing our line and Sleeper's differently gained nothing, so the next
+question was where the room above the line is and what could fill it.
+Nothing here changes a live number.
+
+## Where the room is
+
+`lineCeiling.ts` puts lines that cheat beside the shipped one, on the same
+7,663 player-weeks of 2024 to 2026 (the blend rows with three other games
+that season and a workload row):
+
+```
+line                                2024    2025    2026   pooled      QB      RB      WR      TE
+the 0.8 line                       64.9%   64.8%   64.9%    64.9%   61.0%   69.0%   64.3%   60.6%
+knowing his season                 64.4%   64.1%   64.0%    64.2%   59.6%   68.1%   63.7%   60.4%
+knowing his workload this week     77.8%   77.8%   77.7%    77.7%   72.5%   80.4%   77.4%   78.2%
+```
+
+- "Knowing his season" is his average in his other games that season,
+  before and after the week scored. The shipped line already orders
+  players better than that, 64.9% against 64.2%. There is nothing left to
+  gain from knowing how good a player is.
+- "Knowing his workload" is what his targets, carries and passes that week
+  were worth at league rates (ffopportunity's expected points, which price
+  each one by where on the field it came). A line that knew that in
+  advance would be right 77.7% of the time. That is 13 points of room, and
+  all of it is who gets the ball this week.
+- The other 22 points, from 77.7% up, are what he did with the workload:
+  touchdowns and long plays. No line gets those.
+
+So a source is worth having if it knows something about this week's
+workload that the published lines do not.
+
+## A second published line
+
+ESPN's fantasy read API serves its projected stat line for every player
+and week, past seasons included, with no login. `fetchEspnProjections.ts`
+stores it in `data/curated/espnWeekly.csv` (17,446 player-weeks, 2024 to
+2026), and `thirdSourceEval.ts` scores it on the blend rows at half a
+point per catch. ESPN has a line for all but 3 of the 7,722 rows.
+
+```
+alone, pair accuracy     2024    2025    2026
+ours                    63.7%   62.8%   63.1%
+Sleeper                 64.9%   65.0%   65.0%
+ESPN                    65.2%   65.0%   64.7%
+0.8 line                65.0%   64.9%   65.0%
+
+gain against the 0.8 line, each season scored by a pick on the other two
+(standard error over the weeks, weeks ahead / behind)
+mix                               2024                2025                2026               mean
+three shares picked               +0.31 (0.19) 11/6   +0.28 (0.17) 10/7   +0.17 (0.29) 7/6   +0.25
+0.2 ours, 0.4 each                +0.35 (0.12) 11/6   +0.08 (0.13) 9/7    +0.18 (0.19) 7/6   +0.20
+0.1 ours, 0.45 each               +0.30 (0.14) 11/6   +0.20 (0.16) 8/9    +0.18 (0.19) 7/6   +0.23
+0.1 ours, 0.3 Sleeper, 0.6 ESPN   +0.33 (0.18) 11/6   +0.28 (0.17) 10/7   +0.26 (0.27) 7/6   +0.29
+no ours, half each                +0.33 (0.17) 13/4   +0.26 (0.19) 10/6   +0.25 (0.22) 8/5   +0.28
+ESPN in Sleeper's place           +0.27 (0.22) 11/6   +0.04 (0.20) 10/7   -0.20 (0.38) 6/7   +0.03
+```
+
+- ESPN alone is as good as Sleeper alone, and the two are much alike
+  (correlation 0.951). Putting ESPN in Sleeper's place gains nothing.
+- Having both gains a quarter of a point of pair accuracy in every season,
+  whichever way they are mixed. That is more than twice anything in the
+  section above. No one season's gain is two standard errors on its own;
+  the case is that all three agree.
+- The picked shares put ours at 0.05 or 0.10, Sleeper at 0.30 or 0.35 and
+  ESPN at 0.60 or 0.65 in each fold.
+- The gain is largest in weeks 1-4 (65.1% against 64.4% in 2024, and
+  much the same in the other two seasons) and at tight end. The average miss goes from 5.23 points to
+  5.20.
+- Where the two published lines are 3 points or more apart, which is 3% of
+  rows, neither is reliably the closer one (Sleeper in 54%, 45% and 58% of
+  them by season).
+- The stored line is ESPN's last word for a week already played, the same
+  as Sleeper's file. One check that it is from before kickoff: for the 788
+  rows that scored under a quarter of their line, ESPN's number is 1.003
+  of Sleeper's, against 1.026 for the rest. A line marked down after an
+  injury in the game would show far below 1. What cannot be checked from
+  here is how late before kickoff each site's last revision came.
+
+FantasyPros' expert consensus ranks were tried as a third source. The
+dynastyprocess archive of them stops in December 2024, so only weeks 4-17
+of 2024 overlap, and the ranks are from each Friday. Alone they order
+pairs right 64.6% of the time against 65.2% for the 0.8 line on the same
+2,313 rows, and no share of them added to Sleeper and ESPN half each
+(65.5% without them, 65.4% with a third).
+
+The candidate is 0.1 ours, 0.45 Sleeper, 0.45 ESPN, or near it. ESPN's
+line is a full stat line, so it can be scored at a league's own settings.
+
+## The scan of the miss
+
+`residualScan.ts` is the stratified scan the research plan called for.
+For 24 signals known before kickoff, read three ways each (as it is, and
+as a flag for its top and bottom tenth at the position), it takes the
+slope of the line's miss on the signal inside 23 slices: all rows, each
+position, three stretches of the season, three sizes of line, and each
+position at each size. The standard error leaves out one week at a time,
+and the 1,178 tests are passed through Benjamini and Hochberg's rule at a
+10% rate of false finds. `src/backtest/strata.ts` holds the sums.
+
+On the 0.8 line, every signal on all rows. "Typical" is the points the
+miss moves for one typical move of the signal:
+
+```
+signal                            rows   typical       z   seasons   reading
+ESPN above Sleeper                7722    +0.55     +7.1   + + +     a find, see above
+side's implied total              5714    +0.38     +3.8   + + +     a find, small in pairs
+usual passer out                  5714    -0.24     -2.8   - - -     a find in its top tenth
+season average above the line     5600    -0.24     -2.3   - - -     a find in its top tenth
+spread                            5714    +0.26     +2.2   + + +     one sign, not a find
+soft opponent                     5714    +0.18     +1.8   + + +     one sign, not a find
+limited in practice               5714    -0.18     -1.8   - - -     one sign, not a find
+questionable                      5714    -0.15     -1.5   - - -     one sign, not a find
+Sleeper's carries above ours      5714    -0.12     -1.4   - - -     a find in its top tenth
+scored above his usage            6609    -0.11     -1.2   + - -     nothing
+last four games above the line    5714    -0.10     -1.1   + - -     nothing
+Sleeper up on his last week       7043    +0.06     +0.9   + + +     nothing
+ours above Sleeper                7722    -0.06     -0.7   + - -     nothing
+usage above the line              6609    +0.06     +0.7   + + -     nothing
+snap share, target share, backfield share, teammates' work out, missed
+a game lately, at home, no last season, usage rising, the line itself,
+Sleeper's targets above ours: all under one standard error
+```
+
+- 51 of the 1,178 tests pass. ESPN's number against Sleeper's is 25 of
+  them and the strongest by far, which is the scan finding on its own what
+  the mix bench found.
+- The side's implied total passes in all three seasons: the line gives
+  too little to players on sides expected to score, most of all backs
+  with a line of 13 or more (1.4 points for a typical move).
+- Three more pass only at the extreme. When the usual passer is out the
+  line is a point too high. When a player's season average is far above
+  his line, he falls short even of the lowered line by 0.7. When Sleeper
+  gives a back many more carries than his recent work, the line is 0.9
+  too high.
+- The old ideas, for the record. Recent form (last four games against the
+  line) and usage against the line show nothing, and the scan could have
+  seen a typical effect of 0.18 points: they are already in the line.
+  Opponent softness, questionable and limited in practice each keep one
+  sign in all three seasons at about 0.15 to 0.18 points for a typical
+  move, which is under the 0.20 the scan can tell from nothing. They are
+  not ruled out; they are too small to measure in three seasons.
+
+What the finds are worth, used the way they would have to be: the scan is
+run on two seasons, everything that passes on all rows is fitted together,
+and the third season's line is corrected with it.
+
+```
+scanned line                      2024    2025    2026    mean gain in pairs
+the 0.8 line                     +0.25   +0.04   +0.27    +0.18   (ESPN's gap is kept in every fold)
+0.2 ours, 0.4 Sleeper, 0.4 ESPN  +0.01   +0.08   +0.07    +0.05   (what is left once ESPN is in)
+```
+
+Once ESPN is mixed in, its gap to Sleeper stops predicting the miss, and
+the rest (implied total, passer out, season average far above the line,
+Sleeper's carries) are worth five hundredths of a point of pair accuracy
+together. They are real and small.
+
+With `--target workload` the same scan is run on the workload miss, the
+week's expected points less what the line implied, which has no touchdown
+luck in it. More passes (73 tests) and the errors are tighter, but a
+correction fitted to the workload miss and scored on points gains 0.15,
+no more than the points scan. One signal shows why: a player who has
+scored above his usage gets less workload than his line implies (z of
+-4.3) and still scores his line, because doing more with the ball partly
+lasts.
+
+## Other sources, and what each would take
+
+- **Betting lines on players** (receiving yards, carries, touchdown
+  prices). The market reads the same news as the sites and is usually
+  sharper, and it speaks directly to this week's workload. Nothing free
+  keeps a history, so it cannot be benched from here. It could be
+  collected from now on and scored after a season.
+- **More published lines.** Each new one is about as alike to the others
+  as ESPN is to Sleeper, so the second gains a quarter of a point and a
+  third would gain less. NFL.com's fantasy API is the other one known to
+  keep past weeks.
+- **Routes run.** The share of pass plays a receiver is on the field for
+  is a better guide to targets than snaps. `onField.csv` has it for 2022
+  to 2025, but nflverse publishes it after a delay, so the live site could
+  not read it in season.
+- **Weather.** Wind and rain forecasts for the passing game. Small, and
+  the implied total already carries part of it.

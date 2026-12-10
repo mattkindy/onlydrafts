@@ -35,6 +35,14 @@ said a month out. Anything measuring how good Sleeper is weeks in
 advance has to be collected as the season runs; it cannot be read back
 out of this file.
 
+`espnWeekly.csv` is ESPN's projected stat line for every player and week,
+written by `scripts/fetchEspnProjections.ts` from ESPN's fantasy read API,
+which needs no login and serves past seasons. It is keyed by gsis id
+through the espn_id column of nflverse's players file. Like the Sleeper
+file it holds ESPN's last word for a week already played. It is research
+data: `scripts/thirdSourceEval.ts` and `scripts/residualScan.ts` read it,
+and nothing the site builds does.
+
 `sleeperStatus.csv` is every player's injury status on Sleeper at the
 time of the last refresh, for players on a club who have one. The same
 script writes it, and every row is for the one week the site was being
