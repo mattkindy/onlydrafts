@@ -5665,6 +5665,73 @@ scored above his usage gets less workload than his line implies (z of
 -4.3) and still scores his line, because doing more with the ball partly
 lasts.
 
+## Our own DVOA
+
+`src/features/valueOverAverage.ts` rates every offence and defence the way
+DVOA does, from nflverse play-by-play. Each pass and run's expected points
+added (already set against the down, distance and field position) is
+fitted as league average plus an offence effect plus a defence effect,
+all 64 solved together, so a side that has faced strong opponents is not
+marked down for it. A rating for a week reads only earlier weeks, and
+starts from 0.6 of last season's final rating, which counts for 16 games
+of plays and fades as this season's arrive. There are five of them per
+side: passes, runs, and passes thrown at receivers, tight ends and backs.
+The settings were picked on 2022 and 2023 team-games alone, with no
+fantasy number in view. `valueOverAverageEval.ts` is the bench.
+
+Is it a better measure of a team? The rating before a game against that
+game's expected points added per play, as a correlation, averaged over
+offence and defence, pass and run:
+
+```
+season             ours    plain average to date   last season's average
+2022 (picked on)   0.108          0.050                   0.087
+2023 (picked on)   0.153          0.111                   0.095
+2024               0.153          0.119                   0.069
+2025               0.172          0.110                   0.109
+2026               0.166          0.101                   0.153
+```
+
+Yes, in every season. Most of the gain is in weeks 1-4, where a plain
+average has next to nothing to read. Defences are hard to predict by any
+measure: from week 5 on, a pass defence's rating correlates 0.14 with
+what it allows next.
+
+Does it add to the weekly line? A correction to the 0.8 line fitted on
+two seasons and scored on the third, gain in points of pair accuracy:
+
+```
+correction built on                  2024    2025    2026    mean (se)
+opponent's ratings                  -0.11   -0.06   -0.01   -0.06 (0.03)
+opponent's and his own side's       -0.15   -0.04   -0.01   -0.06 (0.04)
+opponent's ratings times his line   -0.09   -0.05   -0.01   -0.05 (0.03)
+the 5 best and 5 softest only       -0.07   -0.00   +0.05   -0.01 (0.03)
+oppIndex, what the ridge has now    +0.01   -0.02   +0.01   +0.00 (0.01)
+```
+
+No. Put into our own ridge beside or in place of `oppIndex`, it moves the
+0.8 line by a hundredth of a point (65.0%, 64.9% and 65.0% either way).
+
+- The ratings are 0.35 to 0.65 correlated with `oppIndex` and 0.2 to 0.34
+  with the side's implied total, and the published lines have both. What a
+  defence is worth is already in the line.
+- There is no effect at the extremes. Against the five softest pass
+  defences less the five best, the line's miss for quarterbacks is -0.40
+  points (standard error 0.90) and for receivers -0.11 (0.51), and both
+  flip sign from season to season.
+- The one cell with a sign that holds is tight ends against the opponent's
+  pass defence: 1.26 points (0.72) more against the five softest than the
+  five best, in all three seasons. It is one cell in about twenty, and it
+  did not turn into pairs (+0.07 with a standard error of 0.14).
+- Ratings by who the pass was thrown to (receivers, tight ends, backs) do
+  worse than the plain pass and run ratings.
+- A check that the bench can see a matchup when there is one: with a
+  rating that wrongly includes the game being scored, the same corrections
+  gain 0.11 to 0.26. The clean ratings gain nothing.
+
+The rating is a better description of a team and may earn a place on the
+site as that. It is not a way to a better weekly line.
+
 ## Other sources, and what each would take
 
 - **Betting lines on players** (receiving yards, carries, touchdown

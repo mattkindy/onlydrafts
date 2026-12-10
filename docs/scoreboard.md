@@ -1254,6 +1254,13 @@ the weekly line does not know":
   and together are worth five hundredths of a point once ESPN is in.
   Recent form and usage are already in the line. Opponent softness and
   the injury tags are too small to measure in three seasons.
+- scripts/valueOverAverageEval.ts: our own DVOA, opponent-adjusted
+  expected points added per play for each offence and defence, pass and
+  run. It predicts a side's next game better than a plain average in all
+  five seasons scored (0.166 against 0.101 in 2026). As a correction to
+  the weekly line it loses six hundredths of a point of pair accuracy, and
+  in our ridge it moves nothing. What a defence is worth is already in the
+  published lines and the implied total.
 
 ### Inside two points nobody knows anything
 
