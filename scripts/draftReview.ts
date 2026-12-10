@@ -8,12 +8,23 @@
  * Points are season totals through the weeks played, so a player who got
  * hurt counts as the miss he was on draft day.
  *
+ * Our order is the one the app showed the Mildred league: the board run
+ * through the app's `rescore` for its scoring, twelve teams and starting
+ * lineup, which is not the order the build writes into the file. The app
+ * is taken from the same commit as the board, so this is the order people
+ * saw on draft day; today's app reads fields the August file does not
+ * have. Pass --app with an app folder to order by another version, and
+ * --order build for the file's own order.
+ *
  *   npx tsx scripts/draftReview.ts [--season 2026] [--before 2026-08-30T23:00:00Z]
+ *     [--app path/to/app] [--order app|build]
  */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { fantasyPoints, type ScoringRules, type StatLine } from "../src/scoring/fantasyPoints.js";
 
@@ -39,6 +50,13 @@ const FILE = `docs/data/board-${SEASON}.json`;
 /** how deep each position is compared: the players a twelve-team room drafts */
 const DEPTH: Record<string, number> = { QB: 24, RB: 48, WR: 60, TE: 20 };
 const ROOM = "standard";
+const ORDER = arg("order", "app");
+/** the Mildred league: standard scoring, twelve teams, its starting lineup */
+const LEAGUE = {
+  teams: 12,
+  slots: ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF", "BN", "BN", "BN", "BN", "BN"],
+  pays: { rec: 0 },
+};
 
 const git = (...args: string[]) => execFileSync("git", args, { cwd: ROOT, maxBuffer: 1 << 27 }).toString();
 const hash = git("log", "-1", "--format=%H", `--before=${BEFORE}`, "--", FILE).trim();
@@ -48,6 +66,34 @@ if (!hash) {
 }
 
 const august = (JSON.parse(git("show", `${hash}:${FILE}`)) as { players: BoardPlayer[] }).players;
+
+/** the app as it stood at the board's commit, unpacked to a scratch folder */
+function draftDayApp(): string {
+  const into = mkdtempSync(join(tmpdir(), "draft-day-"));
+
+  execFileSync("sh", ["-c", `git archive ${hash} app/lib | tar -x -C "${into}"`], { cwd: ROOT });
+
+  return join(into, "app");
+}
+
+if (ORDER === "app") {
+  const app = process.argv.includes("--app") ? arg("app", "") : draftDayApp();
+  const { rescore } = await import(pathToFileURL(join(app, "lib", "board.ts")).href) as {
+    rescore: (players: BoardPlayer[], league: typeof LEAGUE) => BoardPlayer[];
+  };
+  const placed = new Map(rescore(august, LEAGUE).map((p) => [p.key, p.blend]));
+
+  for (const p of august) {
+    p.blend = placed.get(p.key);
+  }
+
+  if (!process.argv.includes("--app")) {
+    rmSync(dirname(app), { recursive: true, force: true });
+  }
+
+  console.log(`ordered by the app in ${app}`);
+}
+
 const now = JSON.parse(readFileSync(join(ROOT, FILE), "utf8")) as { scoredBy: ScoringRules; players: BoardPlayer[] };
 const nowByKey = new Map(now.players.map((p) => [p.key, p]));
 const zero: StatLine = {

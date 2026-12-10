@@ -250,10 +250,10 @@ const pct = (n: number) => (n * 100).toFixed(1) + "%";
 const fixed = (n: number, places = 2) => (Number.isFinite(n) ? n.toFixed(places) : "–");
 
 /** pair accuracy within each position in each week, pooled */
-function pairs(line: (s: Scored) => number, gap = "all"): number {
+function pairs(line: (s: Scored) => number, gap = "all", within: number[] = weeks): number {
   const tally = emptyTally();
 
-  for (const week of weeks) {
+  for (const week of within) {
     for (const position of POSITIONS) {
       const group: PairEntry[] = scored
         .filter((s) => s.week === week && s.position === position)
@@ -316,6 +316,15 @@ const best = sweep.reduce((a, b) => (b.rate > a.rate ? b : a));
 
 console.log("  " + sweep.map((s) => `${s.weight.toFixed(1)} ${pct(s.rate)}`).join("  "));
 console.log(`  best ${best.weight.toFixed(1)} at ${pct(best.rate)}`);
+
+for (const [name, within] of [
+  ["weeks 1-4", weeks.filter((w) => w <= 4)],
+  ["weeks 5 on", weeks.filter((w) => w > 4)],
+] as const) {
+  console.log(`  ${name}: ` + Array.from({ length: 11 }, (_, i) => i / 10)
+    .map((weight) => `${weight.toFixed(1)} ${pct(pairs((s) => blendPoints(s.ours, s.debiased, weight), "all", [...within]))}`)
+    .join("  "));
+}
 
 for (const week of weeks) {
   const at = (line: (s: Scored) => number) => {

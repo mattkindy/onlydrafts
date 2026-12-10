@@ -5226,38 +5226,205 @@ bands, share of weeks landing        80% range: below  inside  above     50% ran
   ends the other way (11.8% under, 9.6% over).
 - The shipped quarterback line runs 1.2 points a game under what they
   scored, and the correction on Sleeper's line takes Sleeper from a point
-  over to nearly two under. The correction may be too strong this season.
+  over to nearly two under. Every week scored here went out before 8
+  December, when the flat correction was replaced by one measured on the
+  season's own weeks (the section on why the quarterbacks' line ran low);
+  `qbLineBiasEval.ts` puts these weeks at 0.44 low under the new one.
 
 # How the August board did as a draft board
 
 `draftReview.ts` reads the board as it stood before the league's draft
-(committed 30 August 2026) and orders each position two ways: by the
-board, and by Sleeper's standard ADP. Both are scored against the points
-each player has scored through week 13, season totals, so a player who
-got hurt counts as the miss he was. The pool at each position is everyone
-either order would have drafted (24 quarterbacks, 48 backs, 60 receivers
-and 20 tight ends from each).
+(committed 30 August 2026) and orders each position two ways: as the app
+showed it to the Mildred league on draft day, and by Sleeper's standard
+ADP. Both are scored against the points each player has scored through
+week 13, season totals, so a player who got hurt counts as the miss he
+was. The pool at each position is everyone either order would have
+drafted (24 quarterbacks, 48 backs, 60 receivers and 20 tight ends from
+each).
+
+The app reorders the board for a league's scoring, size and lineup, so
+the order a drafter saw is not the order the build writes into the file.
+The first version of this section scored the file's order. The script now
+runs the board through the app as it stood at the same commit, and the
+table below is that order (`--order build` gives the old one).
 
 ```
 position   players   ours    adp     pairs right where they disagree by 6+ spots: ours / adp
-QB              26    63.4%   56.3%     6 / 5
-RB              53    66.8%   68.3%     7 / 9
-WR              64    66.7%   72.5%     14 / 24
-TE              22    74.3%   59.6%     6 / 1
+QB              26    62.8%   56.3%     6 / 5
+RB              51    64.5%   66.1%     5 / 8
+WR              64    68.2%   72.5%     7 / 19
+TE              21    74.6%   60.3%     7 / 2
 ```
 
-- The board beat the room at quarterback (63.4% of pairs ordered right
-  against 56.3%) and at tight end (74.3% against 59.6%), was level at
-  running back, and lost at receiver (66.7% against 72.5%).
+- The board beat the room at quarterback (62.8% of pairs ordered right
+  against 56.3%) and at tight end (74.6% against 60.3%), was a point and
+  a half behind at running back, and lost at receiver (68.2% against
+  72.5%).
 - Receiver is where the room knew more. Where the two disagreed by six
-  places or more, the room was closer 24 times and the board 14. The
-  biggest misses were rookies the board had low: Carnell Tate (board WR56,
-  room WR28, finished WR22) and Luther Burden (WR40, WR17, WR20), with
-  Jameson Williams (WR36, WR22, WR18) the veteran the room had right.
+  places or more, the room was closer 19 times and the board 7. The
+  biggest were Brian Thomas Jr. (board WR22, room WR37, finished WR53,
+  the room right to be wary), Carnell Tate (WR43, WR28, finished WR22),
+  DJ Moore (WR40, WR26, WR32) and Quentin Johnston (WR34, WR45, WR52).
 - The board's best calls were at quarterback and tight end: Travis Kelce
-  (board TE5, room TE19, finished TE4), Jaxson Dart and Jayden Daniels
-  below the room and finishing there, and Rome Odunze (WR17 against WR31,
+  (board TE6, room TE19, finished TE4), Jaxson Dart and Jayden Daniels
+  below the room and finishing there, and Rome Odunze (WR21 against WR31,
   finished WR17).
-- A lead for next August: how the board prices rookie receivers against
-  where they are drafted. It is one season and one position, so it goes
-  to a bench over past drafts before it changes anything.
+- How the board ranks young receivers is benched in the next section.
+
+# Three leads from the 2026 review, tested
+
+The two sections above left three leads: lean further toward Sleeper's
+weekly line, take less off Sleeper's quarterbacks, and look at how the
+board ranks young receivers. Nothing here changes a live number.
+
+## Leaning further toward Sleeper
+
+`blendWeightEval.ts` is the harness the quarterback correction was
+refitted on, widened to every position: every quarterback, back,
+receiver and tight end Sleeper projected in weeks 1 to 17 of 2024 and
+2025 and weeks 1 to 13 of 2026, with our line the weekly ridge fitted on
+the seasons before each one and Sleeper's quarterbacks corrected the way
+the build does now. Only rows where the even blend is five points or
+more count, as on the scorecard, which leaves 7,722. Pair accuracy is
+every two players at a position in a week, at half a point a catch.
+
+```
+pair accuracy at each weight (0 all ours, 1 all Sleeper)
+weight    2024    2025    2026   pooled
+0.0      63.7%   62.8%   63.1%   63.2%
+0.5      64.8%   64.4%   64.5%   64.6%   ships
+0.7      65.0%   64.8%   64.9%   64.9%
+0.8      65.0%   64.9%   65.0%   65.0%
+1.0      64.9%   65.0%   65.0%   64.9%
+
+each season with the weight picked on the other two
+scored on   picked   pairs at pick   at 0.5   gain   standard error   weeks the pick won / lost
+2024         0.90        64.9%       64.8%    +0.1        0.2               8 / 9
+2025         0.85        64.9%       64.4%    +0.5        0.3              11 / 6
+2026         0.85        65.0%       64.5%    +0.5        0.1              11 / 2
+
+from week 5 on
+scored on   picked   pairs at pick   at 0.8   at 0.5   error at 0.8 / 0.5
+2024         0.75        65.2%       65.2%    65.2%    5.19 / 5.20
+2025         0.75        65.2%       65.1%    64.8%    5.34 / 5.33
+2026         0.70        65.1%       65.1%    64.8%    5.20 / 5.22
+```
+
+- Every season, scored with a weight picked on the other two, lands at
+  0.85 or 0.9 and does at least as well as the even blend: level in
+  2024, half a point better in 2025 and 2026. The 2026 gain is about
+  five standard errors and the 2025 one under two.
+- Most of it is the first four weeks, where our line has only last
+  season to read. There a weight of 0.9 or 1.0 beats the even blend in
+  every season, by 1.7, 1.7 and 1.2 points. From week 5 on, the weight picked
+  is 0.7 or 0.75, and 0.8 gains nothing in 2024 and three tenths in 2025
+  and 2026.
+- The error is flat at every weight from a half up, within three
+  hundredths of a point.
+- The slates that went out in 2026 say the same, with the slate's own
+  line in place of the bare ridge: on the scorecard, weeks 1 to 4 go
+  from 65.5% at a half to 65.8% at 0.8, and weeks 5 to 13 from 65.0% to
+  65.3%.
+- The weight was set at a half in September, on the pooled ridge at
+  full PPR and on every row. On the per position ridge that ships now,
+  and on the rows where someone is choosing between players, the fit
+  leans toward Sleeper in all three seasons.
+
+The recommendation is to move `SHIPPED_BLEND_WEIGHT` from 0.5 to 0.8. On
+these seasons that is worth two to five tenths of a point of pair
+accuracy, most of it in the first month, with the error unchanged. The
+floor and ceiling on a card are drawn around the blend, so they move
+with it; their width does not change.
+
+## Taking less off Sleeper's quarterbacks
+
+This one shipped on 8 December, before the scorecard was run. Every week
+the scorecard scored went out under the old flat correction, which is
+why it still shows the quarterback line 1.2 points per game low. The
+correction now measured on the season's own weeks puts those weeks at
+0.44 low. The question left open in that section, whether Sleeper
+rewrote its 2024 and 2025 quarterbacks when it cut its 2026 ones, needs
+Sleeper's projection host, which this environment cannot reach.
+`fetchSleeperProjections.ts --seasons 2024,2025` run into a scratch copy
+of the file would answer it.
+
+## Young receivers
+
+`youngReceiverEval.ts` scores every season from 2019 with fits trained
+only on the seasons before it: rookies on the draft slot model, second
+year players and veterans on the season model the board ranks by. Each
+is set against the points per game he went on to score, full PPR, for
+players who played three games or more. Bias is the board less what he
+scored.
+
+```
+                        n   board  scored   bias   standard error   seasons low / high
+RB rookie             168    5.9     5.3    +0.5        0.3               3 / 4
+RB second year        104    6.7     7.8    -1.1        0.4               6 / 1
+RB veteran            491    7.4     7.9    -0.5        0.2               5 / 2
+WR rookie             237    5.3     5.3    +0.1        0.2               3 / 4
+WR second year        148    6.9     7.8    -0.9        0.3               7 / 0
+WR veteran            716    7.8     8.3    -0.6        0.1               6 / 1
+TE rookie             100    4.0     4.1    -0.0        0.3               3 / 4
+TE second year         60    5.1     5.3    -0.2        0.4               4 / 3
+TE veteran            416    5.4     5.8    -0.4        0.1               7 / 0
+
+WR rookie, round 1     33    9.7    11.0    -1.2        0.7               5 / 2
+WR rookie, round 2     37    6.9     7.6    -0.7        0.7               4 / 3
+WR rookie, round 3     32    5.9     4.9    +0.9        0.6               2 / 5
+WR rookie, round 4-7   80    4.0     3.8    +0.2        0.4               2 / 5
+WR rookie, undrafted   55    3.2     2.5    +0.7        0.4               1 / 5
+```
+
+- The draft slot model is level on rookie receivers, a tenth of a point
+  per game high. First round rookies run 1.2 low and third round and
+  later run high, so its slope on the draft slot is a little flat, but
+  the first round figure is under two standard errors on 33 players.
+  Giving receivers their own slope (they share one with tight ends today)
+  changes nothing: the same bias in every group and an error of 2.80
+  against 2.81.
+- Second year receivers run 0.9 low, low in all seven seasons, against
+  0.6 for veterans. How much of that reaches the board this bench cannot
+  say: the season model reads each player's draft price, and the past
+  seasons' prices are not in this environment, so the bench's season
+  model goes without them.
+
+The simulation is the other place a rookie's number comes from, and it
+is a fifth of a skill player's place on the board. The August walk of
+each season from 2023 is kept in `data/kept`, and what it handed each
+player per game is set beside the same groups:
+
+```
+                        n   model   walk   scored   walk less scored: 2023  2024  2025  2026
+RB rookie              64    6.5    8.4     5.7                     +2.6  +3.7  +1.6  +3.3
+RB second year         49    7.7    6.5     9.5                     -4.7  -3.3  -1.6  -2.1
+RB veteran            223    8.5    7.8     9.0                     -0.8  -1.5  -1.7  -1.1
+WR rookie              88    6.4    4.7     6.0                     -2.3  -1.2  -0.5  -1.4
+WR second year         64    7.7    6.5     8.3                     -0.5  -2.4  -0.6  -2.8
+WR veteran            340    8.8    8.3     9.1                     -0.7  -1.1  -0.6  -0.7
+TE rookie              40    5.2    3.4     4.8                     -1.8  -1.9  -3.9  +0.3
+TE veteran            185    6.3    5.6     6.7                     -1.2  -1.2  -0.8  -1.3
+
+WR rookie, round 1     19    9.9    8.5    11.1
+WR rookie, round 2     14    7.5    5.9     7.7
+```
+
+- The walk is off on rookies in both directions. It handed rookie backs
+  2.7 points per game more than they scored, high in every season, while
+  it ran veteran backs 1.3 low. It handed rookie receivers 4.7 against
+  6.0 scored, and first round rookie receivers 8.5 against 11.1. On the
+  August 2026 board it gave Carnell Tate 3.4 targets per game where our
+  model said 7.1.
+- Taking its vote away from rookies, which is how the board stood until
+  the morning of the 2026 draft, does not help the one draft there is to
+  score. Tate moves from WR43 to WR39 and Jordyn Tyson from WR37 to WR26
+  (he has scored 3.5 per game). Pair accuracy is 68.2% at receiver either
+  way, 64.5% to 64.9% at back, and 62.8% to 62.2% at quarterback. Most of
+  Tate's low place came from the share vote, which put his opportunity
+  173rd among skill players.
+
+No change to the rookie model. The candidate worth a bench is the walk's
+rookie shares, backs high and receivers low, through `boardShareEval.ts`,
+which is what the board's votes were weighed on. That bench reads every
+past season's draft prices, which this environment cannot download, so
+it waits for a run where they are on disk.

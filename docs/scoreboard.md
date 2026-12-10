@@ -1202,6 +1202,25 @@ but quarterback and receiver on 2025. Fitting the weight per position
 on the other season instead reads .565 and .517, which is the same
 number with a knob attached, so the knob is not there.
 
+### The weight measured again, December 2026
+
+scripts/blendWeightEval.ts reruns the weight on the per position ridge
+that ships now, at half a point a catch, on every player whose even
+blend is five points or more, with each season's weight picked on the
+other two:
+
+| scored on | picked | pairs at pick | pairs at 0.5 | from week 5 on, at 0.8 / 0.5 |
+|---|---|---|---|---|
+| 2024 | 0.90 | 64.9% | 64.8% | 65.2% / 65.2% |
+| 2025 | 0.85 | 64.9% | 64.4% | 65.1% / 64.8% |
+| 2026, weeks 1-13 | 0.85 | 65.0% | 64.5% | 65.1% / 64.8% |
+
+On these rows the knob is there after all, and it points at Sleeper in
+all three seasons, mostly in the first four weeks. The 2026 slates as
+they went out agree (65.2% at a half, 65.5% at 0.8). Recommended, not
+shipped: 0.8. The write-up is in scripts/README.md under "Three leads
+from the 2026 review, tested".
+
 ### Inside two points nobody knows anything
 
 Pairs are split by how far apart the two projections were. In the
