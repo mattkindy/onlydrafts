@@ -26,6 +26,7 @@ import {
   type ThisWeek, type WeekAhead, type WeekRow,
 } from "../lib/outlook.ts";
 import { layoutPlayer, sharePlayer } from "../lib/sharePlayer.ts";
+import { useDrawnFrame } from "./drawnFrame.ts";
 import { ShareButton } from "./ShareButton.tsx";
 import { useSheet } from "./useSheet.ts";
 
@@ -484,6 +485,7 @@ function WeekShape({ row, position, title = "how his week could go", tiles = tru
   const byMouse = (e: PointerEvent) => e.pointerType === "mouse";
   const tap = (i: number) => setPick((was) => (was === i ? null : i));
   const shape = weekShapeOf(row, position);
+  const { ref: drawn, w: SW, h: SH, style } = useDrawnFrame({ w: SHAPE_W, h: SHAPE_H });
 
   if (!shape) {
     return <p class="hint">Not expected to play this week.</p>;
@@ -492,8 +494,8 @@ function WeekShape({ row, position, title = "how his week could go", tiles = tru
   const { band, chance, top, bins, sits, showSits, q1, q3, marks } = shape;
   const tallest = Math.max(...bins.map((b) => b.share), showSits ? sits : 0) || 1;
   const left = showSits ? SITS_W : 0;
-  const plot = SHAPE_W - left;
-  const base = SHAPE_H - SHAPE_AXIS;
+  const plot = SW - left;
+  const base = SH - SHAPE_AXIS;
   const x = (v: number) => left + (Math.max(0, Math.min(top, v)) / top) * plot;
   const tall = (share: number) => (share / tallest) * (base - SHAPE_TOP);
   const width = plot / bins.length;
@@ -520,17 +522,18 @@ function WeekShape({ row, position, title = "how his week could go", tiles = tru
     <>
       <h2>{title}</h2>
       <svg
-        class="wshape" viewBox={`0 0 ${SHAPE_W} ${SHAPE_H}`} role="img"
+        ref={drawn}
+        class="wshape" viewBox={`0 0 ${SW} ${SH}`} style={style} role="img"
         aria-label={`Between ${Math.round(q1)} and ${Math.round(q3)} points in 50% of simulations` +
           (showSits ? `, ${pct(sits)} he does not play` : "")}
         onPointerLeave={(e) => byMouse(e) && setHover(null)}
       >
-        <line class="wbase" x1={left} x2={SHAPE_W} y1={base} y2={base} />
+        <line class="wbase" x1={left} x2={SW} y1={base} y2={base} />
         {showSits && (
           <g>
             <path class={"wbar sits" + (at === -1 ? " on" : "")}
               d={barPath(2, SITS_W - 10, tall(sits))} />
-            <text class="wlab" x={(SITS_W - 8) / 2 + 1} y={SHAPE_H - 3} text-anchor="middle">out</text>
+            <text class="wlab" x={(SITS_W - 8) / 2 + 1} y={SH - 3} text-anchor="middle">out</text>
           </g>
         )}
         {bins.map((b, i) => (
@@ -546,9 +549,9 @@ function WeekShape({ row, position, title = "how his week could go", tiles = tru
           <rect class="wgot" x={x(got) - 1.5} y={SHAPE_TOP} width={3} height={base - SHAPE_TOP}
             rx={1.5} />
         )}
-        <text class="wlab" x={left} y={SHAPE_H - 3}>0</text>
-        <text class="wlab" x={x(top / 2)} y={SHAPE_H - 3} text-anchor="middle">{edge(top / 2)}</text>
-        <text class="wlab" x={SHAPE_W} y={SHAPE_H - 3} text-anchor="end">{edge(top)}+</text>
+        <text class="wlab" x={left} y={SH - 3}>0</text>
+        <text class="wlab" x={x(top / 2)} y={SH - 3} text-anchor="middle">{edge(top / 2)}</text>
+        <text class="wlab" x={SW} y={SH - 3} text-anchor="end">{edge(top)}+</text>
         {/* the targets a finger finds, the full height of the figure */}
         {showSits && (
           <rect class="whit" x={0} y={0} width={SITS_W - 4} height={base}
@@ -731,6 +734,7 @@ function runsOf(rows: WeekRow[]): WeekRow[][] {
 function SeasonPath({ rows, position }: { rows: WeekRow[]; position: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const [pick, setPick] = useState<number | null>(null);
+  const { ref: drawn, w: PW, h: PH, style } = useDrawnFrame({ w: PATH_W, h: PATH_H });
 
   if (rows.length < 2) {
     return null;
@@ -740,10 +744,10 @@ function SeasonPath({ rows, position }: { rows: WeekRow[]; position: string }) {
   const first = rows[0]!.week.w;
   const last = rows[rows.length - 1]!.week.w;
   const span = Math.max(1, last - first);
-  const plot = PATH_W - PATH_LEFT - PATH_RIGHT;
+  const plot = PW - PATH_LEFT - PATH_RIGHT;
   const gap = plot / span;
   const top = roundTop(Math.max(...rows.map((r) => Math.max(r.band.high, r.got ?? 0))));
-  const base = PATH_H - PATH_BOTTOM;
+  const base = PH - PATH_BOTTOM;
   const x = (w: number) => PATH_LEFT + (w - first) * gap;
   const y = (v: number) => base - (Math.max(0, Math.min(top, v)) / top) * (base - PATH_TOP);
   const pt = (w: number, v: number) => `${x(w).toFixed(1)},${y(v).toFixed(1)}`;
@@ -776,13 +780,14 @@ function SeasonPath({ rows, position }: { rows: WeekRow[]; position: string }) {
     <>
       <h2>week by week</h2>
       <svg
-        class="spath" viewBox={`0 0 ${PATH_W} ${PATH_H}`} role="img"
+        ref={drawn}
+        class="spath" viewBox={`0 0 ${PW} ${PH}`} style={style} role="img"
         aria-label={`What he scored each week against his projection. ${says}`}
         onPointerLeave={(e) => byMouse(e) && setHover(null)}
       >
         {[0, top / 2, top].map((v) => (
           <g key={v}>
-            <line class="sgrid" x1={PATH_LEFT} x2={PATH_W - PATH_RIGHT} y1={y(v)} y2={y(v)} />
+            <line class="sgrid" x1={PATH_LEFT} x2={PW - PATH_RIGHT} y1={y(v)} y2={y(v)} />
             <text class="wlab" x={PATH_LEFT - 4} y={y(v) + 3.5} text-anchor="end">{edge(v)}</text>
           </g>
         ))}
@@ -807,7 +812,7 @@ function SeasonPath({ rows, position }: { rows: WeekRow[]; position: string }) {
           ))}
         {rows.filter((r) => (r.week.w - first) % labelEvery === 0).map((r) => (
           <text key={"x" + r.week.w} class={"wlab" + (r.week.w === at ? " son" : "")}
-            x={x(r.week.w)} y={PATH_H - 3} text-anchor="middle">{r.week.w}</text>
+            x={x(r.week.w)} y={PH - 3} text-anchor="middle">{r.week.w}</text>
         ))}
         {/* a target for each week, the full height of the figure */}
         {rows.map((r) => (
@@ -884,6 +889,7 @@ function FinishPath({ points, position }: {
   position: string;
 }) {
   const [pick, setPick] = useState<number | null>(null);
+  const { ref: drawn, w: PW, h: FH, style } = useDrawnFrame({ w: PATH_W, h: FIN_H });
 
   if (points.length < 2) {
     return null;
@@ -892,10 +898,10 @@ function FinishPath({ points, position }: {
   const first = points[0]!.week;
   const last = points[points.length - 1]!.week;
   const span = Math.max(1, last - first);
-  const plot = PATH_W - FIN_LEFT - PATH_RIGHT;
+  const plot = PW - FIN_LEFT - PATH_RIGHT;
   const gap = plot / span;
   const floor = finishFloor(Math.max(...points.map((p) => p.rank)));
-  const base = FIN_H - PATH_BOTTOM;
+  const base = FH - PATH_BOTTOM;
   const x = (w: number) => FIN_LEFT + (w - first) * gap;
   const y = (rank: number) => PATH_TOP + ((rank - 1) / (floor - 1)) * (base - PATH_TOP);
   const shown = points.find((p) => p.week === pick) ?? points[points.length - 1]!;
@@ -911,12 +917,13 @@ function FinishPath({ points, position }: {
       <h2>projected finish</h2>
       <p class="hint">Where his projected season total ranked at his position before each week.</p>
       <svg
-        class="spath fpath" viewBox={`0 0 ${PATH_W} ${FIN_H}`} role="img"
+        ref={drawn}
+        class="spath fpath" viewBox={`0 0 ${PW} ${FH}`} style={style} role="img"
         aria-label={`His projected finish at his position before each week. ${says}`}
       >
         {ticks.map((rank) => (
           <g key={rank}>
-            <line class="sgrid" x1={FIN_LEFT} x2={PATH_W - PATH_RIGHT} y1={y(rank)} y2={y(rank)} />
+            <line class="sgrid" x1={FIN_LEFT} x2={PW - PATH_RIGHT} y1={y(rank)} y2={y(rank)} />
             <text class="wlab" x={FIN_LEFT - 4} y={y(rank) + 3.5} text-anchor="end">
               {finishSays(position, rank)}
             </text>
@@ -932,7 +939,7 @@ function FinishPath({ points, position }: {
         ))}
         {points.filter((p) => (p.week - first) % labelEvery === 0 || p.week === last).map((p) => (
           <text key={"x" + p.week} class={"wlab" + (p.week === shown.week ? " son" : "")}
-            x={x(p.week)} y={FIN_H - 3} text-anchor="middle">{p.week}</text>
+            x={x(p.week)} y={FH - 3} text-anchor="middle">{p.week}</text>
         ))}
         {points.map((p) => (
           <rect key={"h" + p.week} class="whit" x={x(p.week) - gap / 2} y={0}

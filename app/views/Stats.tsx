@@ -32,6 +32,7 @@ import {
 import type { SlateRow } from "../lib/slate.ts";
 import { pct } from "./Advice.tsx";
 import { Bracket } from "./Bracket.tsx";
+import { useDrawnFrame } from "./drawnFrame.ts";
 import { Skeleton } from "./Reading.tsx";
 import { isNflStyle, NFL_DIVISION, NFL_SAYS, NFL_WILD, RulesPanel } from "./RulesPanel.tsx";
 import { deciderSays } from "../lib/tiebreaks.ts";
@@ -199,6 +200,9 @@ const BANDS = [[0.1, 0.9], [0.25, 0.75]] as const;
 /** a way a week can leave you, worth a row only if 1 season in 100 goes that way */
 const WORTH_A_ROW = 0.01;
 
+/** the what-if chart's usual frame, before it widens to its column */
+const PATH_FRAME = { w: 340, h: 180 };
+
 /**
  * Where your playoff chance is likely to go, a week at a time, as this
  * tab would tell it each week. The solid line is the chance itself,
@@ -221,7 +225,8 @@ function PathChart(
   const cols = [null, ...path];
   const [tapped, setAt] = useState<number | null>(null);
   const at = Math.min(tapped ?? cols.length - 1, cols.length - 1);
-  const W = 340, H = 180, L = 36, R = 58, T = 12, B = 38;
+  const { ref: drawn, w: W, h: H, style } = useDrawnFrame(PATH_FRAME);
+  const L = 36, R = 58, T = 12, B = 38;
   const step = (W - L - R) / Math.max(1, cols.length - 1);
   const x = (i: number) => L + i * step;
   // with many weeks, every other one is named, counting back from the last
@@ -256,7 +261,7 @@ function PathChart(
 
   return (
     <div class="path">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img"
+      <svg ref={drawn} viewBox={`0 0 ${W} ${H}`} style={style} role="img"
         aria-label={`your playoff chance after week ${coming + last - 1}: ` +
           `${pct(chance(last))}, median ${pct(median(last))}, 80% range ` +
           `${pct(share(last, 0.1))} to ${pct(share(last, 0.9))}`}>

@@ -16,7 +16,7 @@
  */
 
 import { Fragment } from "preact";
-import { useMemo, useRef, useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 
 import {
   followTapped, MOST_FOLLOWED, readingSays, readoutSays, spreadLabels, type Followed, type Readout,
@@ -30,11 +30,13 @@ import { REPLAY_DRAWS, replayAsks, useChanceByWeek } from "../lib/seasonReplay.t
 import type { PlayoffOdds, Strength } from "../lib/seasonStats.ts";
 import { layoutSeasonCharts, shareSeasonCharts } from "../lib/shareSeason.ts";
 import { pct } from "./Advice.tsx";
+import { CHART_MOST, useDrawnFrame } from "./drawnFrame.ts";
 import { ShareButton } from "./ShareButton.tsx";
 import { ordinal } from "./Standings.tsx";
 
 /** the chart's box, in the units its drawing uses, and the room round the plot */
-const W = 340, H = 178, L = 32, R = 74, T = 18, B = 34;
+const FRAME = { w: 340, h: 178 };
+const L = 32, R = 74, T = 18, B = 34;
 
 /** how near a tap has to land to a line to follow its team, in the drawing's units */
 const NEAR_A_LINE = 14;
@@ -191,7 +193,7 @@ export function TeamLines(props: {
   const { chart, lines, followed, at, readout } = props;
   const { cols, scale } = chart;
   const n = cols.length;
-  const svg = useRef<SVGSVGElement>(null);
+  const { ref: drawn, node: svg, w: W, h: H, style } = useDrawnFrame(FRAME);
   const step = (W - L - R) / Math.max(1, n - 1);
   const x = (i: number) => L + i * step;
   const y = (v: number) => T + (1 - (v - scale.lo) / (scale.hi - scale.lo)) * (H - T - B);
@@ -244,7 +246,7 @@ export function TeamLines(props: {
   return (
     <div class="otchart">
       <svg
-        ref={svg} class="otlines" viewBox={`0 0 ${W} ${H}`} role="img" tabIndex={0}
+        ref={drawn} class="otlines" viewBox={`0 0 ${W} ${H}`} style={style} role="img" tabIndex={0}
         aria-label={`${chart.title} by week. ${readoutSays(readout)}`}
         onPointerMove={(e) => {
           if (e.pointerType === "mouse" || e.buttons) {
@@ -583,7 +585,7 @@ export function SeasonCharts(props: Props) {
                 />
               )
               : (
-                <p class="otwait" style={{ aspectRatio: `${W} / ${H}` }}>
+                <p class="otwait" style={{ aspectRatio: `${FRAME.w} / ${FRAME.h}`, maxWidth: `${CHART_MOST}px` }}>
                   Playing the season out {REPLAY_DRAWS.toLocaleString()} times from each week…
                 </p>
               )}

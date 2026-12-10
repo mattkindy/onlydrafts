@@ -7,10 +7,10 @@
 import { useState } from "preact/hooks";
 
 import type { PathPoint } from "../lib/winPath.ts";
+import { CHART_MOST, useDrawnFrame } from "./drawnFrame.ts";
 import { pct } from "./Advice.tsx";
 
-const W = 320;
-const H = 120;
+const FRAME = { w: 320, h: 120 };
 const LEFT = 34;
 const RIGHT = 14;
 const TOP = 8;
@@ -58,6 +58,7 @@ export function biggestSwing(points: PathPoint[]): string | null {
 
 export function WinPath({ points }: { points: PathPoint[] }) {
   const [pick, setPick] = useState<number | null>(null);
+  const { ref: drawn, w: W, h: H, style } = useDrawnFrame(FRAME, CHART_MOST);
 
   if (points.length < 2) {
     return null;
@@ -76,7 +77,7 @@ export function WinPath({ points }: { points: PathPoint[] }) {
       <h2>win chance through the week</h2>
       <p class="hint">Your chance to win going into each group of games.</p>
       <svg
-        class="spath wpath" viewBox={`0 0 ${W} ${H}`} role="img"
+        ref={drawn} class="spath wpath" viewBox={`0 0 ${W} ${H}`} style={style} role="img"
         aria-label={`Your chance to win through the week. ${points.map((_, k) => pointSays(points, k)).join(" ")}`}
       >
         {[0, 0.5, 1].map((odds) => (
