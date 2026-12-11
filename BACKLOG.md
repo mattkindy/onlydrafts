@@ -103,6 +103,16 @@ of these are in `scripts/README.md`.
   safety from a corner rather than anything about coverage. What may
   still work is room-leader suppression, which is an outcome rather
   than an attribution. See `scripts/aggregateCoverage.ts`.
+- **This week's workload is where the room is, and our inputs do not
+  reach it.** Knowing every target and carry would be worth about 13
+  points of pair accuracy. From recent usage, snap share, teammates out
+  and the betting line, the best line gains 0.08, which chance could
+  give (`scripts/workloadEval.ts`). Most of the miss (71%, and 85% for
+  backs) is a player's share of his side's work. What could still help
+  is news the published lines do not have about who gets the looks:
+  player prop lines, or late depth-chart and practice reports. Neither
+  has a free history, so either would have to be collected from now on
+  and scored after a season.
 
 ## Decided against, with reasons recorded
 
