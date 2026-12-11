@@ -356,3 +356,45 @@ if (existsSync(FP_FILE)) {
 } else {
   console.log("\n(no data/raw/fpWeekly.csv, so the FantasyPros section is left out)");
 }
+
+/* ---------- 7. the mix as it ships ---------- */
+
+/**
+ * The shipped mix reads ESPN's number as ESPN publishes it, with no move
+ * to Sleeper's level, and falls back to the 0.8 line for a player ESPN has
+ * no line for. Two things the sections above do not show: whether each
+ * position's level is right, and whether backs, receivers and tight ends
+ * are ordered against each other, which is the flex call.
+ */
+const asShips: Line = (r) => (Number.isFinite(r.espnRaw)
+  ? 0.1 * r.ours + 0.45 * r.sleeper + 0.45 * r.espnRaw
+  : shipped(r));
+
+function flexPairs(rows: Row[], line: Line): number {
+  const tally = emptyTally();
+
+  for (const week of groupBy(rows.filter((r) => r.position !== "QB"), weekKey)) {
+    addPairs(tally, week.map((r) => ({ predicted: line(r), actual: r.actual })));
+  }
+
+  return pairRate(tally, "all");
+}
+
+console.log("\n=== 7. 0.1 ours, 0.45 Sleeper, 0.45 ESPN as it ships, against the 0.8 line ===\n");
+console.log("  each cell is the mix, then the 0.8 line\n");
+console.log("  season   pairs at a position   flex pairs (RB, WR, TE together)       average miss   line less scored: QB              RB              WR              TE");
+
+for (const season of [...SEASONS, 0]) {
+  const rows = every.filter((r) => season === 0 || r.season === season);
+  const both = (f: (line: Line) => string) => `${f(asShips)} / ${f(shipped)}`;
+  const bias = POSITIONS.map((p) => both((line) =>
+    fixed(mean(rows.filter((r) => r.position === p).map((r) => line(r) - r.actual)), 1))).map((s) => s.padStart(16)).join("");
+
+  console.log(`  ${(season === 0 ? "all" : String(season)).padEnd(8)} ${both((line) => pct(pairs(rows, line))).padStart(19)}   ` +
+    `${both((line) => pct(flexPairs(rows, line))).padStart(27)}   ${both((line) => fixed(mean(rows.map((r) => Math.abs(line(r) - r.actual))))).padStart(18)}   ${bias}`);
+}
+
+const shipGaps = groupBy(every, weekKey).map((w) => flexPairs(w, asShips) - flexPairs(w, shipped)).filter(Number.isFinite);
+
+console.log(`\n  flex pairs, mix less 0.8 line by week: mean ${pts(mean(shipGaps))} (se ${pts(standardError(shipGaps)).replace("+", "")}), ` +
+  `ahead in ${shipGaps.filter((g) => g > 0).length} weeks, behind in ${shipGaps.filter((g) => g < 0).length}`);

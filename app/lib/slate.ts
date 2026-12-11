@@ -40,6 +40,12 @@ export interface SlateRow {
   home: boolean;
   ours: number;
   sleeper: number | null;
+  /**
+   * ESPN's number for his week, where the build had one. A slate written
+   * before 10 December 2026 has none, and nor does a player ESPN has no
+   * line for.
+   */
+  espn?: number;
   blend: number;
   floor: number;
   ceiling: number;
@@ -184,6 +190,7 @@ interface FileRow {
   home?: boolean;
   ours: number;
   sleeper?: number | null;
+  espn?: number | null;
   blend?: number;
   average?: number;
   floor: number;
@@ -226,6 +233,7 @@ function readRow(row: FileRow): SlateRow {
     home: row.home ?? !away,
     ours: row.ours,
     sleeper: row.sleeper ?? null,
+    ...(typeof row.espn === "number" ? { espn: row.espn } : {}),
     blend: row.blend ?? row.average ?? row.ours,
     floor: row.floor,
     ceiling: row.ceiling,
@@ -325,6 +333,7 @@ function catchesUnder(slate: Slate, perCatch: number): Slate {
       ...row,
       ours: moved(row, row.ours)!,
       sleeper: moved(row, row.sleeper) ?? null,
+      ...(row.espn === undefined ? {} : { espn: moved(row, row.espn)! }),
       blend: moved(row, row.blend)!,
       floor: moved(row, row.floor)!,
       ceiling: moved(row, row.ceiling)!,
@@ -384,6 +393,11 @@ const NOTHING = {
   ours: 0, sleeper: 0, blend: 0, floor: 0, q1: 0, q3: 0, ceiling: 0,
 };
 
+/** a row with every figure at zero, ESPN's too where the row has one */
+const zeroed = (row: SlateRow): SlateRow => ({
+  ...row, ...NOTHING, ...(row.espn === undefined ? {} : { espn: 0 }),
+});
+
 /**
  * Where a chance of playing stops taking the bottom off his week.
  *
@@ -396,7 +410,9 @@ const FLOOR_SURVIVES_AT = 0.9;
 const Q1_SURVIVES_AT = 0.75;
 
 /** the figures a chance of playing marks down */
-export type FullWeek = Pick<SlateRow, "ours" | "sleeper" | "blend" | "floor" | "q1">;
+export type FullWeek = Pick<
+  SlateRow, "ours" | "sleeper" | "espn" | "blend" | "floor" | "q1"
+>;
 
 /** his row marked down for the chance he does not take the field at all */
 function scaledBy(row: SlateRow, chance: number): SlateRow {
@@ -406,6 +422,7 @@ function scaledBy(row: SlateRow, chance: number): SlateRow {
     ...row,
     ours: at(row.ours),
     sleeper: row.sleeper === null ? null : at(row.sleeper),
+    ...(row.espn === undefined ? {} : { espn: at(row.espn) }),
     blend: at(row.blend),
     floor: chance >= FLOOR_SURVIVES_AT ? row.floor : 0,
     q1: chance >= Q1_SURVIVES_AT ? row.q1 : 0,
@@ -413,6 +430,7 @@ function scaledBy(row: SlateRow, chance: number): SlateRow {
     full: {
       ours: row.ours, sleeper: row.sleeper, blend: row.blend,
       floor: row.floor, q1: row.q1,
+      ...(row.espn === undefined ? {} : { espn: row.espn }),
     },
   };
 }
@@ -436,7 +454,7 @@ export function asIfHePlays(row: SlateRow): SlateRow {
 export function asIfHeSits(row: SlateRow): SlateRow {
   const { full: _, ...rest } = row;
 
-  return { ...rest, ...NOTHING, playChance: 0 };
+  return { ...zeroed(rest), playChance: 0 };
 }
 
 /**
@@ -469,7 +487,7 @@ export function withOutPlayersZeroed(
     if (row) {
       if (listingFits(his, row.position)) {
         sat.push([
-          key, chance === 0 ? { ...row, ...NOTHING } : scaledBy(row, chance),
+          key, chance === 0 ? zeroed(row) : scaledBy(row, chance),
         ]);
       }
 
@@ -507,7 +525,7 @@ export function withOutPlayersZeroed(
     }
 
     if (row.ruledOut) {
-      sat.push([key, { ...row, ...NOTHING, playChance: 0 }]);
+      sat.push([key, { ...zeroed(row), playChance: 0 }]);
       continue;
     }
 

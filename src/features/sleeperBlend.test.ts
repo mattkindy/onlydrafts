@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  blendPoints, debiasedSleeper, fitBlendWeight, SLEEPER_QB_PRIOR, SLEEPER_QB_PRIOR_WEEKS,
-  sleeperQbBias, type BlendEntry,
+  blendPoints, debiasedSleeper, fitBlendWeight, publishedLine, SHIPPED_BLEND_WEIGHT,
+  SHIPPED_MIX, SLEEPER_QB_PRIOR, SLEEPER_QB_PRIOR_WEEKS, sleeperQbBias, type BlendEntry,
 } from "./sleeperBlend.js";
 
 describe("blendPoints", () => {
@@ -64,5 +64,23 @@ describe("sleeperQbBias", () => {
     expect(debiasedSleeper("QB", 20, 1.2)).toBeCloseTo(18.8, 6);
     expect(debiasedSleeper("WR", 20, 1.2)).toBe(20);
     expect(debiasedSleeper("QB", 20)).toBeCloseTo(20 - SLEEPER_QB_PRIOR, 6);
+  });
+});
+
+describe("publishedLine", () => {
+  it("is the two-way blend for a player ESPN has no number for", () => {
+    expect(publishedLine(10, 14)).toBeCloseTo(blendPoints(10, 14, SHIPPED_BLEND_WEIGHT), 6);
+  });
+
+  it("mixes the three where ESPN has one, a tenth of it ours", () => {
+    expect(publishedLine(10, 14, 16)).toBeCloseTo(1 + 6.3 + 7.2, 6);
+  });
+
+  it("counts an ESPN zero as a number, not as a missing one", () => {
+    expect(publishedLine(10, 14, 0)).toBeCloseTo(1 + 6.3, 6);
+  });
+
+  it("has shares that add to one", () => {
+    expect(SHIPPED_MIX.ours + SHIPPED_MIX.sleeper + SHIPPED_MIX.espn).toBeCloseTo(1, 9);
   });
 });

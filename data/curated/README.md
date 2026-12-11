@@ -39,9 +39,18 @@ out of this file.
 written by `scripts/fetchEspnProjections.ts` from ESPN's fantasy read API,
 which needs no login and serves past seasons. It is keyed by gsis id
 through the espn_id column of nflverse's players file. Like the Sleeper
-file it holds ESPN's last word for a week already played. It is research
-data: `scripts/thirdSourceEval.ts` and `scripts/residualScan.ts` read it,
-and nothing the site builds does.
+file it holds ESPN's last word for a week already played. The site build
+reads it for the third part of the weekly line, and
+`scripts/thirdSourceEval.ts` and `scripts/residualScan.ts` read it for
+research. The weekly refresh pulls the coming week and every week after
+it on each run, and the week just played once more for ESPN's last word.
+
+`espnFetched.csv` says when each week of `espnWeekly.csv` was last pulled,
+and whether the week had been played by then (`final`). ESPN only keeps
+its latest word, so a row for a week still to be played goes out of date.
+The build reads a week's rows only if they are final or were pulled
+within the last 24 hours. A run that cannot reach ESPN leaves both files
+alone, and the build then goes on ours and Sleeper's for that week.
 
 `sleeperStatus.csv` is every player's injury status on Sleeper at the
 time of the last refresh, for players on a club who have one. The same

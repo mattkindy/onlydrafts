@@ -126,6 +126,7 @@ function Compare({ pair }: { pair: [SlateRow, SlateRow] }) {
             <th>opp</th>
             <th>ours</th>
             <th>sleeper</th>
+            <th>espn</th>
             <th>blend</th>
             <th>floor</th>
             <th>ceiling</th>
@@ -138,6 +139,7 @@ function Compare({ pair }: { pair: [SlateRow, SlateRow] }) {
               <td>{row.home ? "" : "@"}{row.opponent}</td>
               <td>{row.ours.toFixed(1)}</td>
               <td>{row.sleeper === null ? "-" : row.sleeper.toFixed(1)}</td>
+              <td>{row.espn === undefined ? "-" : row.espn.toFixed(1)}</td>
               <td><b>{row.blend.toFixed(1)}</b></td>
               <td>{row.floor.toFixed(1)}</td>
               <td>{row.ceiling.toFixed(1)}</td>
@@ -260,6 +262,7 @@ export function WeekRanks({ slate, rows: priced, roster, listed }: Props) {
                   <th>opp</th>
                   <th class="n">ours</th>
                   <th class="n">sleeper</th>
+                  <th class="n">espn</th>
                   <th class="n">blend</th>
                   <th>floor to ceiling</th>
                   <th />
@@ -299,6 +302,9 @@ export function WeekRanks({ slate, rows: priced, roster, listed }: Props) {
                             {splitBy(row).toFixed(1)}
                           </span>
                         )}
+                      </td>
+                      <td class="n">
+                        {row.espn === undefined ? "-" : row.espn.toFixed(1)}
                       </td>
                       <td class="n"><b>{row.blend.toFixed(1)}</b></td>
                       <td><Spread row={row} max={max} /></td>

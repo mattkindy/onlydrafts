@@ -1245,8 +1245,10 @@ the weekly line does not know":
 - scripts/thirdSourceEval.ts: ESPN's projection is as good as Sleeper's
   alone and having both gains a quarter of a point of pair accuracy in
   each of 2024, 2025 and 2026, held out. FantasyPros' expert ranks add
-  nothing on 2024. Not shipped; the candidate is 0.1 ours, 0.45 Sleeper,
-  0.45 ESPN.
+  nothing on 2024. Shipped on 10 December 2026 as 0.1 ours, 0.45 Sleeper,
+  0.45 ESPN. Run the way the build runs it, that mix orders 66.4% of
+  flex pairs right against 66.1% for the 0.8 line, and is ahead in 36
+  weeks out of 47 (77%).
 - scripts/residualScan.ts: 24 signals in 23 slices of the rows, corrected
   for the 1,178 looks. ESPN's gap to Sleeper is the one large find. The
   side's implied total, the usual passer being out, a season average far

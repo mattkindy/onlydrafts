@@ -24,9 +24,8 @@ import {
 import type { WeatherNote } from "../src/data/weatherWeekly.js";
 import type { WeekStatus } from "../src/data/weeklyStatus.js";
 import {
-  blendPoints,
   debiasedSleeper,
-  SHIPPED_BLEND_WEIGHT,
+  publishedLine,
 } from "../src/features/sleeperBlend.js";
 import type { WeeklyExample } from "../src/features/weekly.js";
 import { scoring } from "../src/scoring/active.js";
@@ -57,8 +56,11 @@ export interface Sky {
  * and `sleeper` is Sleeper's number, null when they have no row for him.
  * A player Sleeper listed without a number is a backup or out, so he
  * gets a Sleeper 0 and an average of 0; one Sleeper never listed keeps
- * ours alone. Otherwise `average` is the two blended, and the file is
- * sorted by it. `floor` and `ceiling` are the tenth and ninetieth of the
+ * ours alone. Otherwise `average` is the published line: ours, Sleeper's
+ * and ESPN's mixed where ESPN has a number for him, and ours and
+ * Sleeper's blended where it has none. `espn` is ESPN's number, left off
+ * where it has none. The file is sorted by `average`.
+ * `floor` and `ceiling` are the tenth and ninetieth of the
  * outcome around it. `snaps` is a whole percent and `gamesMissed` is out
  * of his last four club weeks. Every point figure is in the build's
  * scoring, and `catches` lets a league paying a catch differently move
@@ -74,6 +76,8 @@ export function slateRow(
   from: LineFrom = "model",
   /** what Sleeper's quarterback number has over-projected by this season */
   qbBias?: number,
+  /** ESPN's points for his week in the build's scoring, where it has any */
+  espn?: number,
 ) {
   const said = projection
     ? sleeperPointsUnder(projection, scoring().receptions)
@@ -83,15 +87,18 @@ export function slateRow(
   // sent the app to his season-long game and it started him.
   const level = e.ruledOut ? 0 : ours;
   const sleeper = e.ruledOut ? 0 : said;
+  const third = e.ruledOut ? (espn === undefined ? undefined : 0) : espn;
   // Sleeper leaves a player blank when he is not going to play, and a
-  // half of our number would still rank him over players who will
+  // share of the other numbers would still rank him over players who
+  // will. ESPN's number is only read beside Sleeper's, which is how it
+  // was measured.
   const average =
     sleeper === undefined
       ? level
       : sleeper === 0
         ? 0
-        : blendPoints(
-          level, debiasedSleeper(e.position, sleeper, qbBias), SHIPPED_BLEND_WEIGHT);
+        : publishedLine(
+          level, debiasedSleeper(e.position, sleeper, qbBias), third);
   // a player who is not playing has no week to draw around
   const quantile = (q: number) =>
     average === 0 ? 0 : outcomeQuantile(residuals, e.position, average, q);
@@ -104,6 +111,8 @@ export function slateRow(
     opponent: (e.home ? "v " : "@ ") + e.opponent,
     ours: Number(level.toFixed(1)),
     sleeper: sleeper === undefined ? null : Number(sleeper.toFixed(1)),
+    // left off where ESPN has no line for him
+    ...(third === undefined ? {} : { espn: Number(third.toFixed(1)) }),
     average: Number(average.toFixed(1)),
     floor: Number(quantile(0.1).toFixed(1)),
     ceiling: Number(quantile(0.9).toFixed(1)),
@@ -183,6 +192,8 @@ export interface BoardWeek {
   quiet: Set<string>;
   /** what Sleeper's quarterback number has over-projected by before this week */
   qbBias?: number;
+  /** ESPN's points for his week, where it has a line the build may read */
+  espnOf?: (playerId: string) => number | undefined;
   /** how many of his side's recent game weeks he did not play in */
   missedOf: (playerId: string, team: string) => number;
   skyOf: (team: string, position: string, catchShare: number) => Sky;
@@ -257,6 +268,7 @@ export function boardSlateRows(
       sky,
       "board",
       at.qbBias,
+      at.espnOf?.(p.playerId),
     ));
   }
 

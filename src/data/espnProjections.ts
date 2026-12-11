@@ -9,6 +9,12 @@
  *
  * The file keeps the stat line and not ESPN's points, so one row can be
  * scored at any league's settings.
+ *
+ * Because the API only ever has its latest word, a row for a week still
+ * to be played goes out of date as the week nears. A second small file
+ * says when each week was last pulled and whether its games had started
+ * by then, and the site build reads a week's rows only while they are
+ * final or fresh.
  */
 
 import { readFile } from "node:fs/promises";
@@ -23,6 +29,10 @@ import {
 
 export const ESPN_WEEKLY_PATH = join(
   import.meta.dirname, "..", "..", "data", "curated", "espnWeekly.csv",
+);
+
+export const ESPN_FETCHED_PATH = join(
+  import.meta.dirname, "..", "..", "data", "curated", "espnFetched.csv",
 );
 
 export interface EspnProjection {
@@ -169,4 +179,75 @@ export function parseEspnWeekly(text: string): Map<string, EspnProjection> {
 
 export async function loadEspnWeekly(): Promise<Map<string, EspnProjection>> {
   return parseEspnWeekly(await readFile(ESPN_WEEKLY_PATH, "utf8"));
+}
+
+/** when a week's rows were last pulled */
+export interface EspnFetch {
+  season: number;
+  week: number;
+  /** the time of the pull, as an ISO string */
+  fetched: string;
+  /**
+   * The week before the coming one, or earlier, when it was pulled, so
+   * these rows are ESPN's last word on it and never go out of date.
+   */
+  final: boolean;
+}
+
+export const espnWeekKey = (season: number, week: number) => `${season}|${week}`;
+
+export function parseEspnFetched(text: string): Map<string, EspnFetch> {
+  return new Map(parseCsv(text).map((row) => {
+    const fetch: EspnFetch = {
+      season: Number(row["season"]),
+      week: Number(row["week"]),
+      fetched: row["fetched"] ?? "",
+      final: row["final"] === "1",
+    };
+
+    return [espnWeekKey(fetch.season, fetch.week), fetch];
+  }));
+}
+
+export function espnFetchedToCsv(rows: EspnFetch[]): string {
+  const lines = [...rows]
+    .sort((a, b) => a.season - b.season || a.week - b.week)
+    .map((r) => `${r.season},${r.week},${r.fetched},${r.final ? 1 : 0}`);
+
+  return ["season,week,fetched,final", ...lines].join("\n") + "\n";
+}
+
+/** an empty map where nothing has been pulled yet */
+export async function loadEspnFetched(): Promise<Map<string, EspnFetch>> {
+  try {
+    return parseEspnFetched(await readFile(ESPN_FETCHED_PATH, "utf8"));
+  } catch {
+    return new Map();
+  }
+}
+
+/**
+ * How old ESPN's line for a week still to be played may be before the
+ * build stops reading it. The refresh pulls it every few hours, so a day
+ * is several misses in a row, and a line older than that has not heard
+ * the week's injury news.
+ */
+export const ESPN_GOOD_FOR_HOURS = 24;
+
+/**
+ * Whether the build may read a week's rows at `now`: they are ESPN's last
+ * word on a week already played, or they were pulled within the day.
+ */
+export function espnWeekUsable(fetch: EspnFetch | undefined, now: number): boolean {
+  if (!fetch) {
+    return false;
+  }
+
+  if (fetch.final) {
+    return true;
+  }
+
+  const age = now - Date.parse(fetch.fetched);
+
+  return Number.isFinite(age) && age <= ESPN_GOOD_FOR_HOURS * 3_600_000;
 }

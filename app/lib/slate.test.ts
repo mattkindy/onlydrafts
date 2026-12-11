@@ -556,3 +556,58 @@ describe("a player the week has no row for", () => {
     expect(rows.get("brockbowers")!.lineFrom).toBe("board");
   });
 });
+
+describe("ESPN's number on a row", () => {
+  const withEspn = readSlate({
+    season: 2026,
+    week: 14,
+    perCatch: 0.5,
+    players: [{
+      name: "Ja'Marr Chase", position: "WR", team: "CIN", opponent: "v TB",
+      ours: 17, sleeper: 17, espn: 16, average: 17, floor: 9, ceiling: 28,
+      q1: 12, q3: 22, catches: 6,
+    }, {
+      name: "Joe Burrow", position: "QB", team: "CIN", opponent: "v TB",
+      ours: 18, sleeper: null, average: 18, floor: 10, ceiling: 27,
+      catches: 0,
+    }],
+  });
+  const chase = normalizeName("Ja'Marr Chase");
+  const asked = (status: string) => withOutPlayersZeroed(
+    rowsOf(withEspn), listedBy({ "Ja'Marr Chase": { name: "Ja'Marr Chase", status } }),
+  ).get(chase)!;
+
+  it("is read where the build wrote one and left off where it did not", () => {
+    expect(withEspn.rows[0]!.espn).toBe(16);
+    expect(withEspn.rows[1]).not.toHaveProperty("espn");
+    expect(built.rows[0]).not.toHaveProperty("espn");
+  });
+
+  it("moves with the others to what this league pays a catch", () => {
+    const ppr = slateUnder(withEspn, { rec: 1 });
+
+    // three more points at the blend of 17, and ESPN's 16 takes its share
+    expect(ppr.rows[0]!.espn).toBe(18.8);
+    expect(ppr.rows[1]).not.toHaveProperty("espn");
+  });
+
+  it("is zero for a player who is out", () => {
+    expect(asked("Out").espn).toBe(0);
+    expect(asIfHeSits(asked("Questionable")).espn).toBe(0);
+  });
+
+  it("is marked down with the others for a player who may not play", () => {
+    const row = asked("Questionable");
+
+    expect(row.espn).toBe(10.2);
+    expect(asIfHePlays(row).espn).toBe(16);
+  });
+
+  it("stays off a row that never had one, whatever the injury report says", () => {
+    const rows = withOutPlayersZeroed(rowsOf(built), listedBy({
+      "Ja'Marr Chase": { name: "Ja'Marr Chase", status: "Out" },
+    }));
+
+    expect(rows.get(chase)).not.toHaveProperty("espn");
+  });
+});

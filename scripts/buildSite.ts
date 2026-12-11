@@ -34,11 +34,19 @@ import {
   predictWeeklyByPosition,
 } from "../src/features/fitWeeklyByPosition.js";
 import {
-  blendPoints,
   debiasedSleeper,
+  publishedLine,
   sleeperQbBias,
-  SHIPPED_BLEND_WEIGHT,
 } from "../src/features/sleeperBlend.js";
+import {
+  espnKey,
+  espnPointsUnder,
+  espnWeekKey,
+  espnWeekUsable,
+  loadEspnFetched,
+  loadEspnWeekly,
+  type EspnProjection,
+} from "../src/data/espnProjections.js";
 import {
   componentPoints,
   historiesForWeek,
@@ -716,6 +724,39 @@ async function main(): Promise<void> {
   const qbBiasBefore = (week: number) =>
     sleeperQbBias(qbMisses.filter((m) => m.week < week).map((m) => m.miss));
 
+  /**
+   * ESPN's number for a player's week, the third part of the published
+   * line. ESPN only keeps its latest word, so a week still to be played is
+   * read only while the pull is under a day old, and a week it could not
+   * be pulled for falls back to ours and Sleeper's.
+   */
+  const espnLines = await loadEspnWeekly()
+    .catch(() => new Map<string, EspnProjection>());
+  const espnPulled = await loadEspnFetched();
+  const builtAt = Date.now();
+  const espnSaid = new Map<number, boolean>();
+  const espnReads = (week: number) => {
+    if (!espnSaid.has(week)) {
+      const pulled = espnPulled.get(espnWeekKey(season, week));
+      const reads = espnWeekUsable(pulled, builtAt);
+
+      espnSaid.set(week, reads);
+      console.log(reads
+        ? `week ${week}: ESPN's line is in, pulled ${pulled!.fetched}`
+        : `week ${week}: no ESPN line, ` +
+          (pulled ? `the last pull was ${pulled.fetched}` : "it was never pulled"));
+    }
+
+    return espnSaid.get(week)!;
+  };
+  const espnFor = (week: number, playerId: string): number | undefined => {
+    const said = espnReads(week)
+      ? espnLines.get(espnKey(season, week, playerId))
+      : undefined;
+
+    return said ? espnPointsUnder(said, scoring()) : undefined;
+  };
+
   await mkdir(join(DOCS, "data"), { recursive: true });
 
   const index: { season: number; week: number }[] = [];
@@ -991,6 +1032,7 @@ async function main(): Promise<void> {
           sky,
           "model",
           qbBiasBefore(week),
+          espnFor(week, e.playerId),
         );
 
         ours.set(e.playerId, cardWeekOf(row, line));
@@ -1017,6 +1059,7 @@ async function main(): Promise<void> {
       projections,
       quiet,
       qbBias: qbBiasBefore(week),
+      espnOf: (playerId) => espnFor(week, playerId),
       missedOf: (playerId, team) => recentClubWeeks(calendar, team, week)
         .filter((w) => !playedByPlayer.get(playerId)?.has(w)).length,
       skyOf: (team, position, catchShare) =>
@@ -1385,6 +1428,7 @@ async function main(): Promise<void> {
           undefined,
           "model",
           qbBiasBefore(week),
+          espnFor(week, p.playerId),
         )];
       });
     const rows = [
@@ -1433,10 +1477,11 @@ async function main(): Promise<void> {
 
   /**
    * The line a week ahead would get if a slate were written for it: our
-   * week times Sleeper's, the same blend the slate uses. Sleeper publishes
-   * every week of the season and revises it as the week nears, so a card
-   * reading a week in November has something more than our schedule
-   * factor behind it. A week Sleeper has no row for gets nothing.
+   * week with Sleeper's and ESPN's, the same mix the slate uses. Both
+   * publish every week of the season and revise it as the week nears, so
+   * a card reading a week in November has something more than our
+   * schedule factor behind it. A week Sleeper has no row for gets nothing,
+   * and one ESPN has no row for gets ours and Sleeper's.
    *
    * A week a slate already covers is skipped, because its `of` was built
    * from the slate line and blending that again would count Sleeper twice.
@@ -1457,8 +1502,9 @@ async function main(): Promise<void> {
     const sleeper = sleeperPointsUnder(said, scoring().receptions);
 
     return {
-      blend: Number(blendPoints(
-        ours, debiasedSleeper(p.position, sleeper, qbBiasAhead), SHIPPED_BLEND_WEIGHT,
+      blend: Number(publishedLine(
+        ours, debiasedSleeper(p.position, sleeper, qbBiasAhead),
+        espnFor(week, p.playerId),
       ).toFixed(1)),
       catches: Number((said.catches ?? 0).toFixed(2)),
     };

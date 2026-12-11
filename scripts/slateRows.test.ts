@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { buildResidualModel } from "../src/backtest/intervals.js";
 import { projectionKey } from "../src/data/sleeperProjections.js";
 import type { WeekStatus } from "../src/data/weeklyStatus.js";
-import { blendPoints, SHIPPED_BLEND_WEIGHT } from "../src/features/sleeperBlend.js";
+import {
+  blendPoints, publishedLine, SHIPPED_BLEND_WEIGHT,
+} from "../src/features/sleeperBlend.js";
 import {
   boardSlateRows, cardWeekOf, fixturesIn, type BoardPlayer, type BoardWeek,
 } from "./slateRows.js";
@@ -120,6 +122,58 @@ describe("a board player the weekly model has no row for", () => {
 
     expect(row!.sleeper).toBeNull();
     expect(row!.average).toBe(14.3);
+  });
+
+  it("has no ESPN figure where ESPN has no line for him", () => {
+    const [row] = boardSlateRows([bowers], weekOf({ espnOf: () => undefined }));
+
+    expect(row).not.toHaveProperty("espn");
+    expect(row!.average).toBe(BLENDED);
+  });
+
+  it("mixes ESPN's number in where it has one", () => {
+    const [row] = boardSlateRows([bowers], weekOf({
+      espnOf: (playerId) => (playerId === bowers.playerId ? 11.26 : undefined),
+    }));
+
+    expect(row!.espn).toBe(11.3);
+    expect(row!.average).toBe(Number(publishedLine(14.3, 13.41, 11.26).toFixed(1)));
+    expect(row!.average).toBeLessThan(BLENDED);
+  });
+
+  it("still reads zero where Sleeper left him blank and ESPN did not", () => {
+    const [row] = boardSlateRows([bowers], weekOf({
+      projections: new Map(),
+      quiet: new Set([projectionKey(2026, 3, bowers.playerId)]),
+      espnOf: () => 11.26,
+    }));
+
+    expect(row!.espn).toBe(11.3);
+    expect(row!.average).toBe(0);
+  });
+
+  it("keeps the board's line alone where only ESPN lists him", () => {
+    const [row] = boardSlateRows([bowers], weekOf({
+      projections: new Map(), espnOf: () => 11.26,
+    }));
+
+    expect(row!.sleeper).toBeNull();
+    expect(row!.average).toBe(14.3);
+  });
+
+  it("zeroes ESPN's number too when his club has ruled him out", () => {
+    const [row] = boardSlateRows([bowers], weekOf({
+      espnOf: () => 11.26,
+      statusOf: statusOf({
+        [bowers.playerId]: {
+          out: true, report: "Out", questionable: false,
+          limitedPractice: false, team: "LV", position: "TE",
+        },
+      }),
+    }));
+
+    expect(row!.espn).toBe(0);
+    expect(row!.average).toBe(0);
   });
 
   it("applies the forecast the way the model's rows do", () => {

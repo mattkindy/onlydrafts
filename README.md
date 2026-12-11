@@ -6,7 +6,8 @@ Pages under the name onlydrafts.
 
 Two things live here. One is the model: a simulation that starts at a
 single play and builds drives, games and seasons out of it, plus the
-weekly ridge and the Sleeper blend that sit beside it. The other is the
+weekly ridge and the blend with Sleeper's and ESPN's lines that sit
+beside it. The other is the
 site: a draft board, a weekly start-or-sit board, waivers, matchups and
 standings, all of it static JSON written at build time so the page needs
 no server.
@@ -60,7 +61,7 @@ import from the app, and the worker, since each has its own tsconfig.
 npm run week
 ```
 
-That is `scripts/week.ts`, and it runs six steps in order:
+That is `scripts/week.ts`, and it runs these steps in order:
 
 1. `fetchData.ts` pulls this season's nflverse files again, forced, so a
    week that has since been played comes back.
@@ -68,13 +69,19 @@ That is `scripts/week.ts`, and it runs six steps in order:
    season, and every player's injury status on Sleeper today into
    `data/curated/sleeperStatus.csv`. Until a club files its final report,
    usually on Friday, that status decides who is out for the coming week.
-3. `aggregateTouches.ts` recounts the season's touches into
+3. `fetchEspnProjections.ts` pulls ESPN's projections for the coming
+   week and every week after it. The weekly line is ours mixed with
+   Sleeper's and ESPN's. A run that cannot reach ESPN carries on, and the
+   build goes without ESPN once its last pull is over a day old.
+4. `aggregateTouches.ts` recounts the season's touches into
    `data/curated/touches.csv`.
-4. `aggregateLeverage.ts` counts the same touches again by leverage,
+5. `aggregateLeverage.ts` counts the same touches again by leverage,
    which the board's sleeper score reads.
-5. `fetchWeather.ts` pulls the forecast for the season's outdoor games
+6. `fetchWeather.ts` pulls the forecast for the season's outdoor games
    into `data/curated/weatherWeekly.csv`.
-6. `buildSite.ts` writes the site.
+7. `buildSite.ts` writes the site.
+8. `backfillFinish.ts` adds the coming week to each player's projected
+   finish, read off the board the build just wrote.
 
 A GitHub Actions workflow runs the same thing every three hours, every
 day, and commits the result when anything changed. GitHub can start a

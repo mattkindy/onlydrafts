@@ -1,6 +1,7 @@
 // The weekly refresh, in order: pull this season's nflverse files, pull
-// Sleeper's projections and injury statuses, count this season's touches,
-// count the same work again by leverage, pull the forecast, build the site.
+// Sleeper's projections and injury statuses, pull ESPN's projections,
+// count this season's touches, count the same work again by leverage,
+// pull the forecast, build the site.
 // Run: npm run week [-- --season 2026]
 
 import { spawn } from "node:child_process";
@@ -62,6 +63,14 @@ async function main(): Promise<void> {
       what: "Sleeper's projections and injury statuses",
       script: "fetchSleeperProjections.ts",
       args: ["--seasons", String(season)],
+    },
+    {
+      // a run that cannot reach ESPN leaves its file as it was and still
+      // ends well. The build reads when each week was pulled and goes
+      // without ESPN for a coming week whose rows are over a day old.
+      what: "ESPN's projections",
+      script: "fetchEspnProjections.ts",
+      args: ["--seasons", String(season), "--coming"],
     },
     {
       what: "the touches table",

@@ -90,6 +90,42 @@ export function blendPoints(
 }
 
 /**
+ * The shares of the weekly line where ESPN has a number for the player as
+ * well: a tenth ours, and the rest split evenly between Sleeper and ESPN.
+ *
+ * ESPN's line orders players about as well as Sleeper's on its own, and
+ * the two are right about different players, so their average beats
+ * either. thirdSourceEval.ts has this mix 0.2 points of pair accuracy
+ * ahead of the 0.8 blend with each season held out in turn, ahead in 36
+ * weeks out of 47 (77%) once backs, receivers and tight ends are compared
+ * across positions, and no further off at any position. The picked shares
+ * lean further toward ESPN, 0.6 against 0.3, but three seasons cannot
+ * tell that from an even split, so the split is even. Shipped on
+ * 10 December 2026.
+ */
+export const SHIPPED_MIX = { ours: 0.1, sleeper: 0.45, espn: 0.45 } as const;
+
+/**
+ * The line the start/sit tools rank by. `sleeper` is Sleeper's number with
+ * its quarterback lean already off, and `espn` is ESPN's as it stands,
+ * which needs nothing taken off. A player ESPN has no number for keeps
+ * the two-way blend.
+ */
+export function publishedLine(
+  ours: number,
+  sleeper: number,
+  espn?: number,
+): number {
+  if (espn === undefined) {
+    return blendPoints(ours, sleeper, SHIPPED_BLEND_WEIGHT);
+  }
+
+  return SHIPPED_MIX.ours * ours +
+    SHIPPED_MIX.sleeper * sleeper +
+    SHIPPED_MIX.espn * espn;
+}
+
+/**
  * The weight with the best pair accuracy over these slates. Ties go to the
  * smaller weight, which keeps a flat curve from reading as a preference
  * for Sleeper.

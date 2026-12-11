@@ -2,11 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import { presets } from "../scoring/fantasyPoints.js";
 import {
+  ESPN_GOOD_FOR_HOURS,
+  espnFetchedToCsv,
   espnKey,
   espnPointsUnder,
   espnProjectionsToCsv,
+  espnWeekKey,
+  espnWeekUsable,
   joinEspnProjections,
+  parseEspnFetched,
   parseEspnWeekly,
+  type EspnFetch,
   type EspnPlayerRow,
 } from "./espnProjections.js";
 
@@ -59,5 +65,35 @@ describe("the file", () => {
     const read = parseEspnWeekly(espnProjectionsToCsv(rows));
 
     expect(read.get(espnKey(2025, 5, "00-0039139"))).toEqual(rows[0]);
+  });
+});
+
+describe("when a week was pulled", () => {
+  const pulled: EspnFetch = {
+    season: 2026, week: 14, fetched: "2026-12-10T19:00:00.000Z", final: false,
+  };
+  const hours = (n: number) => Date.parse(pulled.fetched) + n * 3_600_000;
+
+  it("comes back as it went out", () => {
+    const played: EspnFetch = { ...pulled, week: 13, final: true };
+    const read = parseEspnFetched(espnFetchedToCsv([pulled, played]));
+
+    expect(read.get(espnWeekKey(2026, 14))).toEqual(pulled);
+    expect(read.get(espnWeekKey(2026, 13))).toEqual(played);
+  });
+
+  it("is read for a day when the week is still to be played", () => {
+    expect(espnWeekUsable(pulled, hours(3))).toBe(true);
+    expect(espnWeekUsable(pulled, hours(ESPN_GOOD_FOR_HOURS))).toBe(true);
+    expect(espnWeekUsable(pulled, hours(ESPN_GOOD_FOR_HOURS + 1))).toBe(false);
+  });
+
+  it("never goes out of date once it is ESPN's last word on the week", () => {
+    expect(espnWeekUsable({ ...pulled, final: true }, hours(24 * 300))).toBe(true);
+  });
+
+  it("is not read for a week nobody pulled, or one with no time on it", () => {
+    expect(espnWeekUsable(undefined, hours(0))).toBe(false);
+    expect(espnWeekUsable({ ...pulled, fetched: "" }, hours(0))).toBe(false);
   });
 });

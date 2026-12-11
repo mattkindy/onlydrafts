@@ -5534,7 +5534,7 @@ workload that the published lines do not.
 
 ESPN's fantasy read API serves its projected stat line for every player
 and week, past seasons included, with no login. `fetchEspnProjections.ts`
-stores it in `data/curated/espnWeekly.csv` (17,446 player-weeks, 2024 to
+stores it in `data/curated/espnWeekly.csv` (about 17,400 player-weeks, 2024 to
 2026), and `thirdSourceEval.ts` scores it on the blend rows at half a
 point per catch. ESPN has a line for all but 3 of the 7,722 rows.
 
@@ -5586,6 +5586,46 @@ pairs right 64.6% of the time against 65.2% for the 0.8 line on the same
 
 The candidate is 0.1 ours, 0.45 Sleeper, 0.45 ESPN, or near it. ESPN's
 line is a full stat line, so it can be scored at a league's own settings.
+
+The last section of `thirdSourceEval.ts` scores that mix the way the
+build would run it: Sleeper's quarterbacks with their lean taken off,
+ESPN's number as it stands, and the 0.8 line for a player ESPN has no
+number for. Each cell is the mix, then the 0.8 line.
+
+```
+season   pairs at a position   backs, receivers and tight ends together   average miss
+2024           65.3% / 65.0%                              66.3% / 65.9%    5.17 / 5.18
+2025           65.1% / 64.9%                              66.5% / 66.3%    5.25 / 5.26
+2026           65.1% / 65.0%                              66.5% / 66.1%    5.23 / 5.25
+all            65.2% / 65.0%                              66.4% / 66.1%    5.21 / 5.23
+
+line less points scored, all seasons    QB      RB      WR      TE
+the mix                               -0.1    +0.2    +0.2    -0.1
+the 0.8 line                          -0.3    -0.1    +0.1     0.0
+```
+
+- A flex spot is a choice across positions, so the middle column is the
+  one a lineup feels. There the mix is ahead by 0.32 points of pair
+  accuracy per week (standard error 0.08), in 36 weeks out of 47 (77%).
+- No position's line moves by more than three tenths of a point, so
+  ESPN's number needs nothing taken off it.
+
+**Shipped on 10 December 2026.** The slate's `average` and the board's
+weeks ahead are now 0.1 ours, 0.45 Sleeper and 0.45 ESPN where ESPN has a
+number, and the 0.8 blend where it has none (`publishedLine` in
+`src/features/sleeperBlend.ts`). Each slate row carries `espn`, and the
+this-week table on the site shows it beside ours and Sleeper's.
+
+- The weekly refresh pulls ESPN before every build. If ESPN does not
+  answer, the build uses a pull up to 24 hours old and after that goes
+  back to the 0.8 blend for the week, and says so in its log.
+- The bench could only score ESPN's last word before kickoff. Its numbers
+  for weeks further out get the same shares on the board without a test,
+  because neither site keeps what it said earlier. On 10 December its
+  lines for weeks 15 to 18 sat as close to Sleeper's as its lines for
+  played weeks do (correlation 0.92 to 0.93 against 0.93 to 0.96).
+- `start.ts` and `aggregateLiveLines.ts` still read ours and Sleeper's
+  alone.
 
 ## The scan of the miss
 
