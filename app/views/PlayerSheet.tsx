@@ -26,9 +26,11 @@ import {
   type ThisWeek, type WeekAhead, type WeekRow,
 } from "../lib/outlook.ts";
 import { layoutPlayer, sharePlayer } from "../lib/sharePlayer.ts";
+import { matchupLines } from "../lib/teamRatings.ts";
 import { useDrawnFrame } from "./drawnFrame.ts";
 import { ShareButton } from "./ShareButton.tsx";
 import { useSheet } from "./useSheet.ts";
+import { useTeamRatings } from "./useTeamRatings.ts";
 
 export type { ThisWeek } from "../lib/outlook.ts";
 
@@ -127,6 +129,46 @@ function KeyTiles(
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * This week's matchup in a few places out of the league: how the defence
+ * he meets has played against his position, and how his own offence has
+ * played. It is there to describe the week. His projection does not read
+ * it, and the note under it says so.
+ */
+function Matchup({ season, position, team, opponent }: {
+  season: number | undefined;
+  position: string;
+  team: string | undefined;
+  opponent: string | undefined;
+}) {
+  const lines = matchupLines(useTeamRatings(season), position, team, opponent);
+
+  if (lines.length === 0) {
+    return null;
+  }
+
+  return (
+    <>
+      <h2>this week's matchup</h2>
+      <table class="line mup">
+        <tbody>
+          {lines.map((line) => (
+            <tr key={line.what}>
+              <th>{line.what}</th>
+              <td>{line.says}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="hint">
+        Places are from this season's plays with each opponent taken into
+        account. They describe the matchup and are not added to the
+        projection, which already allows for the opponent.
+      </p>
+    </>
   );
 }
 
@@ -1123,6 +1165,13 @@ export function PlayerSheet(props: Props) {
               {now
                 ? <WeekShape row={now} position={p.position} />
                 : <p class="hint">No game in week {props.thisWeek?.week}: his bye.</p>}
+              {now && now.got === null && (
+                <Matchup
+                  season={props.season} position={p.position}
+                  team={props.thisWeek?.row?.team || p.team || undefined}
+                  opponent={props.thisWeek?.row?.opponent}
+                />
+              )}
               <RecentForm rows={played} position={p.position} />
             </>
           )}

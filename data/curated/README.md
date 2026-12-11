@@ -52,6 +52,15 @@ The build reads a week's rows only if they are final or were pulled
 within the last 24 hours. A run that cannot reach ESPN leaves both files
 alone, and the build then goes on ours and Sleeper's for that week.
 
+`teamValueFinals.csv` is how every club's offence and defence stood at
+the end of each finished season from 2021, in expected points added per
+play over the league average, with the plays behind each number. The
+team ratings on the site start a season from last season's row, so the
+weekly refresh needs only the current season's plays.
+`scripts/aggregateTeamValue.ts` writes it from the play files of every
+season from 2021. Run it once per year, after the Super Bowl. Without a
+row for last season, every club starts the new season at the average.
+
 `sleeperStatus.csv` is every player's injury status on Sleeper at the
 time of the last refresh, for players on a club who have one. The same
 script writes it, and every row is for the one week the site was being

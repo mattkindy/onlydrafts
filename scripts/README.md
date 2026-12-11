@@ -5769,8 +5769,22 @@ No. Put into our own ridge beside or in place of `oppIndex`, it moves the
   rating that wrongly includes the game being scored, the same corrections
   gain 0.11 to 0.26. The clean ratings gain nothing.
 
-The rating is a better description of a team and may earn a place on the
-site as that. It is not a way to a better weekly line.
+The rating is a better description of a team, and it is not a way to a
+better weekly line. So the site shows it and no projection reads it.
+
+- A player's card, for a game still to be played, says where the defence
+  he meets stands against his kind of player and where his own offence
+  stands at passing or running, each as a place out of 32.
+- Under the week's rankings, a folded table has every defence's place
+  against quarterbacks, backs, receivers and tight ends.
+- Both say that the projection already takes the opponent into account.
+
+`buildTeamRatings.ts` writes `docs/data/teams-<season>.json` at the end of
+each refresh, from this season's plays before the coming week. The season
+starts from last season's final ratings in
+`data/curated/teamValueFinals.csv`, which `aggregateTeamValue.ts` writes
+once per year. Ratings chained through that file match a fit over all six
+seasons of plays to within rounding (largest gap 0.0005 points per play).
 
 ## Other sources, and what each would take
 

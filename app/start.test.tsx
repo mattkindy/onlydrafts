@@ -179,10 +179,10 @@ describe("who to start", () => {
     const row = rowFor("Ja'Marr Chase");
 
     expect(row.querySelector(".badge")!.textContent).toBe("out");
-    // ours, Sleeper's, ESPN's and the blend; this slate has no ESPN number
+    // the blend, ours, Sleeper's and ESPN's; this slate has no ESPN number
     expect(Array.from(row.querySelectorAll("td.n"))
       .map((td) => td.textContent!.trim().slice(0, 3)))
-      .toEqual(["0.0", "0.0", "-", "0.0"]);
+      .toEqual(["0.0", "0.0", "0.0", "-"]);
     expect(names()[names().length - 1]).toBe("Ja'Marr Chase");
   });
 

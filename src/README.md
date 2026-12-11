@@ -242,6 +242,7 @@ when you want to measure it again.
 | A card's spread outside the walk's cast being the pooled band | `scripts/buildSite.ts` | `scripts/bandSourceEval.ts` |
 | The weekly ridge fitted on past seasons alone, and adding its features up | `features/fitWeeklyByPosition.ts` | `scripts/inSeasonRowsEval.ts`, `scripts/weeklyInteractionEval.ts` |
 | `SHIPPED_TERMS` and `AHEAD_LAMBDA`, which terms the seasons ahead read and how hard they are pulled in | `model/seasonsAhead.ts` | `scripts/seasonsAheadEval.ts --ablate` |
+| `VALUE_DEFAULTS`, and the team ratings being shown on the site without any projection reading them | `features/valueOverAverage.ts` | `scripts/valueOverAverageEval.ts` |
 
 ## What the board says a player does in a game
 

@@ -1262,7 +1262,9 @@ the weekly line does not know":
   five seasons scored (0.166 against 0.101 in 2026). As a correction to
   the weekly line it loses six hundredths of a point of pair accuracy, and
   in our ridge it moves nothing. What a defence is worth is already in the
-  published lines and the implied total.
+  published lines and the implied total. The site shows the ratings as a
+  description of each matchup (scripts/buildTeamRatings.ts), and no
+  projection reads them.
 
 ### Inside two points nobody knows anything
 

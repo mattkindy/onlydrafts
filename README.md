@@ -82,6 +82,9 @@ That is `scripts/week.ts`, and it runs these steps in order:
 7. `buildSite.ts` writes the site.
 8. `backfillFinish.ts` adds the coming week to each player's projected
    finish, read off the board the build just wrote.
+9. `buildTeamRatings.ts` rates every club's offence and defence going
+   into the coming week. The page shows them beside a player's matchup.
+   No projection reads them.
 
 A GitHub Actions workflow runs the same thing every three hours, every
 day, and commits the result when anything changed. GitHub can start a

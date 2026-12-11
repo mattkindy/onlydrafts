@@ -7,6 +7,7 @@
  */
 
 import type { FinishFile } from "./finishOverTime.ts";
+import type { TeamRatingsFile } from "./teamRatings.ts";
 import type { Player, Sleeper } from "./scoring.ts";
 
 export interface Meta {
@@ -131,6 +132,27 @@ export function loadFinish(season: number): Promise<FinishFile | null> {
       .then((r) => (r.ok ? r.json() as Promise<FinishFile> : null))
       .catch(() => null);
     finishes.set(season, got);
+  }
+
+  return got;
+}
+
+const teamRatings = new Map<number, Promise<TeamRatingsFile | null>>();
+
+/**
+ * How each club's offence and defence have played, read once a season
+ * and only when something asks for it. A season with no file, or one
+ * that is not shaped like the file, says nothing rather than failing.
+ */
+export function loadTeamRatings(season: number): Promise<TeamRatingsFile | null> {
+  let got = teamRatings.get(season);
+
+  if (!got) {
+    got = fetch(`data/teams-${season}.json${fresh()}`)
+      .then((r) => (r.ok ? r.json() as Promise<TeamRatingsFile> : null))
+      .then((file) => (file && typeof file.teams === "object" && file.teams ? file : null))
+      .catch(() => null);
+    teamRatings.set(season, got);
   }
 
   return got;

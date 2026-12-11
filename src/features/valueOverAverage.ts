@@ -30,7 +30,8 @@
  * the soft matchup, and the best defences are the most negative, as in DVOA.
  *
  * Nothing here reads a file. scripts/valueOverAverageEval.ts reads the play
- * files and benches the ratings.
+ * files and benches the ratings, and scripts/buildTeamRatings.ts writes the
+ * ones the site shows.
  */
 
 export type PlayKind = "pass" | "run";
@@ -157,7 +158,7 @@ const zeroMeasures = (): Record<Facet, Measure> => ({
 
 const zeroCounts = (): Record<Facet, number> => ({ pass: 0, run: 0, WR: 0, TE: 0, RB: 0 });
 
-const emptyValue = (): TeamValue => ({
+export const emptyValue = (): TeamValue => ({
   offence: zeroMeasures(),
   defence: zeroMeasures(),
   offencePlays: zeroCounts(),
@@ -344,10 +345,16 @@ function centred(values: Measure[]): Measure[] {
 /**
  * The ratings for every season the plays cover. The plays are summed once
  * here, and each season and week asked for is fitted once and kept.
+ *
+ * A season's starting point is the final rating of the season before it.
+ * Where the plays do not go back that far, `finals` can hand over a final
+ * rating worked out earlier and kept, so one season's plays are enough to
+ * rate it. The plays win where both are there.
  */
 export function valueOverAverage(
   plays: Iterable<ValuePlay>,
   settings: ValueSettings = VALUE_DEFAULTS,
+  finals?: (season: number) => Map<string, TeamValue> | undefined,
 ): ValueOverAverage {
   if (!(settings.priorGames > 0)) {
     throw new Error("priorGames must be above zero, or the offence and defence effects cannot be told apart");
@@ -368,7 +375,9 @@ export function valueOverAverage(
     }
 
     // last season's final rating, which itself read only that season and the ones before it
-    const last = bySeason.has(season - 1) ? before(season - 1, Infinity) : new Map<string, TeamValue>();
+    const last = bySeason.has(season - 1)
+      ? before(season - 1, Infinity)
+      : finals?.(season - 1) ?? new Map<string, TeamValue>();
     const cells = earlier(season, week);
     const teams = [...new Set([...last.keys(), ...cells.flatMap((c) => [c.offence, c.defence])])].sort();
     const ratings = new Map(teams.map((team) => [team, emptyValue()]));

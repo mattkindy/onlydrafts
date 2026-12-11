@@ -10,6 +10,7 @@
  * gap is not read as if it settled anything.
  */
 
+import { Fragment } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import {
@@ -18,10 +19,12 @@ import {
 } from "../lib/slate.ts";
 import type { Listed } from "../lib/availability.ts";
 import { normalizeName } from "../lib/store.ts";
+import { DEFENCE_COLUMNS, defenceTable, placeTone } from "../lib/teamRatings.ts";
 import { searchMatches } from "../lib/teamNames.ts";
 import { injuryBadge } from "./Draft.tsx";
 import { WeatherMark } from "./WeatherMark.tsx";
 import { Reading } from "./Reading.tsx";
+import { useTeamRatings } from "./useTeamRatings.ts";
 
 const POSITIONS = ["ALL", "QB", "RB", "WR", "TE"];
 
@@ -119,35 +122,101 @@ function Compare({ pair }: { pair: [SlateRow, SlateRow] }) {
           ? `${call.start.name} ahead by ${call.gap.toFixed(1)} points`
           : `${call.gap.toFixed(1)} points apart`}
       </div>
-      <table class="line">
+      {/* each name on a line of its own above his numbers, since seven
+          columns beside a name wrapped it to three lines on a phone */}
+      <table class="line cmp">
         <thead>
           <tr>
-            <th />
             <th>opp</th>
+            <th>blend</th>
             <th>ours</th>
             <th>sleeper</th>
             <th>espn</th>
-            <th>blend</th>
             <th>floor</th>
             <th>ceiling</th>
           </tr>
         </thead>
         <tbody>
           {pair.map((row) => (
-            <tr key={row.playerId}>
-              <th>{row.name}</th>
-              <td>{row.home ? "" : "@"}{row.opponent}</td>
-              <td>{row.ours.toFixed(1)}</td>
-              <td>{row.sleeper === null ? "-" : row.sleeper.toFixed(1)}</td>
-              <td>{row.espn === undefined ? "-" : row.espn.toFixed(1)}</td>
-              <td><b>{row.blend.toFixed(1)}</b></td>
-              <td>{row.floor.toFixed(1)}</td>
-              <td>{row.ceiling.toFixed(1)}</td>
-            </tr>
+            <Fragment key={row.playerId}>
+              <tr class="cname">
+                <th colSpan={7} scope="rowgroup">{row.name}</th>
+              </tr>
+              <tr>
+                <td>{row.home ? "" : "@"}{row.opponent}</td>
+                <td><b>{row.blend.toFixed(1)}</b></td>
+                <td>{row.ours.toFixed(1)}</td>
+                <td>{row.sleeper === null ? "-" : row.sleeper.toFixed(1)}</td>
+                <td>{row.espn === undefined ? "-" : row.espn.toFixed(1)}</td>
+                <td>{row.floor.toFixed(1)}</td>
+                <td>{row.ceiling.toFixed(1)}</td>
+              </tr>
+            </Fragment>
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+/**
+ * Every defence's place against each position, folded away under the
+ * week's ranks for a reader weighing a matchup. It follows the position
+ * the table above is filtered to, toughest first. The numbers carry the
+ * places and the tint only picks out the two ends.
+ */
+function Defences({ season, sortBy }: { season: number; sortBy: string }) {
+  const file = useTeamRatings(season);
+
+  if (!file) {
+    return null;
+  }
+
+  const rows = defenceTable(file, sortBy);
+
+  return (
+    <details class="dfold">
+      <summary>how each defence has played</summary>
+      <p class="hint">
+        Each defence's place against a position going into week {file.week},
+        out of {rows.length}. 1 is the toughest. Against quarterbacks it is
+        every pass play and against backs it is the run. Places allow for the
+        offences each defence has faced. They describe a matchup and are not
+        added to the projections, which already allow for the opponent.
+      </p>
+      <p class="pkey">
+        <span><i class="kseg k-tough" />toughest quarter</span>
+        <span><i class="kseg k-soft" />softest quarter</span>
+      </p>
+      <div class="scroll">
+        <table class="dvs">
+          <thead>
+            <tr>
+              <th>defence</th>
+              {DEFENCE_COLUMNS.map((column) => (
+                <th class="n" key={column.position}>vs {column.position}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.team}>
+                <th>{row.team}</th>
+                {DEFENCE_COLUMNS.map((column) => {
+                  const rank = row.places[column.position]!;
+
+                  return (
+                    <td class={("n " + placeTone(rank, rows.length)).trim()} key={column.position}>
+                      {rank}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }
 
@@ -260,10 +329,12 @@ export function WeekRanks({ slate, rows: priced, roster, listed }: Props) {
                   <th>player</th>
                   <th>team</th>
                   <th>opp</th>
+                  {/* the number the table is sorted by comes first, since
+                      a phone shows one number before the table scrolls */}
+                  <th class="n">blend</th>
                   <th class="n">ours</th>
                   <th class="n">sleeper</th>
                   <th class="n">espn</th>
-                  <th class="n">blend</th>
                   <th>floor to ceiling</th>
                   <th />
                 </tr>
@@ -293,6 +364,7 @@ export function WeekRanks({ slate, rows: priced, roster, listed }: Props) {
                       </td>
                       <td>{row.team}</td>
                       <td>{row.home ? "" : "@"}{row.opponent}</td>
+                      <td class="n"><b>{row.blend.toFixed(1)}</b></td>
                       <td class="n">{row.ours.toFixed(1)}</td>
                       <td class="n">
                         {row.sleeper === null ? "-" : row.sleeper.toFixed(1)}
@@ -306,7 +378,6 @@ export function WeekRanks({ slate, rows: priced, roster, listed }: Props) {
                       <td class="n">
                         {row.espn === undefined ? "-" : row.espn.toFixed(1)}
                       </td>
-                      <td class="n"><b>{row.blend.toFixed(1)}</b></td>
                       <td><Spread row={row} max={max} /></td>
                       <td class="mark">{chosen ? "•" : ""}</td>
                     </tr>
@@ -319,6 +390,8 @@ export function WeekRanks({ slate, rows: priced, roster, listed }: Props) {
           {rows.length === 0 && (
             <div class="empty">Nobody here matches that.</div>
           )}
+
+          <Defences season={slate.season} sortBy={posFilter} />
         </>
       )}
     </>

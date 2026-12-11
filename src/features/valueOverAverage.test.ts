@@ -156,6 +156,30 @@ describe("valueOverAverage", () => {
     expect(passOffence(blank, "A")).toBe(0);
   });
 
+  it("starts from a final rating handed to it where last season's plays are not there", () => {
+    const settings: ValueSettings = { priorGames: 4, carry: 0.5, garbageWeight: 1 };
+    const both = valueOverAverage([...scheduled(2021), ...noisySeason(2022, 6, 7)], settings);
+    const final = both.final(2021);
+    const alone = valueOverAverage(noisySeason(2022, 6, 7), settings, (season) =>
+      (season === 2021 ? final : undefined));
+
+    for (const week of [1, 4, 7]) {
+      for (const team of Object.keys(OFFENCE)) {
+        expect(passOffence(alone.before(2022, week), team))
+          .toBeCloseTo(passOffence(both.before(2022, week), team), 10);
+        expect(passDefence(alone.before(2022, week), team))
+          .toBeCloseTo(passDefence(both.before(2022, week), team), 10);
+      }
+    }
+
+    // and it is the plays that are read where both are there
+    const misled = valueOverAverage([...scheduled(2021), ...noisySeason(2022, 6, 7)], settings, () =>
+      new Map());
+
+    expect(passOffence(misled.before(2022, 1), "A"))
+      .toBeCloseTo(passOffence(both.before(2022, 1), "A"), 10);
+  });
+
   it("lets this season's games outweigh the starting point as they arrive", () => {
     // A was the best offence last season and is the worst in this one
     const turned = { ...OFFENCE, A: -0.4 };

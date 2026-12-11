@@ -1,7 +1,8 @@
 // The weekly refresh, in order: pull this season's nflverse files, pull
 // Sleeper's projections and injury statuses, pull ESPN's projections,
 // count this season's touches, count the same work again by leverage,
-// pull the forecast, build the site.
+// pull the forecast, build the site, then add each player's projected
+// finish and the team ratings to it.
 // Run: npm run week [-- --season 2026]
 
 import { spawn } from "node:child_process";
@@ -98,6 +99,14 @@ async function main(): Promise<void> {
       what: "each player's projected finish",
       script: "backfillFinish.ts",
       args: ["--season", String(season), "--coming"],
+    },
+    {
+      // how each club's offence and defence have played, which the page
+      // shows beside a matchup and no projection reads; it warns rather
+      // than fails
+      what: "the team ratings",
+      script: "buildTeamRatings.ts",
+      args: ["--season", String(season)],
     },
   ];
 

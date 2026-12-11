@@ -2182,7 +2182,10 @@
     .chips, .seg { flex: 1 1 100%; min-width: 0; }
     .cards, .cards.wide { grid-template-columns: minmax(0, 1fr); }
 
-    table.ranks { min-width: 32rem; }
+    table.ranks { min-width: 36rem; }
+    /* tighter sides on a phone, so the number the table is sorted by is
+       whole on screen before the table scrolls */
+    table.ranks td, table.ranks th { padding-left: var(--s1); padding-right: var(--s1); }
     table.ranks td:first-child, table.ranks th:first-child {
       position: sticky; left: 0; background: var(--bg); }
     table.ranks th:first-child { z-index: 2; }
@@ -2467,3 +2470,31 @@
 @media (min-width: 1000px) {
   .tresult .twhatif { grid-column: 1 / -1; margin-top: var(--s3); }
 }
+
+/* two players compared: each name on its own line, his numbers under it */
+table.line.cmp { margin-top: var(--s2); }
+table.line.cmp .cname th { text-align: left; padding-top: var(--s2); font-size: var(--t2);
+  font-weight: 600; color: var(--ink); }
+table.line.cmp td:first-child, table.line.cmp thead th:first-child { text-align: left; }
+
+/* a player's matchup on his card: what is ranked on the left, its place on the right */
+table.line.mup th { text-align: left; font-weight: 500; color: var(--muted); }
+table.line.mup td { white-space: nowrap; font-weight: 600; }
+
+/* every defence's place against each position, folded away under the week's ranks */
+.dfold { margin-top: var(--s4); }
+.dfold > summary { cursor: pointer; width: max-content; max-width: 100%; min-height: var(--tap);
+  display: flex; align-items: center; font-size: var(--t2); font-weight: 600; color: var(--muted); }
+.dfold > summary:hover { color: var(--ink); }
+.dfold .hint { max-width: 62ch; margin: 0 0 var(--s2); }
+table.dvs { border-collapse: separate; border-spacing: 2px; font-size: var(--t2);
+  font-variant-numeric: tabular-nums; margin-top: var(--s2); }
+table.dvs th, table.dvs td { padding: var(--s1) var(--s3); text-align: right; border-radius: 4px; }
+table.dvs thead th { font-size: var(--t1); font-weight: 600; color: var(--faint); white-space: nowrap; }
+table.dvs th:first-child { text-align: left; }
+table.dvs tbody th { font-weight: 600; color: var(--ink); }
+table.dvs td { color: var(--ink); min-width: 3.2rem; }
+table.dvs td.tough { background: color-mix(in srgb, var(--mark) 22%, transparent); }
+table.dvs td.soft { background: color-mix(in srgb, var(--go) 22%, transparent); }
+.pkey .kseg.k-tough { background: color-mix(in srgb, var(--mark) 45%, transparent); }
+.pkey .kseg.k-soft { background: color-mix(in srgb, var(--go) 45%, transparent); }
