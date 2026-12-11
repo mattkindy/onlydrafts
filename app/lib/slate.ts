@@ -117,6 +117,21 @@ export interface WeatherNote {
   snow: boolean;
 }
 
+/**
+ * The shares behind each row's blend, as the build wrote them. A slate
+ * from before 11 December 2026 has none.
+ */
+export interface SlateMix {
+  /** the three shares where ESPN has a number for him */
+  ours: number;
+  sleeper: number;
+  espn: number;
+  /** Sleeper's share where ESPN has none, the rest being ours */
+  sleeperAlone: number;
+  /** points taken off Sleeper's quarterback number before it is mixed */
+  qbOff: number;
+}
+
 export interface Slate {
   season: number;
   week: number;
@@ -125,6 +140,8 @@ export interface Slate {
   preseason: boolean;
   /** what a catch paid when the rows were scored */
   perCatch: number;
+  /** how the blend was mixed, where the build said */
+  mix?: SlateMix;
   rows: SlateRow[];
   /** laid out from the board for a week nobody has built, rather than read from a file */
   ahead?: boolean;
@@ -216,8 +233,23 @@ interface FileSlate {
   generated?: string;
   preseason?: boolean;
   perCatch?: number;
+  mix?: Partial<SlateMix>;
   rows?: FileRow[];
   players?: FileRow[];
+}
+
+/** the build's word on the mix, or nothing where any share is missing */
+function readMix(said: Partial<SlateMix> | undefined): SlateMix | undefined {
+  const { ours, sleeper, espn, sleeperAlone, qbOff } = said ?? {};
+  const all = [ours, sleeper, espn, sleeperAlone, qbOff];
+
+  if (!all.every((n) => typeof n === "number" && Number.isFinite(n))) {
+    return undefined;
+  }
+
+  return {
+    ours: ours!, sleeper: sleeper!, espn: espn!, sleeperAlone: sleeperAlone!, qbOff: qbOff!,
+  };
 }
 
 function readRow(row: FileRow): SlateRow {
@@ -259,6 +291,7 @@ export function readSlate(said: FileSlate): Slate {
     generated: said.generated ?? "",
     preseason: said.preseason ?? false,
     perCatch: said.perCatch ?? BUILT_PER_CATCH,
+    ...(readMix(said.mix) ? { mix: readMix(said.mix)! } : {}),
     rows: (said.rows ?? said.players ?? []).map(readRow),
   };
 }

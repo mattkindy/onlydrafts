@@ -3,7 +3,7 @@ import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Player } from "../lib/scoring.ts";
-import { readSlate } from "../lib/slate.ts";
+import { readSlate, type SlateMix } from "../lib/slate.ts";
 import type { ClubRating, TeamRatingsFile } from "../lib/teamRatings.ts";
 import { PlayerSheet } from "./PlayerSheet.tsx";
 import { WeekRanks } from "./WeekRanks.tsx";
@@ -27,10 +27,11 @@ const ratings = (): TeamRatingsFile => ({
   },
 });
 
-const slate = () => readSlate({
+const slate = (mix?: SlateMix) => readSlate({
   season,
   week: 14,
   perCatch: 0.5,
+  ...(mix ? { mix } : {}),
   players: [{
     name: "Ace", position: "WR", team: "DET", opponent: "@ NE",
     ours: 14, sleeper: 15, espn: 16, average: 15.3, floor: 6, ceiling: 26, q1: 10, q3: 20,
@@ -95,11 +96,11 @@ async function cardOf(file: TeamRatingsFile | null) {
   return at;
 }
 
-async function ranksOf(file: TeamRatingsFile | null) {
+async function ranksOf(file: TeamRatingsFile | null, mix?: SlateMix) {
   serving(file);
 
   const at = document.createElement("div");
-  const week = slate();
+  const week = slate(mix);
 
   render(
     <WeekRanks
@@ -148,9 +149,13 @@ describe("the team ratings on the page", () => {
     expect(at.textContent).not.toContain("this week's matchup");
   });
 
-  it("lists every defence under the week's ranks, folded away", async () => {
+  it("lists every defence over the week's ranks, folded away", async () => {
     const at = await ranksOf(ratings());
     const fold = at.querySelector<HTMLDetailsElement>("details.dfold")!;
+
+    // the table has every player of the week in it, so a fold after it is never found
+    expect(fold.compareDocumentPosition(at.querySelector("table.ranks")!) &
+      Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     expect(fold.open).toBe(false);
     expect(Array.from(fold.querySelectorAll("thead th")).map((th) => th.textContent))
@@ -182,6 +187,28 @@ describe("the team ratings on the page", () => {
 
     expect(at.querySelector("details.dfold")).toBe(null);
     expect(at.querySelector("table.ranks")).not.toBe(null);
+  });
+
+  it("says over the table how the blend is made, where the week's file says", async () => {
+    const at = await ranksOf(null, {
+      ours: 0.1, sleeper: 0.45, espn: 0.45, sleeperAlone: 0.8, qbOff: 0.96,
+    });
+    const folds = Array.from(at.querySelectorAll("details.dfold"));
+
+    expect(folds.map((f) => f.querySelector("summary")!.textContent))
+      .toEqual(["how the blend is made"]);
+    expect(folds[0]!.querySelector(".hint")!.textContent).toBe(
+      "The blend is 10% our number, 45% Sleeper's and 45% ESPN's. " +
+        "Where ESPN has no number it is 20% ours and 80% Sleeper's. " +
+        "Sleeper's quarterback numbers have run high this season, so 1.0 points come off " +
+        "each one before it is mixed. That is why a quarterback's blend can sit below all " +
+        "three numbers beside it.");
+  });
+
+  it("leaves that out for a week whose file does not say", async () => {
+    const at = await ranksOf(null);
+
+    expect(at.textContent).not.toContain("how the blend is made");
   });
 
   it("shows ESPN's number beside ours and Sleeper's, and a dash where it has none", async () => {

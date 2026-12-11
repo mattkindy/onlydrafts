@@ -5626,6 +5626,12 @@ this-week table on the site shows it beside ours and Sleeper's.
   played weeks do (correlation 0.92 to 0.93 against 0.93 to 0.96).
 - `start.ts` and `aggregateLiveLines.ts` still read ours and Sleeper's
   alone.
+- Each slate file says how its rows were mixed (`mix`: the three shares,
+  Sleeper's share where ESPN has no number, and the points taken off
+  Sleeper's quarterbacks that week). The rankings table has a fold over
+  it that puts this in words, because a quarterback's blend can sit below
+  all three numbers shown beside it. In week 14 of 2026 that step was
+  0.96 points, and Brock Purdy's 19.9, 19.7 and 20.0 made 19.4.
 
 ## The scan of the miss
 
@@ -5775,7 +5781,7 @@ better weekly line. So the site shows it and no projection reads it.
 - A player's card, for a game still to be played, says where the defence
   he meets stands against his kind of player and where his own offence
   stands at passing or running, each as a place out of 32.
-- Under the week's rankings, a folded table has every defence's place
+- Over the week's rankings, a folded table has every defence's place
   against quarterbacks, backs, receivers and tight ends.
 - Both say that the projection already takes the opponent into account.
 

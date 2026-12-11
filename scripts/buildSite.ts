@@ -35,8 +35,10 @@ import {
 } from "../src/features/fitWeeklyByPosition.js";
 import {
   debiasedSleeper,
+  mixSaid,
   publishedLine,
   sleeperQbBias,
+  type MixSaid,
 } from "../src/features/sleeperBlend.js";
 import {
   espnKey,
@@ -234,6 +236,8 @@ interface Slate {
   preseason: boolean;
   /** what a catch paid when the rows were scored */
   perCatch: number;
+  /** the shares behind each row's average, for the page to say */
+  mix: MixSaid;
   players: SlateRowShape[];
 }
 
@@ -1075,6 +1079,7 @@ async function main(): Promise<void> {
       join(DOCS, "data", `slate-${season}-${week}.json`),
       {
         season, week, preseason: false, perCatch: scoring().receptions,
+        mix: mixSaid(qbBiasBefore(week)),
         players: rows,
       },
     );
@@ -1441,6 +1446,7 @@ async function main(): Promise<void> {
       join(DOCS, "data", `slate-${season}-${week}.json`),
       {
         season, week, preseason: true, perCatch: scoring().receptions,
+        mix: mixSaid(qbBiasBefore(week)),
         players: rows,
       },
     );

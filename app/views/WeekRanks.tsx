@@ -18,6 +18,7 @@ import {
   STARTER_OUT_AT, type Slate, type SlateRow,
 } from "../lib/slate.ts";
 import type { Listed } from "../lib/availability.ts";
+import { mixSays } from "../lib/mixNote.ts";
 import { normalizeName } from "../lib/store.ts";
 import { DEFENCE_COLUMNS, defenceTable, placeTone } from "../lib/teamRatings.ts";
 import { searchMatches } from "../lib/teamNames.ts";
@@ -220,6 +221,22 @@ function Defences({ season, sortBy }: { season: number; sortBy: string }) {
   );
 }
 
+/** how the blend column is made, for a reader adding up the numbers beside it */
+function BlendNote({ slate }: { slate: Slate }) {
+  const says = mixSays(slate.mix);
+
+  if (says.length === 0) {
+    return null;
+  }
+
+  return (
+    <details class="dfold">
+      <summary>how the blend is made</summary>
+      <p class="hint">{says.join(" ")}</p>
+    </details>
+  );
+}
+
 export function WeekRanks({ slate, rows: priced, roster, listed }: Props) {
   const [posFilter, setPosFilter] = useState("ALL");
   const [query, setQuery] = useState("");
@@ -322,6 +339,12 @@ export function WeekRanks({ slate, rows: priced, roster, listed }: Props) {
             <span>tap two to compare</span>
           </p>
 
+          {/* over the table, since the table runs to every player in the week */}
+          <div class="folds">
+            <BlendNote slate={slate} />
+            <Defences season={slate.season} sortBy={posFilter} />
+          </div>
+
           <div class="scroll">
             <table class="ranks">
               <thead>
@@ -390,8 +413,6 @@ export function WeekRanks({ slate, rows: priced, roster, listed }: Props) {
           {rows.length === 0 && (
             <div class="empty">Nobody here matches that.</div>
           )}
-
-          <Defences season={slate.season} sortBy={posFilter} />
         </>
       )}
     </>

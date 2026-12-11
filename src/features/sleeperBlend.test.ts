@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  blendPoints, debiasedSleeper, fitBlendWeight, publishedLine, SHIPPED_BLEND_WEIGHT,
+  blendPoints, debiasedSleeper, fitBlendWeight, mixSaid, publishedLine, SHIPPED_BLEND_WEIGHT,
   SHIPPED_MIX, SLEEPER_QB_PRIOR, SLEEPER_QB_PRIOR_WEEKS, sleeperQbBias, type BlendEntry,
 } from "./sleeperBlend.js";
 
@@ -82,5 +82,17 @@ describe("publishedLine", () => {
 
   it("has shares that add to one", () => {
     expect(SHIPPED_MIX.ours + SHIPPED_MIX.sleeper + SHIPPED_MIX.espn).toBeCloseTo(1, 9);
+  });
+});
+
+describe("mixSaid", () => {
+  it("writes down the shares publishedLine uses, and what comes off a quarterback", () => {
+    expect(mixSaid(0.9641)).toEqual({
+      ours: SHIPPED_MIX.ours,
+      sleeper: SHIPPED_MIX.sleeper,
+      espn: SHIPPED_MIX.espn,
+      sleeperAlone: SHIPPED_BLEND_WEIGHT,
+      qbOff: 0.96,
+    });
   });
 });

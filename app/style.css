@@ -2482,7 +2482,8 @@ table.line.mup th { text-align: left; font-weight: 500; color: var(--muted); }
 table.line.mup td { white-space: nowrap; font-weight: 600; }
 
 /* every defence's place against each position, folded away under the week's ranks */
-.dfold { margin-top: var(--s4); }
+.folds { margin: 0 0 var(--s2); }
+.dfold { margin: 0; }
 .dfold > summary { cursor: pointer; width: max-content; max-width: 100%; min-height: var(--tap);
   display: flex; align-items: center; font-size: var(--t2); font-weight: 600; color: var(--muted); }
 .dfold > summary:hover { color: var(--ink); }

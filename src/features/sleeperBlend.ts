@@ -126,6 +126,31 @@ export function publishedLine(
 }
 
 /**
+ * How a week's line was mixed, written beside the week's rows so a page
+ * can say it. A quarterback's line can sit under all three numbers shown
+ * for him, since Sleeper's has points taken off before it is mixed, and a
+ * reader has no way to work that out from the table.
+ */
+export interface MixSaid {
+  /** the three shares where ESPN has a number for him */
+  ours: number;
+  sleeper: number;
+  espn: number;
+  /** Sleeper's share where ESPN has none, the rest being ours */
+  sleeperAlone: number;
+  /** points taken off Sleeper's quarterback number before it is mixed */
+  qbOff: number;
+}
+
+export function mixSaid(qbBias: number): MixSaid {
+  return {
+    ...SHIPPED_MIX,
+    sleeperAlone: SHIPPED_BLEND_WEIGHT,
+    qbOff: Number(qbBias.toFixed(2)),
+  };
+}
+
+/**
  * The weight with the best pair accuracy over these slates. Ties go to the
  * smaller weight, which keeps a flat curve from reading as a preference
  * for Sleeper.
