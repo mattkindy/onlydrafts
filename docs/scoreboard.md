@@ -1235,7 +1235,7 @@ at 65.5%. Nothing shipped. The write-up is in scripts/README.md under
 
 ### What the line does not know, December 2026
 
-Three benches, written up in scripts/README.md under "Looking for what
+These benches are written up in scripts/README.md under "Looking for what
 the weekly line does not know":
 
 - scripts/lineCeiling.ts: the 0.8 line orders pairs right 64.9% of the
@@ -1265,6 +1265,16 @@ the weekly line does not know":
   published lines and the implied total. The site shows the ratings as a
   description of each matchup (scripts/buildTeamRatings.ts), and no
   projection reads them.
+- scripts/workloadEval.ts: can this week's workload be projected better
+  than the published lines do? Barely. The mix already orders workload
+  right 68.8% of the time, four points ahead of a player's last four
+  games. A ridge on 16 inputs adds 0.30 points of workload pairs and
+  explains 1.2% of the mix's workload miss. Turned back into points, the
+  best of 8 ways gains 0.08 points of pair accuracy (standard error
+  0.03), which chance could give, against 12.57 for knowing the workload
+  outright. Most of the miss (71%, and 85% for backs) is a player's share
+  of his side's work, and nothing we hold sees it before the lines do.
+  Nothing shipped.
 
 ### Inside two points nobody knows anything
 

@@ -8,8 +8,9 @@
  * here is the arithmetic that has a right answer and so can be tested: a
  * player's recent averages, the split of a workload miss into its parts,
  * each part's share of the miss, his points per point of workload with a
- * small sample pulled toward the position's, and a correlation with a
- * standard error that respects the weeks.
+ * small sample pulled toward the position's, the miss chance alone would
+ * leave on a count, and a correlation with a standard error that respects
+ * the weeks.
  */
 
 import type { Observation } from "../backtest/strata.js";
@@ -150,6 +151,29 @@ export function shrunkRate(
   const under = workload + shrink;
 
   return under > 0 ? (scored + shrink * positionRate) / under : positionRate;
+}
+
+/**
+ * The average miss on a count that falls by chance around a rate known
+ * exactly: a Poisson's mean absolute deviation. It is a rough floor for a
+ * projection of targets or carries, however good its rate, because where
+ * each pass goes is not settled before the snap. Rough, because a side
+ * with a fixed number of plays to share out spreads a little less than
+ * this and a side whose play count swings spreads a little more.
+ */
+export function chanceMiss(rate: number): number {
+  if (!(rate > 0)) {
+    return 0;
+  }
+
+  const whole = Math.floor(rate);
+  let logFactorial = 0;
+
+  for (let i = 2; i <= whole; i++) {
+    logFactorial += Math.log(i);
+  }
+
+  return 2 * Math.exp((whole + 1) * Math.log(rate) - rate - logFactorial);
 }
 
 export interface Correlation {

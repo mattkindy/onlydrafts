@@ -5786,13 +5786,139 @@ starts from last season's final ratings in
 once per year. Ratings chained through that file match a fit over all six
 seasons of plays to within rounding (largest gap 0.0005 points per play).
 
+## This week's workload
+
+Knowing every target and carry in advance would be worth about 13 points
+of pair accuracy (`lineCeiling.ts`, above). `workloadEval.ts` asks how
+much of that can be reached before kickoff. Workload is ffopportunity's
+expected points for the week: each target, carry and pass priced by where
+on the field it came, so it has how much he was used and how good the
+looks were, and nothing of what he did with them. The rows are 2024 to
+2026 with a line of five points or more, and "the mix" is the line that
+ships (0.1 ours, 0.45 Sleeper, 0.45 ESPN).
+
+How well is the week's workload ordered already? Pairs of players at a
+position ordered right by workload, on 7,702 player-weeks:
+
+```
+line                             2024    2025    2026   pooled      QB      RB      WR      TE
+ours                            66.5%   65.8%   67.1%    66.4%   60.7%   71.6%   66.0%   59.9%
+Sleeper                         68.1%   68.2%   69.1%    68.4%   62.1%   74.4%   67.6%   62.4%
+ESPN                            68.6%   68.7%   68.4%    68.5%   62.3%   74.0%   67.9%   63.1%
+the mix                         68.7%   68.7%   69.1%    68.8%   62.8%   74.5%   68.1%   63.0%
+his last four games' workload   64.6%   65.2%   65.3%    65.0%   59.9%   70.2%   64.3%   59.2%
+```
+
+(The last row is on the 7,162 rows where he had played that season. The
+mix is 69.0% on those.)
+
+- The mix orders workload right 68.8% of the time, against 65.1% for the
+  points on the same rows. Workload is easier to call than points, and the
+  mix is already the best single line at it.
+- The published lines are four points ahead of a player's own recent
+  workload. They know things his last four games do not.
+- The published counts are close to what chance allows. The three sources'
+  average misses a receiver's targets by 2.25 per game. If that average
+  were his true rate exactly and each target then fell by chance, the miss
+  would still be 1.98. For a back's carries it is 3.90 against 2.74.
+
+What is the mix's workload miss made of? Split so the parts add up:
+
+```
+            his role   his side's volume   both at once   recent usage against the mix
+all            70.8%               25.7%           2.4%                           1.1%
+QB             45.7%               47.7%           2.7%                           3.8%
+RB             84.6%               15.0%           1.0%                          -0.6%
+WR             75.6%               20.4%           3.3%                           0.8%
+TE             79.2%               18.7%           2.1%                          -0.1%
+```
+
+- Most of the miss is his role: his share of his side's work, 71% of it
+  overall and 85% for backs. How much work his side had in total is 26%.
+- Cut another way, 76% is how many looks he got and 24% is how good they
+  were (where on the field).
+- Each part can be forecast a little from recent games, snap share,
+  teammates out and the betting line (correlations of 0.36 to 0.51). None
+  of those forecasts knows anything the mix does not. Against the mix's
+  miss they correlate -0.01 for the side's volume, 0.01 for his role and
+  0.03 for the quality of his looks, each with a standard error of 0.02.
+
+A projection of workload was then fitted on two seasons and scored on the
+third, from 16 inputs fixed in advance (the three lines, Sleeper's and
+ESPN's targets and carries, his workload last game, over his last four
+and this season, snap share, target share, implied total, spread,
+teammates out and the usual passer out). It reads weeks 5 on, 5,702 rows.
+
+```
+gain in workload pairs over the mix    2024    2025    2026   all three (se)   weeks ahead/behind
+a ridge per position                  +0.29   +0.28   +0.35    +0.30 (0.10)         26/9
+a small boosted tree                  -0.49   +0.19   +0.04    -0.11 (0.11)         16/19
+```
+
+The ridge is a real gain and a very small one. Its correction explains
+1.2% of the mix's workload miss, and nearly all of it is at receiver
+(+0.48), where it leans on ESPN's projected targets and the side's
+implied total.
+
+Does that turn into points? The projected workload was turned back into a
+points line several ways, each fitted on the two seasons not scored, and
+scored on all 7,722 rows against the mix. Rows the projection does not
+read stay on the mix.
+
+```
+way                                                   2024    2025    2026   all three (se)   weeks ahead/behind
+mix + k x the ridge's workload gap, k per position   +0.21   -0.10   -0.05    +0.03 (0.06)        18/15
+the same with one k                                  +0.15   -0.03   -0.01    +0.04 (0.06)        19/14
+the same with the tree's gap                         +0.02   +0.02   +0.03    +0.02 (0.03)        17/16
+projected workload x his efficiency, one share       +0.14   +0.03   +0.06    +0.08 (0.03)        24/10
+the same with a share per position                   +0.14   +0.03   -0.03    +0.06 (0.05)        22/13
+the mix's own workload x his efficiency              -0.01   -0.07   +0.03    -0.02 (0.02)        13/18
+a points ridge on the same inputs                    -0.01   -0.05   +0.07    -0.01 (0.06)        14/19
+cheat: the TRUE workload gap, its own k             +12.44  +12.62  +12.67   +12.57 (0.33)        47/0
+```
+
+- Nothing beats the mix by an amount that matters. The best is +0.08
+  points of pair accuracy. It is the best of 8 ways tried, and the best of
+  8 would reach that by chance about 8% of the time. It is also -0.23 at
+  quarterback.
+- The average miss in points is 5.21 for the mix and 5.21 or 5.22 for
+  every way that does not cheat.
+- The conversion works when the workload is right. The true workload
+  through the same step is worth +12.57. What is missing is the
+  projection.
+- A player's own points per point of workload barely lasts. The fits pull
+  it nearly all the way to his position's rate.
+
+So of the 13 points, about 0.1 can be reached from these inputs, and that
+much could be chance. The lines already hold what recent usage, snap
+share, injuries to teammates and the betting line say about this week's
+workload. A better model of the same inputs will not get there. What
+would is news the lines do not have about who gets the looks, and backs
+are where it would pay first, since role is 85% of their miss.
+
+Checks that nothing in the bench sees the week it scores:
+
+- Replacing every 2026 workload, score and count with noise left every
+  2026 projection unchanged (0 out of 18,864 values moved), and the scores
+  did move.
+- Deleting every 2026 workload row from week 9 on left week 9's inputs
+  unchanged and moved week 10's for 139 out of 164 rows (85%).
+- A second run of the bench gives the same output byte for byte.
+
+Two things to hold against it. The second and fourth ways in the table
+were added after the first results were seen (one k because the k per
+position was unstable, one share because the per-position share was
+tangled up with rescaling the mix); every way tried is in the output. And
+"chance alone" treats a count as Poisson, which is rough for carries.
+
 ## Other sources, and what each would take
 
 - **Betting lines on players** (receiving yards, carries, touchdown
   prices). The market reads the same news as the sites and is usually
-  sharper, and it speaks directly to this week's workload. Nothing free
-  keeps a history, so it cannot be benched from here. It could be
-  collected from now on and scored after a season.
+  sharper, and it speaks directly to this week's workload, which is where
+  `workloadEval.ts` says the room is and where our own inputs add nothing.
+  Nothing free keeps a history, so it cannot be benched from here. It
+  could be collected from now on and scored after a season.
 - **More published lines.** Each new one is about as alike to the others
   as ESPN is to Sleeper, so the second gains a quarter of a point and a
   third would gain less. NFL.com's fantasy API is the other one known to

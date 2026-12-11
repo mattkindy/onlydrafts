@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Observation } from "../backtest/strata.js";
 import {
+  chanceMiss,
   clusteredCorrelation,
   recentWork,
   shrunkRate,
@@ -153,6 +154,35 @@ describe("shrunkRate", () => {
 
   it("falls back to the position when there is nothing to divide by", () => {
     expect(shrunkRate(3, -2, 0.95, 0)).toBe(0.95);
+  });
+});
+
+describe("chanceMiss", () => {
+  it("is two over e at a rate of one", () => {
+    expect(chanceMiss(1)).toBeCloseTo(2 / Math.E, 10);
+  });
+
+  it("matches the miss added up outcome by outcome", () => {
+    const rate = 6.4;
+    let chance = Math.exp(-rate);
+    let total = 0;
+
+    for (let count = 0; count < 80; count++) {
+      total += chance * Math.abs(count - rate);
+      chance *= rate / (count + 1);
+    }
+
+    expect(chanceMiss(rate)).toBeCloseTo(total, 8);
+  });
+
+  it("grows with the rate, about as its square root", () => {
+    expect(chanceMiss(16)).toBeGreaterThan(chanceMiss(4));
+    expect(chanceMiss(16) / chanceMiss(4)).toBeCloseTo(2, 0);
+  });
+
+  it("is nothing for a player projected for nothing", () => {
+    expect(chanceMiss(0)).toBe(0);
+    expect(chanceMiss(NaN)).toBe(0);
   });
 });
 
