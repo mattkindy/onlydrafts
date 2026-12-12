@@ -32,8 +32,9 @@
  * much less noise. A find is still scored on the points: the correction is
  * fitted to the workload miss and the pairs are counted on what he scored.
  *
- * Run: npx tsx scripts/residualScan.ts [--line espn] [--target workload] [--rate 0.1] [--show 40]
+ * Run: npx tsx scripts/residualScan.ts [--line espn|mix] [--target workload] [--rate 0.1] [--show 40]
  *   --line espn scans what is left after ESPN's line is mixed in
+ *   --line mix scans the line as it ships from 10 December 2026
  * Needs data/curated/espnWeekly.csv and data/raw/ep_weekly_{season}.csv
  * (ffverse/ffopportunity's expected points; the signals from it are left
  * out where a file is missing).
@@ -46,7 +47,7 @@ import { addPairs, emptyTally, pairRate } from "../src/backtest/pairs.js";
 import { adjustedP, clusteredSlope, type Effect } from "../src/backtest/strata.js";
 import { parseCsv } from "../src/data/csv.js";
 import { espnKey, espnPointsUnder, loadEspnWeekly } from "../src/data/espnProjections.js";
-import { blendPoints } from "../src/features/sleeperBlend.js";
+import { blendPoints, publishedLine } from "../src/features/sleeperBlend.js";
 import { presets } from "../src/scoring/fantasyPoints.js";
 import {
   BLEND_POSITIONS as POSITIONS,
@@ -185,9 +186,11 @@ const every: Row[] = blendRows.map((r) => {
   return {
     ...r,
     espn: espnLine,
-    line: WHICH === "espn"
-      ? 0.2 * r.ours + 0.4 * r.sleeper + 0.4 * espnLine
-      : blendPoints(r.ours, r.sleeper, SHIPPED),
+    line: WHICH === "mix"
+      ? publishedLine(r.ours, r.sleeper, e ? espnPointsUnder(e, presets.half) : undefined)
+      : WHICH === "espn"
+        ? 0.2 * r.ours + 0.4 * r.sleeper + 0.4 * espnLine
+        : blendPoints(r.ours, r.sleeper, SHIPPED),
     usage: last4.length >= 2 ? mean(last4.map((g) => g.expected)) : NaN,
     scoredLately: last4.length >= 2 ? mean(last4.map((g) => g.scored)) : NaN,
     usageTrend: earlier.length >= 2 ? before.at(-1)!.expected - mean(earlier.map((g) => g.expected)) : NaN,
@@ -225,7 +228,11 @@ const missFor: (r: Row) => number = (() => {
   return (r: Row) => r.workload - share.get(r.position)! * r.line;
 })();
 
-console.log(`\nscanning ${TARGET === "workload" ? "the workload miss of " : ""}${WHICH === "espn" ? "0.2 ours, 0.4 Sleeper, 0.4 ESPN" : "the 0.8 line"}: ` +
+const SCANNED = WHICH === "mix"
+  ? "the mix as it ships (0.1 ours, 0.45 Sleeper, 0.45 ESPN)"
+  : WHICH === "espn" ? "0.2 ours, 0.4 Sleeper, 0.4 ESPN" : "the 0.8 line";
+
+console.log(`\nscanning ${TARGET === "workload" ? "the workload miss of " : ""}${SCANNED}: ` +
   `${every.length} rows, ${new Set(every.map(weekKey)).size} weeks`);
 
 /* ---------- signals and slices ---------- */
