@@ -6106,3 +6106,45 @@ a level to set, and the fourth a draw to add and bench. All four are in
   not read it in season.
 - **Weather.** Wind and rain forecasts for the passing game. Small, and
   the implied total already carries part of it.
+
+**Surveyed again, December 2026**, against `walkGapEval.ts`'s two biggest
+gaps: who gets the ball, and who scores. Checked by downloading from this
+sandbox, whose network reaches GitHub and AWS but not most sites (ESPN's,
+Sleeper's and Open-Meteo's own hosts among them).
+
+- **Prop lines do have some free history now**, scraped from The Odds API
+  into public GitHub repos with no licence: receptions and receiving
+  yards for 2026 weeks 2 to 9, 11 and 13 (`azcal/mbm-nfl`, about 185
+  players a week, five or more books), and rushing yards, passing and
+  anytime touchdowns for weeks 6 to 14 (`dkaps6/imtiredofthis`). That is
+  enough to bench a season's half against ESPN's touch line, the gap the
+  walk and our number both lose on, but not to ship on, given the licence.
+- **FantasyPros weekly rankings**, kept in the git history of
+  `dynastyprocess/data`'s `files/fp_latest_weekly.csv` (GPL-3.0), roughly
+  twice a day from August 2021: expert consensus rank, its spread, and
+  best and worst. Benchable on 2021 to 2026 now.
+- **The depth chart through the week.** From 2025 the release is dated
+  snapshots, and `weeklyStatus.ts` reads only the last one before the
+  opener for every week. That chart decides who picks up a ruled-out
+  teammate's touches in the weekly volume model (`targetsExpected`,
+  `carriesExpected`), the one place `surpriseEval.ts` found our number
+  ahead of the consensus. The snapshots are already in `data/raw`, 121
+  in-season days of them for 2025.
+- **Who is on the field, back to 2016.** `pbp_participation` is published
+  for 2016 to 2021 too (21 to 22 MB a season, `offense_players` filled),
+  though `fetchData.ts` starts at 2022 and says earlier seasons have
+  none. That would take route shares from four seasons to ten. Its
+  `route` column is only the targeted receiver's route.
+- **For who scores**, nothing new is needed: red-zone chances come from
+  the play by play already on disk, and `scoringShare.ts` holds the
+  measures that predicted a man's share best but is called by nothing.
+- **Unused and probably small for share:** Next Gen Stats weekly
+  (separation, cushion, share of intended air yards, rush yards over
+  expected; about 70 receivers a week, the ones over a minimum), FTN
+  charting for 2022 to 2026 (catchable, contested, created, screens,
+  play action; play level with no player ids, CC-BY-SA), Pro Football
+  Reference's weekly advanced tables for 2018 on (drops, pressures,
+  broken tackles), and ESPN's weekly QBR.
+- **Not found free or not reachable:** routes run per player (PFF, FTN
+  and Fantasy Points sell them), daily practice participation, and any
+  stored history of NumberFire or ffanalytics projections.

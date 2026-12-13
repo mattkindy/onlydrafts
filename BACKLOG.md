@@ -140,6 +140,17 @@ of these are in `scripts/README.md`.
   ESPN's lines and at −.01 in the walk. Mixed into ESPN it adds .003, so
   none of this is worth doing for the slate unless it closes the gap on
   ESPN's touch line first.
+- **Read the depth chart for the week, not the preseason one.** From 2025
+  `weeklyStatus.ts` hands every week the last chart before the opener,
+  though the release has dated snapshots through the season and they are
+  already on disk. It decides who takes a ruled-out teammate's work in
+  `weeklyVolume.ts`, which is where `surpriseEval.ts` found our edge.
+  Cheapest of the data leads; bench it on 2025 and 2026 with the
+  teammate-out rows.
+- **Bench prop lines and FantasyPros' rankings against ESPN's touch line.**
+  Free histories exist (2026 weeks 2 to 14 of scraped props, FantasyPros
+  from 2021); `scripts/README.md` has where. The props have no licence, so
+  a bench, not a feed.
 
 ## Decided against, with reasons recorded
 

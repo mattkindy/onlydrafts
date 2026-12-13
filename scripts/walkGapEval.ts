@@ -484,14 +484,19 @@ for (const part of PARTS.slice(1, 3)) {
 console.log("\n  \"Of the walk over his average\" is the share of the walk's departure from his average that came true: 1 is a walk whose every change is right, 0 one whose changes are noise.");
 
 // where the touches are missed most: by week of the season, and where ESPN departs from his average
-console.log("\n  touches ordering by when in the season (skill players):\n");
-console.log("  weeks      rows     walk     ESPN   his average so far");
+console.log("\n  touches ordering by when in the season (skill players), and by season:\n");
+console.log("  season  weeks      rows     walk     ESPN   his average so far   walk less average");
 
-for (const [label, lo, hi] of [["3 to 5", 3, 5], ["7 to 11", 7, 11], ["13 to 17", 13, 17]] as const) {
-  const these = rows.filter((r) => SKILL.includes(r.position) && r.week >= lo && r.week <= hi);
+for (const season of ["both", ...seasons.map(String)]) {
+  for (const [label, lo, hi] of [["3 to 5", 3, 5], ["7 to 11", 7, 11], ["13 to 17", 13, 17]] as const) {
+    const these = rows.filter((r) => SKILL.includes(r.position) && r.week >= lo && r.week <= hi &&
+      (season === "both" || String(r.season) === season));
+    const walk = ordering(these, (r) => r.walkTouches, (r) => r.touches);
+    const avg = ordering(these, (r) => r.sofarTouches, (r) => r.touches);
 
-  console.log(`  ${label.padEnd(9)} ${String(these.length).padStart(5)}   ${fixed(ordering(these, (r) => r.walkTouches, (r) => r.touches)).padStart(6)}   ` +
-    `${fixed(ordering(these, (r) => r.espnTouches, (r) => r.touches)).padStart(6)}   ${fixed(ordering(these, (r) => r.sofarTouches, (r) => r.touches)).padStart(6)}`);
+    console.log(`  ${season.padEnd(6)}  ${label.padEnd(9)} ${String(these.length).padStart(5)}   ${fixed(walk).padStart(6)}   ` +
+      `${fixed(ordering(these, (r) => r.espnTouches, (r) => r.touches)).padStart(6)}   ${fixed(avg).padStart(18)}   ${fixed(walk - avg).padStart(17)}`);
+  }
 }
 
 // the touchdown rate: does the walk tell a goal-line man from a between-the-twenties one?
