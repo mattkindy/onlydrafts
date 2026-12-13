@@ -38,6 +38,8 @@ import {
 } from "./spread.ts";
 import { weekResult, winChance } from "./winShare.ts";
 import type { Listed } from "./availability.ts";
+import type { PlayerStats } from "./boxScore.ts";
+import { defenceLiveOf, defenceToCome, type DefenceLive } from "./liveDefence.ts";
 
 export const SCOREBOARD =
   "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard";
@@ -899,6 +901,8 @@ export interface Starter {
   name?: string;
   /** his club, for a player nobody has a line on, so he still has a game */
   team?: string;
+  /** what the feed has him doing, which for a defence says what it has given up */
+  stats?: PlayerStats | undefined;
 }
 
 /** the position a slot implies, for a player nobody has a line on */
@@ -1014,6 +1018,8 @@ interface Watching {
   played: number;
   /** the normal his pace so far corresponds to */
   z: number;
+  /** a defence in a game under way, whose rest is priced bracket by bracket */
+  defence?: DefenceLive;
 }
 
 /**
@@ -1065,7 +1071,14 @@ export function liveDraws(
     }
 
     const state = stateAt(line, states, player);
-    const played = state.where === "in"
+    // a live defence's running total has the points-allowed bracket at
+    // the current score in it, the shutout's 10 at kickoff, so its pace
+    // says nothing and the rest of its week is priced apart
+    const defence = state.where === "in" && line.position === "DEF"
+      ? defenceLiveOf(rows.get(player.key)?.parts,
+        rows.get(player.key)?.allowedPays, player, state.left)
+      : undefined;
+    const played = state.where === "in" && !defence
       ? Math.min(1, Math.max(0, 1 - state.left))
       : 0;
     const at = played > 0
@@ -1085,17 +1098,17 @@ export function liveDraws(
       played,
       z: normalQuantile(
         Math.min(1 - FURTHEST, Math.max(FURTHEST, at))),
+      ...(defence ? { defence } : {}),
     });
   }
 
   const posterior = new Map<string, number[]>();
   const games = new Map<string, Watching[]>();
 
-  for (const [key, his] of watched) {
+  for (const his of watched.values()) {
     // a live defence's running total prices a shutout it has not kept
     // yet, so its pace is no evidence about anybody's factors
-    const bogus = his.line.position === "DEF" &&
-      Boolean(remainder?.get(key)?.length);
+    const bogus = his.line.position === "DEF";
 
     if (his.played > 0 && !bogus) {
       const game = gameOf(his.line);
@@ -1150,6 +1163,11 @@ export function liveDraws(
       return normalCdf(middle + width * noise[i]!);
     });
     const week = weeksFromSpread(his.line.spread, key, draws, us);
+
+    if (his.defence) {
+      return defenceToCome(week, us, his.defence);
+    }
+
     const share = Math.min(1, his.state.left) *
       hurtShareOf(his.state.hurt?.get(key));
 
@@ -1174,8 +1192,9 @@ export function liveDraws(
     drawingOf(key) {
       const his = watched.get(key);
 
-      // the remainder engine's draws are not read off a ladder
-      if (!his || remainder?.get(key)?.length) {
+      // the remainder engine's draws are not read off a ladder, and nor
+      // is a live defence's
+      if (!his || his.defence || remainder?.get(key)?.length) {
         return null;
       }
 

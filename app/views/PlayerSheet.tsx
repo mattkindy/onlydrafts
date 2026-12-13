@@ -1445,15 +1445,17 @@ export function PlayerSheet(props: Props) {
         class="sheet acts" ref={sheet} role="dialog" aria-modal="true"
         aria-label={p.name} onClick={(e) => e.stopPropagation()}
       >
-        <button class="close" aria-label="close" onClick={props.onClose}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
-        {/* beside the close button in the corner. It used to be a pill at
-            the right end of the line under the name, and on a phone the
-            close button's circle came down over it */}
-        <span class="sheetshare">
+        {/* the close button and the share button side by side in the
+            corner, a set gap apart. The share button used to float
+            beside the close button, and on a phone the close button,
+            which stays put as the sheet scrolls, is drawn further in than
+            it is laid out, so the share button sat under its edge */}
+        <div class="sheetacts">
+          <button class="close" aria-label="close" onClick={props.onClose}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
           <ShareButton
             label="share" only
             onShare={() => sharePlayer(layoutPlayer({
@@ -1463,7 +1465,7 @@ export function PlayerSheet(props: Props) {
               playoffFrom: props.playoffFrom,
             }))}
           />
-        </span>
+        </div>
         <h3>{p.name}</h3>
         <div class="psub">
           <div class="sub">{p.position} &middot; {p.team ?? "no team"}</div>

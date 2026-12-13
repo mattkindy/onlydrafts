@@ -14,7 +14,7 @@ import {
   listingFits, OUT_FOR_A_WHILE, outThisWeek, playChance, type Listed,
 } from "./availability.ts";
 import {
-  extrasExpected, paysDefenceAsBuilt, STANDARD_DEFENCE,
+  DEFENCE_BRACKETS, extrasExpected, paysDefenceAsBuilt, STANDARD_DEFENCE,
 } from "./defenceExtras.ts";
 import { payFor, type Pays } from "./scoring.ts";
 import { defenceWeeks } from "./spread.ts";
@@ -124,6 +124,12 @@ export interface SlateRow {
    * these instead. An older slate leaves this off.
    */
   parts?: Record<string, number>;
+  /**
+   * What the league pays for each points-allowed bracket, set when the
+   * slate is put in a league's scoring and that is not the standard
+   * ladder, since a defence's live week is priced bracket by bracket.
+   */
+  allowedPays?: Record<string, number>;
 }
 
 /** what the sky is doing at his kickoff, where it is worth a word */
@@ -466,6 +472,8 @@ function defenceUnder(
 
   return {
     ...row,
+    allowedPays: Object.fromEntries(DEFENCE_BRACKETS.map(
+      (bracket) => [bracket, pays[bracket] ?? STANDARD_DEFENCE[bracket]!])),
     ours: tenths(row.ours + moved),
     // a Sleeper zero means he is not expected to play, so it stays zero
     sleeper: row.sleeper ? tenths(row.sleeper + moved) : row.sleeper,
