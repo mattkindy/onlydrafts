@@ -5917,6 +5917,67 @@ position was unstable, one share because the per-position share was
 tangled up with rescaling the mix); every way tried is in the output. And
 "chance alone" treats a count as Poisson, which is rough for carries.
 
+## Whether our number sees the surprises coming
+
+`surpriseEval.ts`, on blendRows.ts's rows from weeks 5 on, where our line
+is the weekly ridge's (5,738 player-weeks over 2024 to 2026). A week's
+surprise is what he scored less the even split of Sleeper and ESPN, the
+consensus; our edge is our line less the same. Our share of the line is
+only worth having if the surprises go our way where we disagree, and the
+question was whether that is spread thin or sits in a few kinds of week.
+
+How much of our disagreement comes true, as the slope of the surprise on
+the edge (standard error clustered by week):
+
+```
+season   rows   slope (se)      week went our way   miss: consensus  ours   shipped
+2024     2132   0.230 (0.066)   50.5%                        5.18    5.26   5.17
+2025     2163   0.129 (0.114)   53.8%                        5.34    5.38   5.34
+2026     1443   0.024 (0.088)   49.2%                        5.18    5.30   5.18
+all      5738   0.162 (0.052)   51.4%                        5.24    5.31   5.24
+```
+
+- About a sixth of where we disagree comes true, which is what a share
+  of 0.1 to 0.2 assumes. It has faded season on season and is nothing in
+  2026 so far.
+- It is not held in the big disagreements. Measured by how far we are
+  off the consensus, each band closes between 12% and 17% of the gap our
+  way (26% four or more under, on 91 rows; less than nothing four or more
+  over, on 22), so a bigger disagreement is no surer one. Leaning on us
+  more past 1, 2, 3 or 4 points picks up nothing on two seasons scored on
+  the third.
+- It sees busts and not big weeks. Of the tenth of weeks furthest below
+  the consensus, we were 2 or more under on 15.8% against 10% on every
+  row, and 2 or more over on 5.0%. The tenth furthest above comes no more
+  often either way (11.1% and 9.3%). A week falls short of the consensus
+  56.5% of the time, so the share of weeks that go our way runs high for
+  a lean under and low for a lean over without meaning anything.
+- It is twice as strong with a teammate out. Where a sixth or more of his
+  group's recent work belongs to teammates ruled out (531 rows), the slope
+  is 0.34 (0.16) and 41% of the gaps of 2 or more close our way. A larger
+  share of ours in those weeks, picked on two seasons, gains +0.02 (0.13),
+  +0.09 (0.05) and +0.24 (0.16) points of pair accuracy, 20 weeks won to
+  15 lost. The shares picked are 0.5 to 0.8.
+- With his quarterback out it goes the other way: 18% of the wide gaps
+  close against us. The consensus reads a missing passer better than the
+  ridge's `qbAbsence` does.
+- The consensus runs high for receivers in rough weather, a wind of 15 or
+  more or under 40 degrees outdoors: -1.02 (0.35) points a week against
+  +0.02 in mild weather, and -0.92 (0.73) for quarterbacks. The shipped
+  weather tables on the whole line rather than on ours alone gain +0.04
+  and +0.25 points of pairs in 2024 and 2025 and take the miss on the rows
+  they move from 5.04 to 4.98. The weather here is the game's at kickoff
+  from the games file, with no rain and none yet for 2026, and the tables
+  were fitted on games that include these, so it is the most the
+  consensus could be missing.
+
+Nothing ships. The teammate share wins all three seasons but by about
+what the split by stretch of season won above, on a weaker week record,
+and the weather on the whole line has two seasons of kickoff weather
+behind it rather than forecasts. Both are in `BACKLOG.md`, to be rerun
+with 2026 finished. The bust lean is something a page could say rather
+than something the line could use.
+
 ## Other sources, and what each would take
 
 - **Betting lines on players** (receiving yards, carries, touchdown

@@ -114,6 +114,15 @@ of these are in `scripts/README.md`.
   has a free history, so either would have to be collected from now on
   and scored after a season.
 
+- **Our number where a teammate is out, and the weather on the whole
+  line.** `surpriseEval.ts`: where a sixth of a player's group's work is
+  ruled out, a share of ours near 0.5 gains pairs in all three seasons
+  (+0.12 on average, 20 weeks won to 15); and Sleeper and ESPN run a point
+  high for receivers in wind and cold, so the weather tables might belong
+  on the whole line rather than on ours alone (+0.04 and +0.25 in 2024 and
+  2025, kickoff weather, no 2026 yet). Rerun both once 2026 is finished,
+  the weather with the season's stored forecasts.
+
 ## Decided against, with reasons recorded
 
 - Season-average snap share as a season-model feature; it measures
