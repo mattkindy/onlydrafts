@@ -1243,7 +1243,7 @@ function FinishPath({ points, position }: {
   const shown = points.find((p) => p.week === pick) ?? points[points.length - 1]!;
   const start = points[0]!;
   const rangeSays = (p: FinishPoint) => p.best !== undefined && p.worst !== undefined
-    ? ` (90% range ${finishSays(position, p.best)}–${finishSays(position, p.worst)})`
+    ? ` (80% range ${finishSays(position, p.best)}–${finishSays(position, p.worst)})`
     : "";
   const says = `Before week ${shown.week}: ${finishSays(position, shown.rank)}${rangeSays(shown)}, ` +
     `${shown.points} points projected for the season.` +
@@ -1279,7 +1279,7 @@ function FinishPath({ points, position }: {
         {pick !== null && (
           <rect class="spick" x={x(shown.week) - gap / 2} y={PATH_TOP} width={gap} height={base - PATH_TOP} rx={3} />
         )}
-        {band && <path class="s90" d={band} />}
+        {band && <path class="s80" d={band} />}
         <path class="sgot" d={"M" + points.map((p) => `${x(p.week).toFixed(1)},${y(p.rank).toFixed(1)}`).join("L")} />
         {points.map((p) => (
           <circle key={p.week} class={"sdot" + (p.week === shown.week ? " on" : "")}
@@ -1299,7 +1299,7 @@ function FinishPath({ points, position }: {
       {band && (
         <p class="pkey">
           <span><i class="kline" />proj finish</span>
-          <span><i class="kseg k-rib90" />90% range</span>
+          <span><i class="kseg k-rib80" />80% range</span>
         </p>
       )}
     </>

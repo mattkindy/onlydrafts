@@ -12,7 +12,7 @@
  * the coming week (`scripts/buildSite.ts`), so the file grows a column a
  * week. Quarterbacks, backs, receivers and tight ends only: a kicker's or a
  * defence's finish moves with week-to-week luck more than anything a
- * projection knows. Every build also works out each column's 90% range of
+ * projection knows. Every build also works out each column's 80% range of
  * finishes (`withRanges`), which the card shades around the line.
  */
 
@@ -42,7 +42,7 @@ export interface FinishLine {
   rank: (number | null)[];
   points: (number | null)[];
   /**
-   * The best and the worst rank of the middle nine seasons in ten drawn
+   * The best and the worst rank of the middle eight seasons in ten drawn
    * from where he stood that week, where the build has worked them out.
    */
   best?: (number | null)[];
@@ -204,7 +204,7 @@ function pruned(rooms: FinishFile["rooms"], players: Player[]): FinishFile["room
 export const RANGE_DRAWS = 400;
 
 /** the share of drawn seasons left out at each end of a finish's range */
-export const RANGE_TAIL = 0.05;
+export const RANGE_TAIL = 0.1;
 
 /** a figure's tenth and ninetieth are this many standard deviations apart */
 const TEN_TO_NINETY = 2 * 1.2816;

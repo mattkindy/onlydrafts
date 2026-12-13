@@ -80,7 +80,7 @@ describe("the projected finish on a player's card", () => {
       .toBe("Before week 2: WR14, 140 points projected for the season. Before week 1: WR20.");
   });
 
-  it("shades the range each week's finish lands in nine seasons in ten", async () => {
+  it("shades the range each week's finish lands in eight seasons in ten", async () => {
     const file = fileWith([20, 14, 9], [120, 140, 160]);
 
     file.rooms.standard["ace"] = {
@@ -89,10 +89,10 @@ describe("the projected finish on a player's card", () => {
 
     const at = await historyOf(file);
 
-    expect(at.querySelector("svg.fpath path.s90")).not.toBe(null);
+    expect(at.querySelector("svg.fpath path.s80")).not.toBe(null);
     expect(at.querySelector("svg.fpath + .wsays")!.textContent)
-      .toBe("Before week 3: WR9 (90% range WR6–WR14), 160 points projected for the season. Before week 1: WR20.");
-    expect(at.querySelector("svg.fpath ~ .pkey")!.textContent).toContain("90% range");
+      .toBe("Before week 3: WR9 (80% range WR6–WR14), 160 points projected for the season. Before week 1: WR20.");
+    expect(at.querySelector("svg.fpath ~ .pkey")!.textContent).toContain("80% range");
     // the worst of the range reaches past his worst finish, so the scale goes down to it
     expect(Array.from(at.querySelectorAll("svg.fpath text.wlab")).map((t) => t.textContent))
       .toContain("WR48");
@@ -101,7 +101,7 @@ describe("the projected finish on a player's card", () => {
   it("shades nothing for a file with no ranges", async () => {
     const at = await historyOf(fileWith([20, 14, 9], [120, 140, 160]));
 
-    expect(at.querySelector("svg.fpath path.s90")).toBe(null);
+    expect(at.querySelector("svg.fpath path.s80")).toBe(null);
     expect(at.querySelector("svg.fpath ~ .pkey")).toBe(null);
   });
 
