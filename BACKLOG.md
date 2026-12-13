@@ -63,7 +63,9 @@ of these are in `scripts/README.md`.
   the way `DEALT_WIDER` was is the next thing to try; the numbers are
   in `scripts/README.md`.
 - **Same-team catcher pairs simulate at 0.07 correlation** where the
-  data says 0. Needs a negative competition channel.
+  data says 0. Needs a negative competition channel. (December 2026:
+  `walkGapEval.ts` reads two receivers on one side at −.04 in the walk
+  and +.02 on the field over ESPN's lines, so this looks done.)
 - **Concentration is predictable and does not help.** A ridge ranks a
   player's share of his season landing in his best quarter of weeks at
   .364 for 2024 and .517 for 2025, well past his own past
@@ -114,8 +116,53 @@ of these are in `scripts/README.md`.
   has a free history, so either would have to be collected from now on
   and scored after a season.
 
+- **Our number where a teammate is out, and the weather on the whole
+  line.** `surpriseEval.ts`: where a sixth of a player's group's work is
+  ruled out, a share of ours near 0.5 gains pairs in all three seasons
+  (+0.12 on average, 20 weeks won to 15); and Sleeper and ESPN run a point
+  high for receivers in wind and cold, so the weather tables might belong
+  on the whole line rather than on ours alone (+0.04 and +0.25 in 2024 and
+  2025, kickoff weather, no 2026 yet). Rerun both once 2026 is finished,
+  the weather with the season's stored forecasts.
+
+- **What the walk is missing, ranked** (`walkGapEval.ts`, write-up in
+  `scripts/README.md`). It orders touches no better than a man's own
+  average, worse after week 7, and only 37% to 46% of its departures
+  from the average come true. Shrink those departures, and feed it role
+  news (depth charts, last week's snaps or routes). It orders
+  touchdowns below the average, and tight ends close to chance (.042):
+  its per-touch scoring rate barely tracks a man's real one (.08 to
+  .23, ESPN .31 to .45), and `scoringShare.ts`'s red-zone shares are
+  called by nothing. It runs low (0.7 a game at QB to 2.3 at TE), and
+  that level is all of its thin top: scaled to ESPN's level, 11.0% of
+  weeks land under its tenth game and 9.6% over its ninetieth. It has no draw shared by both
+  sides of a game: opposing quarterbacks move together at .28 over
+  ESPN's lines and at −.01 in the walk. Mixed into ESPN it adds .003, so
+  none of this is worth doing for the slate unless it closes the gap on
+  ESPN's touch line first.
+- **Bench prop lines and FantasyPros' rankings against ESPN's touch line.**
+  Free histories exist (2026 weeks 2 to 14 of scraped props, FantasyPros
+  from 2021); `scripts/README.md` has where. The props have no licence, so
+  a bench, not a feed.
+
+- **Review the line correction when 2026 is done** (shipped 13 December
+  2026, `src/features/lineCorrection.ts`, `signalScan.ts` section 6).
+  Sleeper and ESPN underweight the spread, wind and, for receivers, the
+  practice report and questionable, and the slate now puts those back:
+  +0.26 ± 0.08 pairs over the old line, fitted on two seasons and scored
+  on the third, about two fantasy points a team-season. The signals were
+  kept for gaining in every season they are scored on, so weeks 15 to 17
+  of 2026, then 2027, are the real test: score the rows from the slates
+  as shipped, corrected against `average` less `adjust`, and take it out
+  if it does not hold. Refit the coefficients with 2026 in.
+
 ## Decided against, with reasons recorded
 
+- **The depth chart for the week instead of the preseason one**
+  (`depthWeekEval.ts`, December 2026). Better expected touches where a
+  teammate is out (+0.49 ± 0.27 pairs), no change to the points (−0.01
+  ours, +0.01 the blend), and the chart as ridge columns +0.04 ± 0.06.
+  `DEPTH_DATED=1` keeps it to hand.
 - Season-average snap share as a season-model feature; it measures
   inverse efficiency.
 - Injury prediction. Evaluation scores per game played instead.

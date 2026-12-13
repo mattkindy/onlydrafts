@@ -20,7 +20,7 @@
 import { playChance, playsByWeek, SEASON_WEEKS } from "./availability.ts";
 import { payFor, type Pays, type Player } from "./scoring.ts";
 import {
-  asIfHePlays, catchShiftOf, movedForCatches, type SlateRow,
+  asIfHePlays, catchShiftOf, movedForCatches, type SlateMix, type SlateRow,
 } from "./slate.ts";
 import { normalCdf, normalQuantile } from "./spread.ts";
 
@@ -28,6 +28,8 @@ import { normalCdf, normalQuantile } from "./spread.ts";
 export interface ThisWeek {
   week: number;
   row: SlateRow | undefined;
+  /** how the slate mixed its numbers, so the sheet can show his line's sum */
+  mix?: SlateMix;
 }
 
 /** where a week's bar starts and ends, its box, and its middle */

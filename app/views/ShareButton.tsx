@@ -1,5 +1,7 @@
 /** Turns whatever the page is showing into a picture for the group chat. */
 
+import { ShareIcon } from "./icons.tsx";
+
 export function ShareButton(
   { onShare, label, only }: {
     onShare: () => void;
@@ -15,7 +17,7 @@ export function ShareButton(
       aria-label={label}
       onClick={onShare}
     >
-      <span aria-hidden="true">&#x2934;</span>
+      <ShareIcon />
       {!only && label}
     </button>
   );

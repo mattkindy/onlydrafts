@@ -86,8 +86,11 @@ export const POSITION_EXTRAS: Record<string, readonly string[]> = {
   TE: ["spread", "passTend", "absence", "qbAbsence"],
 };
 
-function positionFeatures(position: string): string[] {
-  return [...BASE_FEATURES, ...(POSITION_EXTRAS[position] ?? [])];
+function positionFeatures(
+  position: string,
+  extras: Record<string, readonly string[]> = POSITION_EXTRAS,
+): string[] {
+  return [...BASE_FEATURES, ...(extras[position] ?? [])];
 }
 
 function positionRow(
@@ -103,6 +106,24 @@ export interface WeeklyByPosition {
   pooled: number[];
   byPosition: Map<string, number[]>;
   extras: Record<string, readonly string[]>;
+  /**
+   * each position's average training row, column by column, so a line can
+   * be told as the average player's plus what each of his features adds
+   */
+  means: Map<string, number[]>;
+}
+
+/** the column by column average of some rows */
+function columnMeans(rows: number[][]): number[] {
+  const sums = new Array<number>(rows[0]?.length ?? 0).fill(0);
+
+  for (const row of rows) {
+    row.forEach((v, i) => {
+      sums[i]! += v;
+    });
+  }
+
+  return sums.map((sum) => sum / rows.length);
 }
 
 export function fitWeeklyByPosition(
@@ -115,6 +136,7 @@ export function fitWeeklyByPosition(
     WEEKLY_LAMBDA,
   );
   const byPosition = new Map<string, number[]>();
+  const means = new Map<string, number[]>();
 
   for (const position of Object.keys(extras)) {
     const rows = train.filter((e) => e.position === position);
@@ -123,17 +145,16 @@ export function fitWeeklyByPosition(
       continue;
     }
 
+    const X = rows.map((e) => positionRow(position, e, extras));
+
     byPosition.set(
       position,
-      fitRidge(
-        rows.map((e) => positionRow(position, e, extras)),
-        rows.map((e) => e.target),
-        WEEKLY_LAMBDA,
-      ),
+      fitRidge(X, rows.map((e) => e.target), WEEKLY_LAMBDA),
     );
+    means.set(position, columnMeans(X));
   }
 
-  return { pooled, byPosition, extras };
+  return { pooled, byPosition, extras, means };
 }
 
 export function predictWeeklyByPosition(
@@ -147,4 +168,53 @@ export function predictWeeklyByPosition(
   }
 
   return predictRidge(weights, positionRow(e.position, e, model.extras));
+}
+
+/**
+ * Columns measured from zero rather than from their average: the share of
+ * his group's work and of his club's throws held by players who are out,
+ * and the injury report's own words. Nobody being out is the usual week,
+ * so it is the one the average player is given, and a part only shows
+ * when somebody is.
+ */
+const FROM_ZERO = new Set([
+  "absence", "qbAbsence", "questionable", "limitedPractice", "gamesMissed",
+]);
+
+/**
+ * A weekly line told as a sum: what the average player at his position
+ * was given, then what each column of his row adds over that column's
+ * average, or over nothing for the columns in FROM_ZERO. A ridge is a sum
+ * of weight times value, so measured from any one row the parts add up to
+ * the line exactly.
+ *
+ * Undefined for a position the pooled ridge answers, which has no
+ * average row of its own.
+ */
+export function weeklyParts(
+  model: WeeklyByPosition,
+  e: WeeklyExample,
+): Map<string, number> | undefined {
+  const weights = model.byPosition.get(e.position);
+  const means = model.means.get(e.position);
+
+  if (!weights || !means) {
+    return undefined;
+  }
+
+  const names = positionFeatures(e.position, model.extras);
+  const row = positionRow(e.position, e, model.extras);
+  const from = names.map((name, i) =>
+    name === "intercept" ? 1 : FROM_ZERO.has(name) ? 0 : means[i]!);
+  const parts = new Map<string, number>([
+    ["average", weights.reduce((sum, w, i) => sum + w * from[i]!, 0)],
+  ]);
+
+  names.forEach((name, i) => {
+    if (name !== "intercept") {
+      parts.set(name, weights[i]! * (row[i]! - from[i]!));
+    }
+  });
+
+  return parts;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render } from "preact";
+import { act } from "preact/test-utils";
 import type { SlateRow } from "../lib/slate.ts";
 import { WeatherMark, weatherWords } from "./WeatherMark.tsx";
 
@@ -32,36 +33,72 @@ function drawn(r: SlateRow): HTMLElement {
 
 describe("the forecast beside a name", () => {
   it("draws nothing at all for a row with no weather on it", () => {
-    expect(drawn(row({})).querySelector(".badge.weather")).toBeNull();
+    expect(drawn(row({})).querySelector(".weather")).toBeNull();
   });
 
-  it("draws a badge for a row the forecast moves", () => {
-    const badge = drawn(row({
+  it("draws a mark that names the forecast for a row the forecast moves", () => {
+    const mark = drawn(row({
       weather: { wind: 18, temp: 28, wet: true, snow: false },
-    })).querySelector(".badge.weather");
+    })).querySelector(".weather button");
 
-    expect(badge).not.toBeNull();
-    expect(badge?.getAttribute("title")).toBe("18 mph wind, 28 F, rain");
+    expect(mark).not.toBeNull();
+    expect(mark?.getAttribute("aria-label")).toBe("weather: 18 mph wind, 28°F, rain");
   });
 
-  it("leaves the wind out of the title on a still cold day", () => {
-    const badge = drawn(row({
+  it("leaves the wind out of the words on a still cold day", () => {
+    const mark = drawn(row({
       weather: { wind: 6, temp: 21, wet: false, snow: true },
-    })).querySelector(".badge.weather");
+    })).querySelector(".weather button");
 
-    expect(badge?.getAttribute("title")).toBe("21 F, snow");
+    expect(mark?.getAttribute("aria-label")).toBe("weather: 21°F, snow");
   });
 
-  it("shows one glyph per thing the sky is doing", () => {
-    const one = drawn(row({
-      weather: { wind: 6, temp: 55, wet: true, snow: false },
-    })).querySelector(".badge.weather");
-    const lots = drawn(row({
-      weather: { wind: 22, temp: 20, wet: false, snow: true },
-    })).querySelector(".badge.weather");
+  it("draws one icon per thing the sky is doing, snow standing for the wet too", () => {
+    const icons = (r: SlateRow) => drawn(r).querySelectorAll(".weather svg.ico").length;
 
-    expect(one?.textContent?.length).toBe(1);
-    expect(lots?.textContent?.length).toBe(3);
+    expect(icons(row({ weather: { wind: 6, temp: 55, wet: true, snow: false } }))).toBe(1);
+    expect(icons(row({ weather: { wind: 22, temp: 20, wet: false, snow: true } }))).toBe(3);
+    expect(icons(row({ weather: { wind: 6, temp: 30, wet: true, snow: true } }))).toBe(2);
+  });
+
+  it("says what it is and whether it moved him on a tap, and not before", () => {
+    const into = drawn(row({
+      weather: { wind: 18, temp: 28, wet: true, snow: false },
+      weatherLift: 0.91,
+    }));
+    const mark = into.querySelector<HTMLButtonElement>(".weather button")!;
+
+    expect(into.querySelector(".tipsays")).toBeNull();
+
+    act(() => mark.click());
+
+    expect(mark.getAttribute("aria-expanded")).toBe("true");
+    expect(into.querySelector(".tipsays")?.textContent)
+      .toBe("18 mph wind, 28°F, rain · our proj −9%");
+  });
+
+  it("says so where the forecast left his number alone", () => {
+    const into = drawn(row({ weather: { wind: 6, temp: 45, wet: true, snow: false } }));
+
+    act(() => into.querySelector<HTMLButtonElement>(".weather button")!.click());
+
+    expect(into.querySelector(".tipsays")?.textContent)
+      .toBe("45°F, rain · no effect");
+  });
+
+  it("keeps the tap from reaching the row, which opens his sheet", () => {
+    const into = document.createElement("div");
+    let opened = 0;
+
+    render(
+      <div onClick={() => { opened++; }}>
+        <WeatherMark row={row({ weather: { wind: 18, temp: 28, wet: true, snow: false } })} />
+      </div>,
+      into,
+    );
+    act(() => into.querySelector<HTMLButtonElement>(".weather button")!.click());
+
+    expect(opened).toBe(0);
   });
 });
 
@@ -70,7 +107,7 @@ describe("what the weather did to his line, in words", () => {
     expect(weatherWords(row({
       weather: { wind: 18, temp: 28, wet: true, snow: false },
       weatherLift: 0.91,
-    }))).toBe("wind and cold and rain, line down 9%");
+    }))).toBe("wind and cold and rain, ours down 9%");
   });
 
   it("says nothing where the weather barely moved him", () => {

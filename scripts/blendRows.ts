@@ -24,6 +24,7 @@ import {
 } from "../src/data/sleeperProjections.js";
 import {
   fitWeeklyByPosition,
+  POSITION_EXTRAS,
   predictWeeklyByPosition,
 } from "../src/features/fitWeeklyByPosition.js";
 import { blendPoints, sleeperQbBias } from "../src/features/sleeperBlend.js";
@@ -93,6 +94,8 @@ async function lastSeasonPpg(season: number): Promise<Map<string, number>> {
  */
 export async function loadBlendRows(
   seasons: readonly number[] = BLEND_SEASONS,
+  /** the weekly model's extra columns by position, for a bench that tries more */
+  extras: Record<string, readonly string[]> = POSITION_EXTRAS,
 ): Promise<{ rows: BlendRow[]; notes: string[] }> {
   setScoring(presets.half);
 
@@ -117,7 +120,7 @@ export async function loadBlendRows(
       past.push(...(await examples(s)));
     }
 
-    const ridge = fitWeeklyByPosition(past);
+    const ridge = fitWeeklyByPosition(past, extras);
     const exampleOf = new Map((await examples(season)).map((e) => [`${e.week}|${e.playerId}`, e]));
     const fallback = await lastSeasonPpg(season);
     const raw: (BlendRow & { rawSleeper: number })[] = [];

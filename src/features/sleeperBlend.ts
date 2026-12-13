@@ -106,7 +106,8 @@ export function blendPoints(
 export const SHIPPED_MIX = { ours: 0.1, sleeper: 0.45, espn: 0.45 } as const;
 
 /**
- * The line the start/sit tools rank by. `sleeper` is Sleeper's number with
+ * The mix the start/sit tools rank by, before the slate puts back what
+ * the published lines underweight (lineCorrection.ts). `sleeper` is Sleeper's number with
  * its quarterback lean already off, and `espn` is ESPN's as it stands,
  * which needs nothing taken off. A player ESPN has no number for keeps
  * the two-way blend.

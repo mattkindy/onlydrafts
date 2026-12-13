@@ -10,7 +10,10 @@
  *
  * The depth chart release changed shape in 2025: dated snapshots with
  * no week column, so those seasons use the last chart published before
- * the opener for every week. Nothing before 2022 has a file, which is
+ * the opener for every week. DEPTH_DATED=1 reads the last snapshot before
+ * each game instead; depthWeekEval.ts found it orders expected touches
+ * better where a teammate is out and leaves the points where they were,
+ * so it is off. Nothing before 2022 has a file, which is
  * why callers get a flag saying whether the season is covered.
  */
 
@@ -21,7 +24,7 @@ import { loadDepthChart } from "./depthCharts.js";
 import {
   loadSleeperStatus, loadWeekStatus, readReportStatus,
 } from "./injuries.js";
-import { RAW_DIR } from "./nflverse.js";
+import { loadGames, RAW_DIR, type GameRow } from "./nflverse.js";
 
 export interface WeekStatus {
   /** ruled Out or Doubtful, so he is not expected to play */
@@ -80,7 +83,7 @@ export async function loadWeeklyInjuryStatus(
   return byWeek;
 }
 
-interface WeeklyDepth {
+export interface WeeklyDepth {
   /** false when the season has no depth chart file to read */
   covered: boolean;
   /** where he was listed at his own position, one for the starter */
@@ -107,6 +110,65 @@ function keepBest(ranks: Map<string, number>, key: string, rank: number): void {
   ranks.set(key, rank);
 }
 
+/**
+ * From 2025 the release is dated snapshots with no week column. A week
+ * takes, for each side, the last snapshot taken on a day before its game,
+ * so a player who moved up on Wednesday stands where he moved to and
+ * nothing from game day itself is read. A snapshot's date is UTC and a
+ * game's is the east coast's, so the cut can only fall early.
+ */
+export function datedDepthRanks(rows: Record<string, string>[], games: GameRow[]): WeeklyDepth {
+  // day, then side, then player: his best standing at his own position
+  const charts = new Map<string, Map<string, Map<string, number>>>();
+
+  for (const row of rows) {
+    const playerId = row["gsis_id"] ?? "";
+    const rank = Number(row["pos_rank"]);
+
+    if (!playerId.startsWith("00-") || !SKILL_POSITIONS.includes(row["pos_abb"] ?? "") ||
+      !Number.isFinite(rank)) {
+      continue;
+    }
+
+    const day = (row["dt"] ?? "").slice(0, 10);
+    const team = row["team"] ?? "";
+    const sides = charts.get(day) ?? new Map<string, Map<string, number>>();
+    const side = sides.get(team) ?? new Map<string, number>();
+
+    keepBest(side, playerId, rank);
+    sides.set(team, side);
+    charts.set(day, sides);
+  }
+
+  const days = [...charts.keys()].sort();
+  const ranks = new Map<string, number>();
+
+  for (const game of games) {
+    if (!game.gameday) {
+      continue;
+    }
+
+    for (const team of [game.homeTeamId, game.awayTeamId]) {
+      let day: string | undefined;
+
+      for (let i = days.length - 1; i >= 0 && day === undefined; i--) {
+        if (days[i]! < game.gameday && charts.get(days[i]!)!.has(team)) {
+          day = days[i];
+        }
+      }
+
+      for (const [playerId, rank] of day ? charts.get(day)!.get(team)! : []) {
+        keepBest(ranks, statusKey(playerId, game.week), rank);
+      }
+    }
+  }
+
+  return {
+    covered: true,
+    rankFor: (playerId, week) => ranks.get(statusKey(playerId, week)),
+  };
+}
+
 async function loadWeeklyDepthRanks(
   season: number,
 ): Promise<WeeklyDepth> {
@@ -126,11 +188,15 @@ async function loadWeeklyDepthRanks(
   }
 
   if (rows[0]!["pos_rank"] !== undefined) {
-    const preseason = await loadDepthChart(season);
-    return {
-      covered: true,
-      rankFor: (playerId) => preseason.get(playerId)?.rank,
-    };
+    if (!process.env["DEPTH_DATED"]) {
+      const preseason = await loadDepthChart(season);
+      return {
+        covered: true,
+        rankFor: (playerId) => preseason.get(playerId)?.rank,
+      };
+    }
+
+    return datedDepthRanks(rows, (await loadGames()).filter((g) => g.season === season));
   }
 
   const ranks = new Map<string, number>();

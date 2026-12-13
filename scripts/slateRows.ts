@@ -27,7 +27,9 @@ import {
   debiasedSleeper,
   publishedLine,
 } from "../src/features/sleeperBlend.js";
+import { correctionTotal, lineCorrection } from "../src/features/lineCorrection.js";
 import type { WeeklyExample } from "../src/features/weekly.js";
+import type { Factor } from "../src/features/weeklyFactors.js";
 import { scoring } from "../src/scoring/active.js";
 
 /**
@@ -40,7 +42,16 @@ export type SlateSubject = Pick<
   | "playerName" | "position" | "teamId" | "home" | "opponent" | "ruledOut"
   | "questionable" | "status" | "receptionsRecent" | "snapRecent"
   | "gamesMissedRecent" | "absenceShare"
->;
+> & Partial<Pick<WeeklyExample, "spread" | "limitedPractice">>;
+
+/**
+ * What the weekly ridge's line is made of, factor by factor, and the
+ * implied points for his team that its `vegas` factor read.
+ */
+export interface Built {
+  factors: Partial<Record<Factor, number>>;
+  teamTotal: number;
+}
 
 /** whose line `ours` is: the weekly model's, or the board's for that week */
 export type LineFrom = "model" | "board";
@@ -49,6 +60,8 @@ export type LineFrom = "model" | "board";
 export interface Sky {
   note: WeatherNote | undefined;
   lift: number;
+  /** miles an hour at his ground at kickoff, 0 under a roof, absent with no forecast */
+  wind?: number;
 }
 
 /**
@@ -58,13 +71,19 @@ export interface Sky {
  * gets a Sleeper 0 and an average of 0; one Sleeper never listed keeps
  * ours alone. Otherwise `average` is the published line: ours, Sleeper's
  * and ESPN's mixed where ESPN has a number for him, and ours and
- * Sleeper's blended where it has none. `espn` is ESPN's number, left off
+ * Sleeper's blended where it has none, and then what the published lines
+ * underweight (lineCorrection.ts) put back as `adjust`, with the spread
+ * and the wind it read beside it. `espn` is ESPN's number, left off
  * where it has none. The file is sorted by `average`.
  * `floor` and `ceiling` are the tenth and ninetieth of the
  * outcome around it. `snaps` is a whole percent and `gamesMissed` is out
  * of his last four club weeks. Every point figure is in the build's
  * scoring, and `catches` lets a league paying a catch differently move
  * them. A row whose `ours` came from the board says so in `lineFrom`.
+ * `built` is `ours` before the weather told as a sum, the average player
+ * at his position and then what each factor of the weekly ridge adds,
+ * with `teamTotal` the implied points its `vegas` factor read. Only a
+ * row the ridge wrote carries it.
  */
 export function slateRow(
   residuals: ResidualModel,
@@ -78,6 +97,11 @@ export function slateRow(
   qbBias?: number,
   /** ESPN's points for his week in the build's scoring, where it has any */
   espn?: number,
+  /**
+   * `ours` before the weather, as the average player at his position plus
+   * what each factor of the weekly ridge adds, where the ridge wrote it
+   */
+  built?: Built,
 ) {
   const said = projection
     ? sleeperPointsUnder(projection, scoring().receptions)
@@ -99,9 +123,21 @@ export function slateRow(
         ? 0
         : publishedLine(
           level, debiasedSleeper(e.position, sleeper, qbBias), third);
+  // what the published lines underweight, put back on a player who is
+  // mixed and expected to play (lineCorrection.ts)
+  const fixes = sleeper === undefined || sleeper === 0 || average === 0
+    ? {}
+    : lineCorrection(e.position, {
+      spread: e.spread,
+      wind: sky?.wind,
+      limitedPractice: e.limitedPractice,
+      questionable: e.questionable,
+    }, average);
+  // it shrinks under five points, so it never takes a playing line to zero
+  const line = Math.max(0, average + correctionTotal(fixes));
   // a player who is not playing has no week to draw around
   const quantile = (q: number) =>
-    average === 0 ? 0 : outcomeQuantile(residuals, e.position, average, q);
+    line === 0 ? 0 : outcomeQuantile(residuals, e.position, line, q);
 
   return {
     name: e.playerName,
@@ -113,7 +149,7 @@ export function slateRow(
     sleeper: sleeper === undefined ? null : Number(sleeper.toFixed(1)),
     // left off where ESPN has no line for him
     ...(third === undefined ? {} : { espn: Number(third.toFixed(1)) }),
-    average: Number(average.toFixed(1)),
+    average: Number(line.toFixed(1)),
     floor: Number(quantile(0.1).toFixed(1)),
     ceiling: Number(quantile(0.9).toFixed(1)),
     q1: Number(quantile(0.25).toFixed(1)),
@@ -132,6 +168,18 @@ export function slateRow(
       : {}),
     // left off the model's rows, which are most of them
     ...(from === "board" ? { lineFrom: "board" as const } : {}),
+    // a player ruled out has no line to explain
+    ...(built && !e.ruledOut
+      ? { built: built.factors, teamTotal: Number(built.teamTotal.toFixed(2)) }
+      : {}),
+    // what was put back on the mix, and what a page needs to name it
+    ...(Object.keys(fixes).length
+      ? {
+        adjust: fixes,
+        ...(fixes.spread !== undefined ? { spread: e.spread } : {}),
+        ...(fixes.wind !== undefined && sky?.wind !== undefined ? { wind: Math.round(sky.wind) } : {}),
+      }
+      : {}),
   };
 }
 
@@ -173,6 +221,8 @@ export interface BoardPlayer {
 export interface WeekFixture {
   against: string;
   home: boolean;
+  /** points this side is favoured by, negative as an underdog, 0 with no line */
+  spread: number;
 }
 
 /** everything about the week that a board player's row is built from */
@@ -201,7 +251,9 @@ export interface BoardWeek {
 
 /** where each side plays in one week; a side on its bye has no entry */
 export function fixturesIn(
-  games: { season: number; week: number; homeTeamId: string; awayTeamId: string }[],
+  games: {
+    season: number; week: number; homeTeamId: string; awayTeamId: string; spreadLine?: number;
+  }[],
   season: number,
   week: number,
 ): Map<string, WeekFixture> {
@@ -212,8 +264,11 @@ export function fixturesIn(
       continue;
     }
 
-    fixtures.set(g.homeTeamId, { against: g.awayTeamId, home: true });
-    fixtures.set(g.awayTeamId, { against: g.homeTeamId, home: false });
+    // the release writes the line as the home side's edge
+    const spread = g.spreadLine ?? 0;
+
+    fixtures.set(g.homeTeamId, { against: g.awayTeamId, home: true, spread });
+    fixtures.set(g.awayTeamId, { against: g.homeTeamId, home: false, spread: -spread });
   }
 
   return fixtures;
@@ -256,6 +311,8 @@ export function boardSlateRows(
       snapRecent: 0,
       gamesMissedRecent: at.missedOf(p.playerId, p.teamId),
       absenceShare: 0,
+      spread: fixture.spread,
+      limitedPractice: status?.limitedPractice ?? false,
     };
     const said = projectionKey(at.season, at.week, p.playerId);
 

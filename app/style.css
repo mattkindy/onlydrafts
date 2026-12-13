@@ -25,6 +25,10 @@
        any two lines can cross. The green is a step under --go here, which
        is too light to sit among the others on the dark ground. */
     --series-1: #28B867; --series-2: #4697E4; --series-3: #CD5E11; --series-4: #C952A8;
+    /* the sky's marks, a colour each so they read before a tap: a grey
+       gust, an icy thermometer, blue rain under a pale cloud, white snow */
+    --wx-wind: #9FC3D6; --wx-cold: #6FC3FF; --wx-cloud: #AEB8C6;
+    --wx-rain: #4FA6F2; --wx-snow: #E4EEFF;
 
     --t1: .75rem; --t2: .8125rem; --t3: .875rem;
     --t4: 1rem; --t5: 1.25rem; --t6: 1.625rem;
@@ -39,6 +43,8 @@
     --muted: #4A5260; --faint: #666E7B; --go: #1E8A4C; --mark: #B57D0A;
     --chip: #E7EAEF; --no: #B3261E;
     --series-1: #1E8A4C; --series-2: #2769B7; --series-3: #97400D; --series-4: #A02A83;
+    --wx-wind: #4C7F99; --wx-cold: #1F78C8; --wx-cloud: #8C96A5;
+    --wx-rain: #2769B7; --wx-snow: #5C8FCC;
   }
   @media (prefers-color-scheme: light) {
     :root:not([data-theme="dark"]) {
@@ -46,6 +52,8 @@
       --muted: #4A5260; --faint: #666E7B; --go: #1E8A4C; --mark: #B57D0A;
       --chip: #E7EAEF; --no: #B3261E;
       --series-1: #1E8A4C; --series-2: #2769B7; --series-3: #97400D; --series-4: #A02A83;
+      --wx-wind: #4C7F99; --wx-cold: #1F78C8; --wx-cloud: #8C96A5;
+      --wx-rain: #2769B7; --wx-snow: #5C8FCC;
     }
   }
   * { box-sizing: border-box; }
@@ -273,11 +281,79 @@
   .badge.bad { background: var(--no); color: #fff; }
   .badge.even { background: var(--chip); color: var(--muted);
     border: 1px solid var(--edge); }
-  /* the forecast, which is news about the fixture rather than the player,
-     so it reads quieter than the injury badges beside it */
-  .badge.weather { background: var(--chip); color: var(--ink);
-    border: 1px solid var(--edge); letter-spacing: .02em;
-    font-size: .68rem; padding: .1rem .35rem; }
+  /*
+   * The drawn marks (icons.tsx): one size, stroked in their own colour,
+   * sitting on the line of the text beside them.
+   */
+  .ico { width: 15px; height: 15px; flex: 0 0 auto; display: block;
+    fill: none; stroke: currentColor; stroke-width: 1.6;
+    stroke-linecap: round; stroke-linejoin: round; }
+  .ico .fill { fill: currentColor; stroke: none; }
+  .wx-wind { color: var(--wx-wind); }
+  .wx-cold { color: var(--wx-cold); }
+  .wx-cold .tick { stroke: var(--faint); stroke-width: 1.2; }
+  .wx-rain .cloud { fill: var(--wx-cloud); stroke: none; }
+  .wx-rain .drop { stroke: var(--wx-rain); stroke-width: 1.7; }
+  .wx-snow { color: var(--wx-snow); stroke-width: 1.4; }
+  .lockico { color: var(--muted); width: 13px; height: 13px; stroke-width: 1.7; }
+  .shareico { width: 17px; height: 17px; stroke-width: 1.7; }
+
+  /*
+   * A mark that says what it is on a tap (Tip.tsx). The forecast is news
+   * about the fixture rather than the player, so it reads quieter than
+   * the injury badges, a small grey pill with the marks inside.
+   */
+  .tip { position: relative; display: inline-flex; vertical-align: middle;
+    flex: 0 0 auto; }
+  .tipmark { font: inherit; font-size: var(--t1); font-weight: 600; line-height: 1;
+    display: inline-flex; align-items: center; gap: 3px; margin: 0;
+    padding: 2px 5px; min-height: 19px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--edge); background: var(--chip); color: var(--ink);
+    position: relative; white-space: nowrap; }
+  /* a finger-sized target round a small mark, without a taller row */
+  .tipmark::after { content: ""; position: absolute; inset: -8px -3px; }
+  .tipmark[aria-expanded="true"] { border-color: var(--muted); }
+  .tipmark:focus-visible { outline: 2px solid var(--go); outline-offset: 1px; }
+  .tipmark.lock { background: none; border-color: transparent; padding: 2px 1px; }
+  .tipsays { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40;
+    width: max-content; max-width: min(17rem, calc(100vw - 2rem));
+    padding: var(--s2) var(--s3); border-radius: 8px; background: var(--chip);
+    border: 1px solid var(--edge); box-shadow: 0 6px 22px rgb(0 0 0 / .35);
+    font-size: var(--t2); font-weight: 400; line-height: 1.4; color: var(--muted);
+    text-align: left; text-transform: none; letter-spacing: 0; white-space: normal;
+    cursor: default; }
+  .tipsays b { color: var(--ink); font-weight: 700; }
+  /* a space from the name or badge before it, as the badges keep; a row
+     that lays its marks out with a gap needs none */
+  .weather { margin-left: var(--s1); }
+  .slotline .weather, .wkopp .weather { margin-left: 0; }
+
+  /*
+   * Whom he plays, tinted by how hard they are for his position: red the
+   * toughest fifth, green the softest, the middle fifth plain. The text
+   * stays in the ink, and a tap says the place in words, since red and
+   * green are close for a reader who cannot tell them apart.
+   */
+  .foe { font-size: var(--t1); font-weight: 600; color: var(--muted); white-space: nowrap; }
+  /* a pill, in the lineup and the sheet's weeks, or behind a place in its
+     matchup table; the tiers below come later and win */
+  .tipmark.foe, .mup .foe { color: var(--ink); border-radius: 5px;
+    padding: 2px 6px; border: 1px solid var(--edge); background: var(--chip); }
+  .foe.t1, .foekey .t1 { background: color-mix(in srgb, var(--no) 48%, var(--panel));
+    border-color: color-mix(in srgb, var(--no) 85%, var(--panel)); }
+  .foe.t2, .foekey .t2 { background: color-mix(in srgb, var(--no) 14%, var(--panel));
+    border-color: color-mix(in srgb, var(--no) 40%, var(--panel)); }
+  .foe.t3, .foekey .t3 { background: var(--chip); border-color: var(--edge); }
+  .foe.t4, .foekey .t4 { background: color-mix(in srgb, var(--go) 14%, var(--panel));
+    border-color: color-mix(in srgb, var(--go) 40%, var(--panel)); }
+  .foe.t5, .foekey .t5 { background: color-mix(in srgb, var(--go) 42%, var(--panel));
+    border-color: color-mix(in srgb, var(--go) 85%, var(--panel)); }
+  /* the five colours in a row with their two ends named, under a list */
+  .foekey { display: inline-flex; align-items: center; gap: 3px; margin-left: var(--s1); }
+  .foekey i { width: 10px; height: 10px; border-radius: 3px; border: 1px solid; }
+  .foekey span { font-size: var(--t1); color: var(--faint); }
+  .foekey span:first-child { margin-right: 2px; }
+  .foekey span:last-child { margin-left: 2px; }
   .facts { display: flex; flex-wrap: wrap; gap: .1rem var(--s3);
     align-items: baseline; font-variant-numeric: tabular-nums; }
   .facts .f { color: var(--ink); font-size: var(--t2); font-weight: 600; }
@@ -529,15 +605,29 @@
   .sheet .psub { display: flex; align-items: center; justify-content: space-between;
     gap: var(--s2); margin-bottom: var(--s2); }
   .sheet .psub .sub { margin-bottom: 0; }
-  .wk { display: grid; grid-template-columns: 2.2rem 3.2rem 1fr 3.6rem;
+  /* the share button in the corner, a circle beside the close button's */
+  .sheet .sheetshare { position: absolute; top: var(--s2);
+    right: calc(var(--s2) * 2 + var(--tap)); }
+  .sheet.acts h3 { padding-right: calc(var(--tap) * 2 + var(--s3)); }
+  .sheetshare button.quiet.share.icon { margin: 0; width: var(--tap); height: var(--tap);
+    min-height: var(--tap); border-radius: 50%; background: var(--chip); color: var(--ink); }
+  .sheetshare button.quiet.share.icon:hover { background: var(--edge); }
+  /* the opponent's column holds a pill as wide as "@PHI" and the sky's
+     mark beside it, on one line */
+  .wk { display: grid; grid-template-columns: 2rem 4.6rem 1fr 3.2rem;
     gap: var(--s2); align-items: center; font-size: var(--t2);
     color: var(--muted); padding: .26rem 0; }
   /* what each column of the weeks is, over them */
-  .wkhead { display: grid; grid-template-columns: 2.2rem 3.2rem 1fr 3.6rem;
+  .wkhead { display: grid; grid-template-columns: 2rem 4.6rem 1fr 3.2rem;
     gap: var(--s2); font-size: var(--t1); color: var(--faint); padding-bottom: .1rem; }
   .wkhead span:nth-child(n+4) { text-align: right; }
   /* a column for his chance of playing, only where a week is in doubt */
-  .wk.plays, .wkhead.plays { grid-template-columns: 2.2rem 3.2rem 1fr 2.8rem 2.6rem; }
+  .wk.plays, .wkhead.plays { grid-template-columns: 2rem 4.6rem 1fr 2.8rem 2.6rem; }
+  .wk .wkopp { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
+  /* the weeks added up, under the scale, so the total over them checks */
+  .wk.wksum { border-top: 1px solid var(--edge); margin-top: var(--s1); padding-top: var(--s2); }
+  .wk.wksum .wksaid { text-align: right; font-size: var(--t1); color: var(--faint); }
+  .wk.wksum .wkpts { color: var(--ink); font-weight: 700; }
   .wk .wkout { font-size: var(--t1); color: var(--faint); }
   .wk .wkplay { text-align: right; font-variant-numeric: tabular-nums; }
   /* the same bar the card draws its range with, a row per week */
@@ -557,6 +647,59 @@
     line-height: 1.15; font-variant-numeric: tabular-nums; }
   .wk .scale { grid-column: 3; display: flex; justify-content: space-between;
     color: var(--faint); font-size: var(--t1); padding-top: .2rem; }
+  /*
+   * How the week's line adds up: a bar of what each projection puts in,
+   * a 2px gap between the pieces, then the sum as a table keyed by the
+   * same colours, the numbers in the ink.
+   */
+  .lsbar { display: flex; gap: 2px; height: 10px; margin: var(--s2) 0 var(--s2); }
+  .lsbar .lseg { flex: 1 1 0; min-width: 3px; border-radius: 2px; }
+  .lsbar .lseg:first-child { border-radius: 4px 2px 2px 4px; }
+  .lsbar .lseg:last-child { border-radius: 2px 4px 4px 2px; }
+  .lsbar .lseg:only-child { border-radius: 4px; }
+  .s-ours { background: var(--series-1); }
+  .s-sleeper { background: var(--series-2); }
+  .s-espn { background: var(--series-3); }
+  table.lsum { width: 100%; border-collapse: collapse; font-size: var(--t2);
+    font-variant-numeric: tabular-nums; }
+  table.lsum th, table.lsum td { padding: .2rem 0; }
+  table.lsum thead th { font-size: var(--t1); font-weight: 600; color: var(--faint);
+    text-align: right; }
+  table.lsum tbody th { text-align: left; font-weight: 600; color: var(--ink); white-space: nowrap; }
+  table.lsum td { text-align: right; color: var(--muted); white-space: nowrap; padding-left: var(--s3); }
+  table.lsum td:last-child { color: var(--ink); font-weight: 700; }
+  table.lsum td small { color: var(--faint); font-size: var(--t1); }
+  table.lsum .lsw { display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+    margin-right: var(--s2); vertical-align: -1px; }
+  table.lsum tr.lnote td { text-align: left; font-size: var(--t1); color: var(--faint);
+    font-weight: 400; padding: 0 0 .25rem calc(10px + var(--s2)); white-space: normal; }
+  table.lsum tr.lfix th { font-weight: 500; color: var(--muted); padding-left: 16px; }
+  table.lsum tr.lfix.first > * { border-top: 1px dashed var(--edge); }
+  table.lsum tfoot th { text-align: left; font-weight: 600; color: var(--muted); }
+  table.lsum tfoot tr:first-child > * { border-top: 1px solid var(--edge); padding-top: var(--s2); }
+  table.lsum tfoot td:last-child { font-size: var(--t3); }
+  /*
+   * Our number as its own sum: the average player, then a bar each way
+   * from a hairline at nothing, adding in the go colour and taking off in
+   * the no colour, the signed figure beside it in the ink.
+   */
+  table.osum { width: 100%; border-collapse: collapse; font-size: var(--t2);
+    font-variant-numeric: tabular-nums; }
+  table.osum th, table.osum td { padding: .2rem 0; }
+  table.osum tbody th { text-align: left; font-weight: 600; color: var(--ink); line-height: 1.25; }
+  table.osum td { text-align: right; color: var(--ink); font-weight: 700; white-space: nowrap;
+    width: 3.2rem; padding-left: var(--s2); }
+  table.osum td.facbarcell { width: 40%; padding-left: var(--s3); }
+  table.osum tr.obase th, table.osum tr.obase td { color: var(--muted); }
+  .facbar { position: relative; display: block; height: 8px; }
+  .facbar::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px;
+    width: 1px; background: var(--edge); }
+  .facbar i { position: absolute; top: 0; bottom: 0; min-width: 2px; }
+  .facbar i.up { left: calc(50% + 1px); background: var(--go); border-radius: 0 3px 3px 0; }
+  .facbar i.dn { right: calc(50% + 1px); background: var(--no); border-radius: 3px 0 0 3px; }
+  table.osum tfoot th { text-align: left; font-weight: 600; color: var(--muted); }
+  table.osum tfoot > tr > * { border-top: 1px solid var(--edge); padding-top: var(--s2); }
+  table.osum tfoot td { font-size: var(--t3); }
   .fact { font-size: var(--t2); margin: .15rem 0; }
   .fact.p::before { content: "+ "; color: var(--go); font-weight: 700; }
   .fact.m::before { content: "- "; color: var(--mark); font-weight: 700; }
@@ -924,10 +1067,13 @@
   .slot-card h3 { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2);
     align-items: center; margin: 0 0 var(--s2); font-size: var(--t3); }
   /* the slot and whether his game has started, small over his name */
-  .slotline { display: flex; align-items: baseline; gap: var(--s2); margin: 0 0 2px; }
+  .slotline { display: flex; align-items: center; flex-wrap: wrap; gap: 2px var(--s2);
+    margin: 0 0 3px; min-height: 19px; }
   .slotline .chip { padding: 0; background: none; color: var(--muted);
     letter-spacing: .05em; text-transform: uppercase; }
-  .slotline .lock { font-size: var(--t1); color: var(--faint); }
+  /* the bench's slot line runs the width of its row, over the name */
+  .benchrows .optname > .slotline { flex: 1 1 100%; }
+  .slotline .badge { margin-left: 0; }
   .slot-card h3 .now { font-weight: 800; font-variant-numeric: tabular-nums; }
   .slot-fig { font-size: var(--t1); color: var(--muted); font-weight: 400;
     font-variant-numeric: tabular-nums; }
@@ -2163,6 +2309,11 @@
       margin: 0 auto var(--s3); }
     #overlay .sheet .close { position: sticky; top: 0; float: right;
       margin: calc(var(--s3) * -1) calc(var(--s2) * -1) 0 0; z-index: 1; }
+    /* floated beside the close button, which stays put as the sheet
+       scrolls; the share button scrolls away with the name */
+    #overlay .sheet .sheetshare { position: static; float: right;
+      margin: calc(var(--s3) * -1) var(--s2) 0 0; }
+    #overlay .sheet.acts h3 { padding-right: 0; }
     .wrap { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
     .hring { width: 72px; height: 72px; }
     .hside .pts { font-size: var(--t5); }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  defencePlace, defenceSays, defenceTable, matchupLines, offencePlace, offenceSays,
-  ordinal, placeTone, type ClubRating, type TeamRatingsFile,
+  defencePlace, defenceSays, defenceTable, matchupLines, matchupTone, offencePlace,
+  offenceSays, ordinal, placeTone, tierOf, type ClubRating, type TeamRatingsFile,
 } from "./teamRatings.ts";
 
 /** a club whose every rating is the one number, so its places are easy to read */
@@ -62,21 +62,21 @@ describe("a place in words", () => {
   });
 
   it("counts from whichever end is nearer", () => {
-    expect(defenceSays({ rank: 4, of: 32 })).toBe("4th toughest of 32");
-    expect(defenceSays({ rank: 28, of: 32 })).toBe("5th softest of 32");
-    expect(defenceSays({ rank: 16, of: 32 })).toBe("16th toughest of 32");
-    expect(defenceSays({ rank: 17, of: 32 })).toBe("16th softest of 32");
-    expect(offenceSays({ rank: 2, of: 32 })).toBe("2nd best of 32");
-    expect(offenceSays({ rank: 32, of: 32 })).toBe("worst of 32");
-    expect(defenceSays({ rank: 1, of: 32 })).toBe("toughest of 32");
+    expect(defenceSays({ rank: 4, of: 32 })).toBe("4th toughest");
+    expect(defenceSays({ rank: 28, of: 32 })).toBe("5th weakest");
+    expect(defenceSays({ rank: 16, of: 32 })).toBe("16th toughest");
+    expect(defenceSays({ rank: 17, of: 32 })).toBe("16th weakest");
+    expect(offenceSays({ rank: 2, of: 32 })).toBe("2nd best");
+    expect(offenceSays({ rank: 32, of: 32 })).toBe("worst");
+    expect(defenceSays({ rank: 1, of: 32 })).toBe("toughest");
   });
 });
 
 describe("a player's matchup", () => {
   it("sets a receiver against the defence's work on receivers, then his own passing game", () => {
     expect(matchupLines(file, "WR", "DET", "NE")).toEqual([
-      { what: "NE against wide receivers", says: "toughest of 4" },
-      { what: "DET passing", says: "best of 4" },
+      { what: "NE against wide receivers", says: "toughest" },
+      { what: "DET passing", says: "best" },
     ]);
   });
 
@@ -88,14 +88,14 @@ describe("a player's matchup", () => {
 
   it("reads a tight end against the defence's own work on tight ends", () => {
     expect(matchupLines(file, "TE", "NE", "DET")[0]).toEqual({
-      what: "DET against tight ends", says: "toughest of 4",
+      what: "DET against tight ends", says: "toughest",
     });
   });
 
   it("sets a team defence against the offence it meets", () => {
     expect(matchupLines(file, "DEF", "NE", "NYJ")).toEqual([
-      { what: "NYJ passing", says: "worst of 4" },
-      { what: "NYJ running", says: "worst of 4" },
+      { what: "NYJ passing", says: "worst" },
+      { what: "NYJ running", says: "worst" },
     ]);
   });
 
@@ -107,7 +107,7 @@ describe("a player's matchup", () => {
 
   it("leaves out the side the file does not rate", () => {
     expect(matchupLines(file, "QB", "LV", "NE")).toEqual([
-      { what: "NE against the pass", says: "toughest of 4" },
+      { what: "NE against the pass", says: "toughest" },
     ]);
   });
 });
@@ -126,9 +126,50 @@ describe("the table of defences", () => {
     expect(defenceTable(file, "K").map((row) => row.team)).toEqual(["DET", "MIA", "NE", "NYJ"]);
   });
 
-  it("tints the toughest and softest quarters and leaves the middle plain", () => {
+  it("tints the toughest and weakest quarters and leaves the middle plain", () => {
     expect([1, 8, 9, 24, 25, 32].map((rank) => placeTone(rank, 32))).toEqual([
       "tough", "tough", "", "", "soft", "soft",
     ]);
+  });
+});
+
+describe("the colour of a matchup", () => {
+  it("splits a full league into fifths, the toughest first", () => {
+    const tiers = Array.from({ length: 32 }, (_, i) => tierOf(i + 1, 32));
+
+    expect([1, 2, 3, 4, 5].map((t) => tiers.filter((x) => x === t).length))
+      .toEqual([7, 6, 6, 6, 7]);
+    expect(tiers[0]).toBe(1);
+    expect(tiers[31]).toBe(5);
+  });
+
+  it("keeps the first club toughest and the last weakest in a small table", () => {
+    expect(tierOf(1, 4)).toBe(1);
+    expect(tierOf(4, 4)).toBe(5);
+    // a table of one has no ends to be at
+    expect(tierOf(1, 1)).toBe(3);
+    expect(tierOf(1, 0)).toBe(3);
+  });
+
+  it("reads a back against the run and a tight end against tight ends", () => {
+    expect(matchupTone(file, "RB", "NE")).toMatchObject({
+      tier: 1, says: "toughest run D",
+    });
+    expect(matchupTone(file, "TE", "DET")?.place).toEqual({ rank: 1, of: 4 });
+    expect(matchupTone(file, "WR", "MIA")?.tier).toBe(5);
+  });
+
+  it("colours a team defence by the offence it meets, the best the hardest", () => {
+    expect(matchupTone(file, "DEF", "DET")).toMatchObject({
+      tier: 1, says: "best offence",
+    });
+    expect(matchupTone(file, "DEF", "NYJ")?.tier).toBe(5);
+  });
+
+  it("has no colour for a kicker, an unrated club or a missing file", () => {
+    expect(matchupTone(file, "K", "NE")).toBeNull();
+    expect(matchupTone(file, "WR", "LV")).toBeNull();
+    expect(matchupTone(null, "WR", "NE")).toBeNull();
+    expect(matchupTone(file, "WR", undefined)).toBeNull();
   });
 });

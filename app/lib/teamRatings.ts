@@ -83,9 +83,10 @@ export function ordinal(n: number): string {
 }
 
 /**
- * A place counted from whichever end it is nearer, since "5th softest"
+ * A place counted from whichever end it is nearer, since "5th weakest"
  * reads sooner than "28th toughest". The top half is counted from the
- * top, and the club in the very middle of an odd count with it.
+ * top, and the club in the very middle of an odd count with it. How many
+ * clubs there are goes unsaid: it is the league, every time.
  */
 function fromNearerEnd(place: Place, top: string, bottom: string): string {
   const fromBottom = place.of - place.rank + 1;
@@ -94,10 +95,10 @@ function fromNearerEnd(place: Place, top: string, bottom: string): string {
     : [fromBottom, bottom];
 
   // the club at the very end is "the toughest", not "the 1st toughest"
-  return `${count === 1 ? "" : ordinal(count) + " "}${end} of ${place.of}`;
+  return `${count === 1 ? "" : ordinal(count) + " "}${end}`;
 }
 
-export const defenceSays = (place: Place) => fromNearerEnd(place, "toughest", "softest");
+export const defenceSays = (place: Place) => fromNearerEnd(place, "toughest", "weakest");
 
 export const offenceSays = (place: Place) => fromNearerEnd(place, "best", "worst");
 
@@ -116,6 +117,11 @@ const AGAINST: Record<string, { facet: DefenceFacet; words: string }[]> = {
   ],
   WR: [{ facet: "WR", words: "against wide receivers" }],
   TE: [{ facet: "TE", words: "against tight ends" }],
+};
+
+/** the same, as short as a tip under a pill can say it */
+const SHORT_AGAINST: Record<string, string> = {
+  QB: "pass D", RB: "run D", WR: "vs WRs", TE: "vs TEs",
 };
 
 /** the part of his own offence a position lives on */
@@ -207,6 +213,76 @@ export function defenceTable(
 
   return rows.sort((a, b) =>
     (by ? a.places[by]! - b.places[by]! : 0) || a.team.localeCompare(b.team));
+}
+
+/** a matchup's colour, 1 the toughest fifth of the league to 5 the softest */
+export type Tier = 1 | 2 | 3 | 4 | 5;
+
+/**
+ * A place's fifth of the table, the first fifth the toughest. Measured
+ * from first to last, so the top club is always the darkest red and the
+ * bottom one the darkest green, and a full league splits 7, 6, 6, 6, 7.
+ * A table of one club has no ends, and sits in the middle.
+ */
+export function tierOf(rank: number, of: number): Tier {
+  if (of <= 1) {
+    return 3;
+  }
+
+  const along = (Math.min(of, Math.max(1, rank)) - 1) / (of - 1);
+
+  return Math.min(5, 1 + Math.floor(along * 5)) as Tier;
+}
+
+/** how hard his week's opponent is, as a colour and the words behind it */
+export interface MatchupTone {
+  tier: Tier;
+  place: Place;
+  /** "4th weakest run D", the opponent being on the pill it explains */
+  says: string;
+}
+
+/**
+ * How hard this opponent is for a position, the way Sleeper colours the
+ * fixture beside a name: the one part of the defence the position plays
+ * against most, a back against the run, a receiver against receivers. A
+ * team defence is coloured by the offence it meets, the better the
+ * offence the harder its week. A kicker, or a club the file does not
+ * rate, gets no colour.
+ *
+ * It describes the week. No projection reads it, and Sleeper's and
+ * ESPN's numbers already allow for the opponent.
+ */
+export function matchupTone(
+  file: TeamRatingsFile | null | undefined,
+  position: string,
+  opponent: string | undefined,
+): MatchupTone | null {
+  if (!file || !opponent) {
+    return null;
+  }
+
+  if (position === "DEF") {
+    const place = placeOf(file, opponent, (club) => -(club.off.pass + club.off.run));
+
+    return place
+      ? { tier: tierOf(place.rank, place.of), place, says: `${offenceSays(place)} offence` }
+      : null;
+  }
+
+  const lead = AGAINST[position]?.[0];
+  const place = lead ? defencePlace(file, opponent, lead.facet) : null;
+
+  if (!lead || !place) {
+    return null;
+  }
+
+  return {
+    // the toughest defence is first in its table, which is the hard end
+    tier: tierOf(place.rank, place.of),
+    place,
+    says: `${defenceSays(place)} ${SHORT_AGAINST[position]}`,
+  };
 }
 
 /**

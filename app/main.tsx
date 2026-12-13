@@ -1651,7 +1651,10 @@ function App() {
           pays={active?.pays ?? {}}
           boardPerCatch={board?.perCatch}
           thisWeek={slate
-            ? { week: slate.week, row: slateRows.get(showing.key) }
+            ? {
+              week: slate.week, row: slateRows.get(showing.key),
+              ...(slate.mix ? { mix: slate.mix } : {}),
+            }
             : undefined}
           {...(hurtByKey[showing.key] ? { status: hurtByKey[showing.key] } : {})}
           lastWeek={lastWeekOf(active)}

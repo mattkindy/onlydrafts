@@ -63,7 +63,8 @@ says which: `walkBandEval.ts`, `twoPointEval.ts`, `sourceCompare.ts`,
 `injuryStatusEval.ts`, `outSpellEval.ts`, `weatherEval.ts`, `simAgreement.ts`,
 `bandSourceEval.ts`, `inSeasonRowsEval.ts`, `weeklyInteractionEval.ts`,
 `blowoutProbe.ts`, `seasonsAheadEval.ts`, `qbLineBiasEval.ts`,
-`defenceLeagueEval.ts` and `defenceLinkEval.ts`.
+`defenceLeagueEval.ts`, `defenceLinkEval.ts`, `surpriseEval.ts`,
+`walkGapEval.ts`, `depthWeekEval.ts` and `signalScan.ts`.
 `inSeasonScorecard.ts` scores the slates the site shipped this season
 against the box scores, and is worth running again as weeks come in.
 
@@ -5917,6 +5918,297 @@ position was unstable, one share because the per-position share was
 tangled up with rescaling the mix); every way tried is in the output. And
 "chance alone" treats a count as Poisson, which is rough for carries.
 
+## Whether our number sees the surprises coming
+
+`surpriseEval.ts`, on blendRows.ts's rows from weeks 5 on, where our line
+is the weekly ridge's (5,738 player-weeks over 2024 to 2026). A week's
+surprise is what he scored less the even split of Sleeper and ESPN, the
+consensus; our edge is our line less the same. Our share of the line is
+only worth having if the surprises go our way where we disagree, and the
+question was whether that is spread thin or sits in a few kinds of week.
+
+How much of our disagreement comes true, as the slope of the surprise on
+the edge (standard error clustered by week):
+
+```
+season   rows   slope (se)      week went our way   miss: consensus  ours   shipped
+2024     2132   0.230 (0.066)   50.5%                        5.18    5.26   5.17
+2025     2163   0.129 (0.114)   53.8%                        5.34    5.38   5.34
+2026     1443   0.024 (0.088)   49.2%                        5.18    5.30   5.18
+all      5738   0.162 (0.052)   51.4%                        5.24    5.31   5.24
+```
+
+- About a sixth of where we disagree comes true, which is what a share
+  of 0.1 to 0.2 assumes. It has faded season on season and is nothing in
+  2026 so far.
+- It is not held in the big disagreements. Measured by how far we are
+  off the consensus, each band closes between 12% and 17% of the gap our
+  way (26% four or more under, on 91 rows; less than nothing four or more
+  over, on 22), so a bigger disagreement is no surer one. Leaning on us
+  more past 1, 2, 3 or 4 points picks up nothing on two seasons scored on
+  the third.
+- It does not see busts coming, though in points it looks as if it does.
+  Of the tenth of weeks furthest below the consensus in points, we were 2
+  or more under on 15.8% against 10% on every row. But a gap of 2 points
+  sits on bigger lines (a consensus of 13.7 against 10.4), where a
+  seven point miss is ordinary. Taken as a share of the consensus, the
+  weeks we are 2 or more under bust 8.7% of the time and the ones we are
+  2 or more over 13.9%, with big weeks 6.5% and 13.6%: a lean over is a
+  smaller, more volatile line, not a call. A week under half the shipped
+  line comes 21% to 28% of the time wherever we sit against 24.9% on every
+  row, higher only 30% or more under (31.0%, on 158 rows, and in 2024
+  alone), and the floor drawn as the build draws it holds back 11.1% of
+  the weeks we are 20% or more under against 10.3% on every row. No split
+  of those under-calls by why (back from missing games, on the report,
+  teammates back, few games behind him, position) holds a bust rate that
+  stands out from twelve others.
+- A week falls short of the consensus 56.5% of the time, so the share of
+  weeks that go our way runs high for a lean under and low for a lean
+  over without meaning anything.
+- It is twice as strong with a teammate out. Where a sixth or more of his
+  group's recent work belongs to teammates ruled out (531 rows), the slope
+  is 0.34 (0.16) and 41% of the gaps of 2 or more close our way. A larger
+  share of ours in those weeks, picked on two seasons, gains +0.02 (0.13),
+  +0.09 (0.05) and +0.24 (0.16) points of pair accuracy, 20 weeks won to
+  15 lost. The shares picked are 0.5 to 0.8.
+  Most of it is the weeks we lean over (63% of 38 wide gaps close our
+  way) and receivers, and it is 44%, 64% and 9% by season, so 2026 has
+  not kept it up so far.
+- With his quarterback out it goes the other way: 18% of the wide gaps
+  close against us. The consensus reads a missing passer better than the
+  ridge's `qbAbsence` does.
+- The consensus runs high for receivers in rough weather, a wind of 15 or
+  more or under 40 degrees outdoors: -1.02 (0.35) points a week against
+  +0.02 in mild weather, and -0.92 (0.73) for quarterbacks. The shipped
+  weather tables on the whole line rather than on ours alone gain +0.04
+  and +0.25 points of pairs in 2024 and 2025 and take the miss on the rows
+  they move from 5.04 to 4.98. The weather here is the game's at kickoff
+  from the games file, with no rain and none yet for 2026, and the tables
+  were fitted on games that include these, so it is the most the
+  consensus could be missing.
+
+- The three lines far apart do not say the week is less certain than
+  his range already says. The third of rows with the widest spread among
+  ours, Sleeper's and ESPN's miss by 58.5% of the line against 49.2% for
+  the closest, but they are smaller lines (8.8 against 12.1) and the range
+  is drawn by size of line already: 19.8% of them land outside the 10-90
+  band, as they should. A range drawn per third of spread does worse on
+  the season held out, a pinball of 1.609 over four quantiles against
+  1.596.
+
+Nothing ships. The teammate share wins all three seasons but by about
+what the split by stretch of season won above, on a weaker week record,
+and the weather on the whole line has two seasons of kickoff weather
+behind it rather than forecasts. Both are in `BACKLOG.md`, to be rerun
+with 2026 finished. A flag for a bust when we are under the consensus
+was the first thing this suggested, and it is not there to show.
+
+## What the walk is missing
+
+`walkGapEval.ts` scores the walk's weekly file (2024 and 2025, odd weeks
+3 to 17, full PPR) against what happened, beside ESPN's projected stat
+line, Sleeper's points and a man's own average so far. Rows are the 2,984
+player-weeks with a stat line, both published lines, and ESPN at five
+points or more. Every ordering is a correlation within one position and
+one week. These rows are wider than the weekly bench's (men averaging
+ten), so the walk's lead over the average is smaller here than there.
+
+| ordering within a slate | walk | ESPN | Sleeper | his average so far |
+|---|---|---|---|---|
+| points | .378 | .448 | .438 | .367 |
+| touches (RB, WR, TE) | .492 | .578 | .560 | .492 |
+| touchdowns | .145 | .248 | – | .166 |
+| points less touchdowns | .426 | .501 | – | – |
+
+Ranked by how much each costs:
+
+1. **Who gets the ball.** The walk orders touches no better than a man's
+   own average, and after week 7 it orders them worse (.511 against .530
+   in weeks 7 to 11, .489 against .507 in 13 to 17; it leads only in
+   weeks 3 to 5, .468 against .412). Only 37% to 46% of its departures
+   from his average come true. Where ESPN and the walk disagree on a
+   man's touches, 75% to 97% of ESPN's difference happens. Its touch
+   lines spread men too far: the slope of what happened on what it said
+   is .55 to .74, against ESPN's .90 to .93. The walk already reads the
+   injury report (`buildWorld` drops men ruled Out or Doubtful), so it is
+   not dealing touches to men who are not playing. What it lacks is the
+   role news that ESPN carries, and enough shrinking of its own
+   departures.
+2. **Who scores.** Touchdowns are the walk's worst part. It orders them
+   below a man's average (.145 against .166) and, for tight ends, close
+   to chance (.042 against ESPN's .183). Its touchdown slopes are .16 to
+   .59: it puts men far apart on scoring and is mostly wrong. Over a
+   season, the touchdowns a man scores per touch correlate .23 (backs),
+   .12 (receivers) and .08 (tight ends) with the walk's rate for him,
+   and .45, .31 and .43 with ESPN's. Near the goal `goesTo` shrinks a
+   man's own leaning by his count in a thin cell, so he rests mostly on
+   his position's share there (the scoreboard's "where a thin man is
+   left") rather than on his own red-zone role. `scoringShare.ts` holds the
+   measures that predicted a man's share of his team's scores best
+   (chances inside the twenty for backs, targets inside the twenty for
+   tight ends) and nothing calls it.
+3. **The level runs low.** Against what happened, the walk is low by
+   0.70 a game at QB, 1.07 at RB, 1.22 at WR and 2.26 at TE (ESPN: −0.11,
+   +1.09, +0.44, −0.91 the same way). That level is all of the thin top
+   its forty games seemed to have: 19.8% of weeks land over its
+   ninetieth game and 18.4% reach twice its mean against 7.6% of its
+   games. With each man's games scaled to ESPN's level and their shape
+   kept, 11.0% land under the tenth game, 9.6% over the ninetieth and
+   50.8% in the middle half; real weeks stray 1.02 times as far as the
+   games, and 7.6% of weeks and 7.6% of games reach twice the line. The
+   shape is right, and only the place is wrong. By position the scaled
+   bands run a little narrow at QB and TE (1.12, 1.13) and a little wide
+   at the top for backs (7.1% over the ninetieth).
+4. **The two sides of a game do not share a day.** Measured over ESPN's
+   lines, so a team the walk misjudges as a whole does not look like men
+   moving together, two quarterbacks in the same game move together at
+   .28 and the walk has them at −.01. A quarterback and the other side's
+   tight end move together at .16 against .00, and the other side's
+   receivers at .075 against .005. Within one side the walk is close: a
+   side's skill players added up stray 1.16 times what independent men
+   would over ESPN, and 1.14 times in the walk. (Over the walk's own
+   means real sides stray 24.0 against 16.6, but most of that is the walk
+   misjudging a team's level, not its day.) Two receivers on one side are
+   at +.02 over ESPN and −.04 in the walk, so the 0.07 the backlog
+   recorded for catcher pairs is gone. The side day that was tried
+   (`SIDE_DAY`, at 0) gives one side a good afternoon. The draw this
+   points to is shared by both sides: the pace or the scoring of the
+   game itself.
+
+**What the walk adds to another line.** Mixed into a man's average so
+far it helps (points .367 to .400 at half and half, touches .492 to
+.518), so it does hold information the average lacks. Mixed into ESPN,
+it adds .003 at a tenth or a fifth and costs at a half, and on
+touchdowns it costs at every share. ESPN already has whatever the walk
+knows.
+
+Nothing changes in the model. The first two are where a data source
+could help: depth charts, snap or route shares from the week before,
+and red-zone usage feed who gets the ball and who scores. The third is
+a level to set, and the fourth a draw to add and bench. All four are in
+`BACKLOG.md`.
+
+## The depth chart for the week
+
+`depthWeekEval.ts`. From 2025 the weekly model handed every week the last
+depth chart before the opener, though the release has a dated snapshot
+nearly every day of the season. The chart decides who takes a ruled-out
+teammate's work in `weeklyVolume.ts`, the channel `surpriseEval.ts` found
+our number ahead on. `DEPTH_DATED=1` reads, for each side, the last
+snapshot dated before its game. The rows are `blendRows.ts`'s for 2025 and
+2026, built once each way and scored on the 3,604 player-weeks both
+builds share. Our line moves on 1,391 of them, by 0.043 points on average.
+
+| pair accuracy, both seasons | rows | preseason | for the week | gain |
+|---|---|---|---|---|
+| ours alone | 3604 | 63.77 | 63.76 | −0.01 ± 0.02 |
+| ours, some of his group out | 625 | 64.29 | 64.19 | −0.10 ± 0.13 |
+| 0.8 Sleeper + 0.2 ours | 3604 | 65.00 | 65.02 | +0.01 ± 0.01 |
+| our expected touches, by touches | 2988 | 67.19 | 67.26 | +0.07 ± 0.07 |
+| the same, some of his group out | 556 | 66.19 | 66.68 | +0.49 ± 0.27 |
+
+The chart for the week tells who picks up the work better, in both
+seasons (+0.27 and +0.78 where someone is out, 12 weeks won to 6), but a
+change that size in expected touches is worth too little to the ridge to
+move the points. Giving the ridge the chart itself as well, as starter
+and as third or lower (`depthStarter` and `depthReserve`, columns it has
+and does not use), reads +0.04 ± 0.06 for ours alone (+0.00 in 2025, +0.12
+in 2026) and +0.02 ± 0.02 for the blend. With the preseason chart the same
+two columns cost 0.51 ± 0.21 where some of the group is out, which is the
+stale chart showing. Nothing ships. `DEPTH_DATED` stays, off, and
+`loadBlendRows` takes the weekly model's extra columns so a bench can try
+more.
+
+## What the published lines underweight
+
+`signalScan.ts`. Every bench before it tested one idea against Sleeper and
+ESPN, whose history is three seasons. This rebuilds our line walk forward
+for 2019 to 2026 (18,273 player-weeks at five points or more) and scans 46
+signals by position against what it missed, most of them unused: inputs
+the weekly model builds and ignores, red-zone and end-zone shares, depth
+of target, yards after the catch and catch rate from the play-by-play
+touches (2021 on), the share of passes he was on the field for and its
+trend (2022 on), last season's scoring share, pace, rest, wind and cold.
+
+**Against our own line**, ten pass a t of 3 with the sign held in nearly
+every season. For receivers: catch rate, target share, catches and yards,
+the injury report, wind and his side's pace (a fast side's receivers
+score less than their line). For tight ends: the trend in his share of
+pass plays. For quarterbacks: wind and games missed. They are all small,
+correlations of .04 to .08, and as corrections fitted on earlier seasons
+they gain 0.01 to 0.11 points of pair accuracy each, +0.14 for the eight
+receiver signals together, and swing by season. A boosted tree on every
+signal loses about a point at every position, fitted on four seasons or
+fewer.
+
+**Against Sleeper's miss**, 2024 to 2026, the published line runs
+high on receivers whose quarterback is out (r −.057, t −3.6, every
+season), low on backs on a favoured side or in a high total, and high on
+receivers in wind or on the injury report. Our model has all of these,
+and the shipped blend passes on a tenth of it.
+
+Each way below is fitted on two of 2024 to 2026 and scored on the third,
+against the shipped line (0.1 ours, 0.45 Sleeper, 0.45 ESPN at Sleeper's
+level), which orders 65.99% of pairs on the 6,165 rows that have all
+three lines.
+
+| way | gain | 2024 | 2025 | 2026 |
+|---|---|---|---|---|
+| the three weights picked again by position | −0.09 ± 0.05 | −0.19 | −0.05 | +0.00 |
+| shipped + the set fixed beforehand (who is out, QB out, spread, total, wind, report) | +0.19 ± 0.08 | +0.27 | +0.24 | −0.07 |
+| shipped + spread | +0.12 ± 0.04 | +0.11 | +0.12 | +0.14 |
+| shipped + limited in practice | +0.10 ± 0.04 | +0.14 | +0.06 | +0.11 |
+| shipped + questionable | +0.07 ± 0.04 | +0.13 | +0.01 | +0.08 |
+| shipped + wind | +0.13 ± 0.06 | +0.16 | +0.16 | +0.00 |
+| shipped + those four | +0.25 ± 0.08 | +0.25 | +0.23 | +0.31 |
+
+The weights picked again jump from season to season (a quarterback's
+weight on ours goes 0.05, 0.45, 0.50), so the shipped weights stand. What
+gains is a correction by factor: a standard deviation of spread is worth
++0.33 points to a quarterback, +0.45 to a back and +0.33 to a tight end
+over the shipped line; being limited in practice −0.22 to −0.28 at
+quarterback, back and receiver; questionable −0.43 at quarterback and
+−0.25 at receiver; wind −0.54 at quarterback and −0.35 at receiver,
+though it costs at tight end. 2026 has no wind in the file yet, which is
+its +0.00.
+
+The last row is the most hopeful reading. The four were kept for gaining
+in every season, which is picking on the seasons it is scored on, and
+spread was first seen in the scan against Sleeper's miss on the same
+rows. The practice report and questionable came from the scan against
+our own line over 2019 to 2025, and wind from `surpriseEval.ts`, so they
+carry more weight than spread does.
+
+**Shipped on 13 December 2026, to be reviewed when the season is done**
+(`src/features/lineCorrection.ts`). Each position keeps what gained there:
+the spread at every position, wind at quarterback and receiver, and the
+practice report and questionable at receiver. A quarterback on the
+report is 18 rows in three seasons, and the first fit gave a
+questionable one −3.0 points off them, so the report is left off
+quarterbacks. Scored the same way, fitted on two seasons and scored on
+the third, that set gains +0.26 ± 0.08 (+0.34, +0.25, +0.16). Downstream,
+on the same rows:
+
+| | shipped | corrected |
+|---|---|---|
+| pair accuracy | 65.99% | 66.25% |
+| calls under two points apart | 54.35% | 54.86% |
+| squared error a player-week | 45.08 | 44.92 |
+| an NFL side's skill players added up, ordering within the week | .557 | .562 |
+| a game's, both sides | .456 | .460 |
+
+In drawn twelve-team leagues (two quarterbacks, five backs, six
+receivers and two tight ends a roster, from the players a league that
+size keeps) the corrected line changes a team's lineup in 19% to 31% of
+weeks and is worth 0.11 to 0.17 points a team-week, about two points
+over a fourteen-week season (sd 12 to 19 between teams) and 0.03 wins:
+one more win in about thirty seasons. It is the right direction and a
+small step.
+
+On the week 14 slate it moves 391 of 910 rows, by −2.0 to +1.2, and
+takes no playing line to zero, since under five points, the smallest
+line it was fitted on, it shrinks with the line.
+
 ## Other sources, and what each would take
 
 - **Betting lines on players** (receiving yards, carries, touchdown
@@ -5935,3 +6227,46 @@ tangled up with rescaling the mix); every way tried is in the output. And
   not read it in season.
 - **Weather.** Wind and rain forecasts for the passing game. Small, and
   the implied total already carries part of it.
+
+**Surveyed again, December 2026**, against `walkGapEval.ts`'s two biggest
+gaps: who gets the ball, and who scores. Checked by downloading from this
+sandbox, whose network reaches GitHub and AWS but not most sites (ESPN's,
+Sleeper's and Open-Meteo's own hosts among them).
+
+- **Prop lines do have some free history now**, scraped from The Odds API
+  into public GitHub repos with no licence: receptions and receiving
+  yards for 2026 weeks 2 to 9, 11 and 13 (`azcal/mbm-nfl`, about 185
+  players a week, five or more books), and rushing yards, passing and
+  anytime touchdowns for weeks 6 to 14 (`dkaps6/imtiredofthis`). That is
+  enough to bench a season's half against ESPN's touch line, the gap the
+  walk and our number both lose on, but not to ship on, given the licence.
+- **FantasyPros weekly rankings**, kept in the git history of
+  `dynastyprocess/data`'s `files/fp_latest_weekly.csv` (GPL-3.0), roughly
+  twice a day from August 2021: expert consensus rank, its spread, and
+  best and worst. Benchable on 2021 to 2026 now.
+- **The depth chart through the week.** From 2025 the release is dated
+  snapshots, and `weeklyStatus.ts` reads only the last one before the
+  opener for every week. That chart decides who picks up a ruled-out
+  teammate's touches in the weekly volume model (`targetsExpected`,
+  `carriesExpected`), the one place `surpriseEval.ts` found our number
+  ahead of the consensus. The snapshots are already in `data/raw`, 121
+  in-season days of them for 2025. Benched under "The depth chart for
+  the week": better touches, the same points.
+- **Who is on the field, back to 2016.** `pbp_participation` is published
+  for 2016 to 2021 too (21 to 22 MB a season, `offense_players` filled),
+  though `fetchData.ts` starts at 2022 and says earlier seasons have
+  none. That would take route shares from four seasons to ten. Its
+  `route` column is only the targeted receiver's route.
+- **For who scores**, nothing new is needed: red-zone chances come from
+  the play by play already on disk, and `scoringShare.ts` holds the
+  measures that predicted a man's share best but is called by nothing.
+- **Unused and probably small for share:** Next Gen Stats weekly
+  (separation, cushion, share of intended air yards, rush yards over
+  expected; about 70 receivers a week, the ones over a minimum), FTN
+  charting for 2022 to 2026 (catchable, contested, created, screens,
+  play action; play level with no player ids, CC-BY-SA), Pro Football
+  Reference's weekly advanced tables for 2018 on (drops, pressures,
+  broken tackles), and ESPN's weekly QBR.
+- **Not found free or not reachable:** routes run per player (PFF, FTN
+  and Fantasy Points sell them), daily practice participation, and any
+  stored history of NumberFire or ffanalytics projections.
