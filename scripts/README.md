@@ -63,7 +63,8 @@ says which: `walkBandEval.ts`, `twoPointEval.ts`, `sourceCompare.ts`,
 `injuryStatusEval.ts`, `outSpellEval.ts`, `weatherEval.ts`, `simAgreement.ts`,
 `bandSourceEval.ts`, `inSeasonRowsEval.ts`, `weeklyInteractionEval.ts`,
 `blowoutProbe.ts`, `seasonsAheadEval.ts`, `qbLineBiasEval.ts`,
-`defenceLeagueEval.ts` and `defenceLinkEval.ts`.
+`defenceLeagueEval.ts`, `defenceLinkEval.ts`, `surpriseEval.ts` and
+`walkGapEval.ts`.
 `inSeasonScorecard.ts` scores the slates the site shipped this season
 against the box scores, and is worth running again as weeks come in.
 
@@ -6001,6 +6002,91 @@ and the weather on the whole line has two seasons of kickoff weather
 behind it rather than forecasts. Both are in `BACKLOG.md`, to be rerun
 with 2026 finished. A flag for a bust when we are under the consensus
 was the first thing this suggested, and it is not there to show.
+
+## What the walk is missing
+
+`walkGapEval.ts` scores the walk's weekly file (2024 and 2025, odd weeks
+3 to 17, full PPR) against what happened, beside ESPN's projected stat
+line, Sleeper's points and a man's own average so far. Rows are the 2,984
+player-weeks with a stat line, both published lines, and ESPN at five
+points or more. Every ordering is a correlation within one position and
+one week. These rows are wider than the weekly bench's (men averaging
+ten), so the walk's lead over the average is smaller here than there.
+
+| ordering within a slate | walk | ESPN | Sleeper | his average so far |
+|---|---|---|---|---|
+| points | .378 | .448 | .438 | .367 |
+| touches (RB, WR, TE) | .492 | .578 | .560 | .492 |
+| touchdowns | .145 | .248 | – | .166 |
+| points less touchdowns | .426 | .501 | – | – |
+
+Ranked by how much each costs:
+
+1. **Who gets the ball.** The walk orders touches no better than a man's
+   own average, and after week 7 it orders them worse (.511 against .530
+   in weeks 7 to 11, .489 against .507 in 13 to 17; it leads only in
+   weeks 3 to 5, .468 against .412). Only 37% to 46% of its departures
+   from his average come true. Where ESPN and the walk disagree on a
+   man's touches, 75% to 97% of ESPN's difference happens. Its touch
+   lines spread men too far: the slope of what happened on what it said
+   is .55 to .74, against ESPN's .90 to .93. The walk already reads the
+   injury report (`buildWorld` drops men ruled Out or Doubtful), so it is
+   not dealing touches to men who are not playing. What it lacks is the
+   role news that ESPN carries, and enough shrinking of its own
+   departures.
+2. **Who scores.** Touchdowns are the walk's worst part. It orders them
+   below a man's average (.145 against .166) and, for tight ends, close
+   to chance (.042 against ESPN's .183). Its touchdown slopes are .16 to
+   .59: it puts men far apart on scoring and is mostly wrong. Over a
+   season, the touchdowns a man scores per touch correlate .23 (backs),
+   .12 (receivers) and .08 (tight ends) with the walk's rate for him,
+   and .45, .31 and .43 with ESPN's. Near the goal `goesTo` shrinks a
+   man's own leaning by his count in a thin cell, so he rests mostly on
+   his position's share there (the scoreboard's "where a thin man is
+   left") rather than on his own red-zone role. `scoringShare.ts` holds the
+   measures that predicted a man's share of his team's scores best
+   (chances inside the twenty for backs, targets inside the twenty for
+   tight ends) and nothing calls it.
+3. **The level runs low.** Against what happened, the walk is low by
+   0.70 a game at QB, 1.07 at RB, 1.22 at WR and 2.26 at TE (ESPN: −0.11,
+   +1.09, +0.44, −0.91 the same way). That level is all of the thin top
+   its forty games seemed to have: 19.8% of weeks land over its
+   ninetieth game and 18.4% reach twice its mean against 7.6% of its
+   games. With each man's games scaled to ESPN's level and their shape
+   kept, 11.0% land under the tenth game, 9.6% over the ninetieth and
+   50.8% in the middle half; real weeks stray 1.02 times as far as the
+   games, and 7.6% of weeks and 7.6% of games reach twice the line. The
+   shape is right, and only the place is wrong. By position the scaled
+   bands run a little narrow at QB and TE (1.12, 1.13) and a little wide
+   at the top for backs (7.1% over the ninetieth).
+4. **The two sides of a game do not share a day.** Measured over ESPN's
+   lines, so a team the walk misjudges as a whole does not look like men
+   moving together, two quarterbacks in the same game move together at
+   .28 and the walk has them at −.01. A quarterback and the other side's
+   tight end move together at .16 against .00, and the other side's
+   receivers at .075 against .005. Within one side the walk is close: a
+   side's skill players added up stray 1.16 times what independent men
+   would over ESPN, and 1.14 times in the walk. (Over the walk's own
+   means real sides stray 24.0 against 16.6, but most of that is the walk
+   misjudging a team's level, not its day.) Two receivers on one side are
+   at +.02 over ESPN and −.04 in the walk, so the 0.07 the backlog
+   recorded for catcher pairs is gone. The side day that was tried
+   (`SIDE_DAY`, at 0) gives one side a good afternoon. The draw this
+   points to is shared by both sides: the pace or the scoring of the
+   game itself.
+
+**What the walk adds to another line.** Mixed into a man's average so
+far it helps (points .367 to .400 at half and half, touches .492 to
+.518), so it does hold information the average lacks. Mixed into ESPN,
+it adds .003 at a tenth or a fifth and costs at a half, and on
+touchdowns it costs at every share. ESPN already has whatever the walk
+knows.
+
+Nothing changes in the model. The first two are where a data source
+could help: depth charts, snap or route shares from the week before,
+and red-zone usage feed who gets the ball and who scores. The third is
+a level to set, and the fourth a draw to add and bench. All four are in
+`BACKLOG.md`.
 
 ## Other sources, and what each would take
 
