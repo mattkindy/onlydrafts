@@ -806,6 +806,8 @@
   .spath .sgrid { stroke: var(--edge); stroke-width: 1; }
   .spath .s80 { fill: color-mix(in srgb, var(--go) 16%, var(--panel)); }
   .spath .s50 { fill: color-mix(in srgb, var(--go) 34%, var(--panel)); }
+  /* where his finish lands in nine seasons in ten */
+  .spath .s90 { fill: color-mix(in srgb, var(--go) 22%, var(--panel)); }
   .spath .sproj { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
   .spath .sgot { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
   .spath .sdot { fill: var(--ink); stroke: var(--panel); stroke-width: 2; }
@@ -815,6 +817,7 @@
   .spath .wlab.son { fill: var(--ink); font-weight: 800; }
   .pkey .kseg.k-rib80 { background: color-mix(in srgb, var(--go) 16%, var(--panel)); }
   .pkey .kseg.k-rib50 { background: color-mix(in srgb, var(--go) 34%, var(--panel)); }
+  .pkey .kseg.k-rib90 { background: color-mix(in srgb, var(--go) 22%, var(--panel)); }
   .pkey .ktap { color: var(--faint); }
   /* a week gone by, opened under whatever was tapped to open it */
   .pastweek { margin-top: var(--s2); padding: var(--s2) var(--s3) var(--s3);

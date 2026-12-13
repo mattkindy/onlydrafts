@@ -13,7 +13,8 @@
  * With --coming it reads no history: it works out the coming week, the
  * newest the site has a slate for, from the board and slate on disk, and
  * puts that column in the file as it stands. The weekly refresh runs it
- * that way after the build (scripts/week.ts). A failure there is a
+ * that way after the build (scripts/week.ts). Either way, every column's
+ * range of finishes is worked out again from the newest board. A failure there is a
  * warning, since the rest of the refresh is worth publishing without it.
  */
 
@@ -21,7 +22,9 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { emptyFinish, withWeek, type FinishFile } from "../app/lib/finishOverTime.ts";
+import {
+  emptyFinish, withRanges, withWeek, type FinishFile,
+} from "../app/lib/finishOverTime.ts";
 import type { Player } from "../app/lib/scoring.ts";
 
 const args = process.argv.slice(2);
@@ -75,8 +78,9 @@ if (args.includes("--coming")) {
       throw new Error(`no week or no board for ${season}`);
     }
 
-    const file = withWeek(
-      had, week, board.players, statusesIn(read<Slate>(`slate-${season}-${week}.json`)));
+    const file = withRanges(withWeek(
+      had, week, board.players, statusesIn(read<Slate>(`slate-${season}-${week}.json`))),
+    board.players);
 
     writeFileSync(out, JSON.stringify(file));
     console.log(`finish: week ${week} written, ${file.weeks.length} weeks in the file`);
@@ -137,6 +141,14 @@ for (let week = 1; week <= 18; week++) {
       `${new Date(before.at).toISOString().slice(0, 16)}, ` +
       `${Object.keys(statuses).length} listed, ` +
       `${Object.keys(file.rooms.half).length} players kept`);
+}
+
+// every column's range is drawn from the newest board, the same as --coming does
+const newest = commits.at(-1);
+const latest = newest ? showJson<Board>(newest.hash, boardPath) : null;
+
+if (latest?.players?.length) {
+  file = withRanges(file, latest.players);
 }
 
 writeFileSync(out, JSON.stringify(file));
