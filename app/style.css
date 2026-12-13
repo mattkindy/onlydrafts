@@ -606,12 +606,15 @@
     gap: var(--s2); margin-bottom: var(--s2); }
   .sheet .psub .sub { margin-bottom: 0; }
   /* the share button in the corner, a circle beside the close button's */
-  .sheet .sheetshare { position: absolute; top: var(--s2);
-    right: calc(var(--s2) * 2 + var(--tap)); }
+  /* the close button and the share button in one row in the corner, the
+     close button rightmost, so the gap between them is the gap set here */
+  .sheet .sheetacts { position: absolute; top: var(--s2); right: var(--s2);
+    display: flex; flex-direction: row-reverse; gap: var(--s3); z-index: 1; }
+  .sheet .sheetacts .close { position: static; }
   .sheet.acts h3 { padding-right: calc(var(--tap) * 2 + var(--s3)); }
-  .sheetshare button.quiet.share.icon { margin: 0; width: var(--tap); height: var(--tap);
+  .sheetacts button.quiet.share.icon { margin: 0; width: var(--tap); height: var(--tap);
     min-height: var(--tap); border-radius: 50%; background: var(--chip); color: var(--ink); }
-  .sheetshare button.quiet.share.icon:hover { background: var(--edge); }
+  .sheetacts button.quiet.share.icon:hover { background: var(--edge); }
   /* the opponent's column holds a pill as wide as "@PHI" and the sky's
      mark beside it, on one line */
   .wk { display: grid; grid-template-columns: 2rem 4.6rem 1fr 3.2rem;
@@ -2321,10 +2324,10 @@
       margin: 0 auto var(--s3); }
     #overlay .sheet .close { position: sticky; top: 0; float: right;
       margin: calc(var(--s3) * -1) calc(var(--s2) * -1) 0 0; z-index: 1; }
-    /* floated beside the close button, which stays put as the sheet
-       scrolls; the share button scrolls away with the name */
-    #overlay .sheet .sheetshare { position: static; float: right;
-      margin: calc(var(--s3) * -1) var(--s2) 0 0; }
+    /* the pair stays put in the corner as the sheet scrolls */
+    #overlay .sheet .sheetacts { position: sticky; top: 0; float: right;
+      margin: calc(var(--s3) * -1) calc(var(--s2) * -1) 0 var(--s2); }
+    #overlay .sheet .sheetacts .close { position: static; float: none; margin: 0; }
     #overlay .sheet.acts h3 { padding-right: 0; }
     .wrap { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
     .hring { width: 72px; height: 72px; }
