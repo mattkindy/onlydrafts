@@ -23,6 +23,8 @@ export interface LastWeekOf {
   catchShift: number;
   slots: string[] | null;
   rostered: Set<string>;
+  /** your own team's name, for the waiver team set against yours */
+  mine?: string | undefined;
   /** players added off waivers or free agency, for the pickups that hurt */
   pickups?: { owner: string; key: string; week: number }[] | undefined;
 }
@@ -50,6 +52,7 @@ export function recapOf(
     pregame: games.length ? pregameOf(games, got.rows, lines) : [],
     ...(got.weeks ? { weeks: got.weeks } : {}),
     rostered: of.rostered,
+    mine: of.mine,
     ...(of.pickups ? { pickups: of.pickups } : {}),
     // the week before the one on screen has always been played
     over: true,
@@ -84,10 +87,10 @@ export function useLastWeekReport(
   }, [wanted, key, Boolean(read)]);
 
   const got = loaded?.of === key ? loaded.got : null;
-  const { league, players, catchShift, slots, rostered, pickups } = of;
+  const { league, players, catchShift, slots, rostered, mine, pickups } = of;
 
   return useMemo(
     () => got && league ? recapOf(got, league, of) : null,
-    [got, league, players, catchShift, slots, rostered, pickups],
+    [got, league, players, catchShift, slots, rostered, mine, pickups],
   );
 }

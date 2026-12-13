@@ -421,11 +421,12 @@ export function Matchups(
         league, week, games, rows, states, lines, slots, pregame,
         ...(weeks ? { weeks } : {}),
         rostered,
+        mine,
         over,
         ...(pickups ? { pickups } : {}),
       })
       : null,
-    [states, league, games, rows, lines, slots, week, pregame, weeks, rostered, over, pickups],
+    [states, league, games, rows, lines, slots, week, pregame, weeks, rostered, mine, over, pickups],
   );
 
   // the newest week is the coming one from Tuesday on, so without this the
@@ -433,7 +434,7 @@ export function Matchups(
   const thisWeekDone = Boolean(report && report.finished > 0);
   const before = useLastWeekReport(
     Boolean(report) && !thisWeekDone, lastWeek,
-    { league, season, week, players, catchShift: shift, slots, rostered, pickups },
+    { league, season, week, players, catchShift: shift, slots, rostered, mine, pickups },
   );
   // a week ahead has nothing to look back on, this week's or last
   const recap = ahead ? null : thisWeekDone ? report : before;
