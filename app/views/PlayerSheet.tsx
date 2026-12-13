@@ -1180,12 +1180,27 @@ function useFinish(season: number | undefined, key: string, pays: Pays) {
     return [];
   }
 
-  return file.weeks.flatMap((week, i) => {
+  return file.weeks.flatMap((week, i): FinishPoint[] => {
     const rank = line.rank[i];
     const points = line.points[i];
+    const best = line.best?.[i];
+    const worst = line.worst?.[i];
 
-    return rank != null && points != null ? [{ week, rank, points }] : [];
+    if (rank == null || points == null) {
+      return [];
+    }
+
+    return [{ week, rank, points, ...(best != null && worst != null ? { best, worst } : {}) }];
   });
+}
+
+/** his finish before one week, with the range around it where the file has one */
+interface FinishPoint {
+  week: number;
+  rank: number;
+  points: number;
+  best?: number;
+  worst?: number;
 }
 
 /** the finish figure's frame, in the units its viewBox draws in */
@@ -1206,7 +1221,7 @@ function finishFloor(worst: number): number {
  * the top. A tap on a week says its finish and points.
  */
 function FinishPath({ points, position }: {
-  points: { week: number; rank: number; points: number }[];
+  points: FinishPoint[];
   position: string;
 }) {
   const [pick, setPick] = useState<number | null>(null);
@@ -1221,15 +1236,26 @@ function FinishPath({ points, position }: {
   const span = Math.max(1, last - first);
   const plot = PW - FIN_LEFT - PATH_RIGHT;
   const gap = plot / span;
-  const floor = finishFloor(Math.max(...points.map((p) => p.rank)));
+  const floor = finishFloor(Math.max(...points.map((p) => Math.max(p.rank, p.worst ?? 0))));
   const base = FH - PATH_BOTTOM;
   const x = (w: number) => FIN_LEFT + (w - first) * gap;
   const y = (rank: number) => PATH_TOP + ((rank - 1) / (floor - 1)) * (base - PATH_TOP);
   const shown = points.find((p) => p.week === pick) ?? points[points.length - 1]!;
   const start = points[0]!;
-  const says = `Before week ${shown.week}: ${finishSays(position, shown.rank)}, ` +
+  const rangeSays = (p: FinishPoint) => p.best !== undefined && p.worst !== undefined
+    ? ` (80% range ${finishSays(position, p.best)}–${finishSays(position, p.worst)})`
+    : "";
+  const says = `Before week ${shown.week}: ${finishSays(position, shown.rank)}${rangeSays(shown)}, ` +
     `${shown.points} points projected for the season.` +
     (shown === start ? "" : ` Before week ${start.week}: ${finishSays(position, start.rank)}.`);
+  const ranged = points.filter((p) => p.best !== undefined && p.worst !== undefined);
+  // the best finishes along the top, then back along the worst
+  const band = ranged.length >= 2
+    ? "M" + [
+      ...ranged.map((p) => `${x(p.week).toFixed(1)},${y(p.best!).toFixed(1)}`),
+      ...[...ranged].reverse().map((p) => `${x(p.week).toFixed(1)},${y(p.worst!).toFixed(1)}`),
+    ].join("L") + "Z"
+    : null;
   const labelEvery = span > 13 ? 2 : 1;
   const ticks = [1, Math.round((floor + 1) / 2), floor];
 
@@ -1253,6 +1279,7 @@ function FinishPath({ points, position }: {
         {pick !== null && (
           <rect class="spick" x={x(shown.week) - gap / 2} y={PATH_TOP} width={gap} height={base - PATH_TOP} rx={3} />
         )}
+        {band && <path class="s80" d={band} />}
         <path class="sgot" d={"M" + points.map((p) => `${x(p.week).toFixed(1)},${y(p.rank).toFixed(1)}`).join("L")} />
         {points.map((p) => (
           <circle key={p.week} class={"sdot" + (p.week === shown.week ? " on" : "")}
@@ -1269,6 +1296,12 @@ function FinishPath({ points, position }: {
         ))}
       </svg>
       <p class="wsays" aria-live="polite">{says}</p>
+      {band && (
+        <p class="pkey">
+          <span><i class="kline" />proj finish</span>
+          <span><i class="kseg k-rib80" />80% range</span>
+        </p>
+      )}
     </>
   );
 }

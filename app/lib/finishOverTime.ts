@@ -12,11 +12,13 @@
  * the coming week (`scripts/buildSite.ts`), so the file grows a column a
  * week. Quarterbacks, backs, receivers and tight ends only: a kicker's or a
  * defence's finish moves with week-to-week luck more than anything a
- * projection knows.
+ * projection knows. Every build also works out each column's 80% range of
+ * finishes (`withRanges`), which the card shades around the line.
  */
 
 import { gamesNow, playsByWeek } from "./availability.ts";
 import { payFor, scoredHere, type Pays, type Player } from "./scoring.ts";
+import { normalQuantile, streamFor } from "./spread.ts";
 
 /** the positions a finish is worked out for */
 export const FINISH_POSITIONS = ["QB", "RB", "WR", "TE"];
@@ -39,6 +41,12 @@ export type Room = keyof typeof ROOMS;
 export interface FinishLine {
   rank: (number | null)[];
   points: (number | null)[];
+  /**
+   * The best and the worst rank of the middle eight seasons in ten drawn
+   * from where he stood that week, where the build has worked them out.
+   */
+  best?: (number | null)[];
+  worst?: (number | null)[];
 }
 
 export interface FinishFile {
@@ -190,6 +198,163 @@ function pruned(rooms: FinishFile["rooms"], players: Player[]): FinishFile["room
     room,
     Object.fromEntries(Object.entries(lines).filter(([key]) => kept.has(key))),
   ])) as FinishFile["rooms"];
+}
+
+/** how many seasons a finish's range is drawn over */
+export const RANGE_DRAWS = 400;
+
+/** the share of drawn seasons left out at each end of a finish's range */
+export const RANGE_TAIL = 0.1;
+
+/** a figure's tenth and ninetieth are this many standard deviations apart */
+const TEN_TO_NINETY = 2 * 1.2816;
+
+interface Spreads {
+  /** how much one game varies, as a share of his average game */
+  game: number;
+  /** how much his rate varies over a season, his games played included */
+  rate: number;
+}
+
+/**
+ * How much he varies, in shares of his average so a room's scoring does
+ * not change it: a game, from the spread of a game, and the season's rate
+ * from what the spread of a season has left once that many games' own
+ * variation is taken out of it.
+ */
+function spreadsOf(p: Player): Spreads | null {
+  const game = p.game;
+  const season = p.sim;
+
+  if (!game?.["ev"] || !season?.["ev"] || !season.games) {
+    return null;
+  }
+
+  const perGame = ((game["high"] ?? 0) - (game["low"] ?? 0)) / TEN_TO_NINETY / game["ev"];
+  const perSeason = ((season["high"] ?? 0) - (season["low"] ?? 0)) / TEN_TO_NINETY / season["ev"];
+
+  if (!(perGame > 0) || !(perSeason > 0)) {
+    return null;
+  }
+
+  return {
+    game: perGame,
+    rate: Math.sqrt(Math.max(0, perSeason ** 2 - perGame ** 2 / season.games)),
+  };
+}
+
+const middle = (xs: number[]) => {
+  const sorted = [...xs].sort((a, b) => a - b);
+
+  return sorted[Math.floor(sorted.length / 2)] ?? 0;
+};
+
+/** the rank at a share of the way through ranks drawn, smallest first */
+const rankAt = (ranks: number[], share: number) =>
+  ranks[Math.min(ranks.length - 1, Math.floor(share * ranks.length))]!;
+
+/**
+ * Every column's range of finishes, worked out again from the board as it
+ * stands.
+ *
+ * What he had banked before a week is in the board's played lines, and
+ * what the rest of the season was expected to add is the column's total
+ * less that. The rest is drawn about that figure, as wide as his games
+ * and his rate vary over that many games, and everybody at his position
+ * in the file is ranked in each season drawn. Players the file has
+ * dropped are not drawn; those who ranked above a player that week stay
+ * above him in every season drawn, which only matters past a position's
+ * depth, the only place they ever ranked. A player with no spread of his own varies as the
+ * middle one at his position does. Each draw is seeded on the room, the
+ * week and the player, so the same board gives the same ranges.
+ */
+export function withRanges(file: FinishFile, players: Player[]): FinishFile {
+  const byKey = new Map(players.map((p) => [p.key, p]));
+  const rooms = {} as FinishFile["rooms"];
+
+  for (const room of Object.keys(ROOMS) as Room[]) {
+    const pays = paysIn(room);
+    const lines = file.rooms[room] ?? {};
+    const out: Record<string, FinishLine> = {};
+
+    for (const [key, line] of Object.entries(lines)) {
+      out[key] = {
+        rank: line.rank,
+        points: line.points,
+        best: line.rank.map(() => null),
+        worst: line.rank.map(() => null),
+      };
+    }
+
+    for (const position of FINISH_POSITIONS) {
+      const here = Object.keys(lines)
+        .map((key) => byKey.get(key))
+        .filter((p): p is Player => p?.position === position);
+      const spreads = new Map(here.map((p) => [p.key, spreadsOf(p)]));
+      const known = [...spreads.values()].filter((it): it is Spreads => it !== null);
+      const usual = {
+        game: middle(known.map((it) => it.game)),
+        rate: middle(known.map((it) => it.rate)),
+      };
+
+      file.weeks.forEach((week, at) => {
+        const drawn = here.flatMap((p) => {
+          const total = lines[p.key]!.points[at];
+
+          if (total == null) {
+            return [];
+          }
+
+          const banked = scoredBefore(p, week, pays);
+          const rest = Math.max(0, total - banked);
+          const perGame = Math.max(0, scoredHere(p, pays));
+          const { game, rate } = spreads.get(p.key) ?? usual;
+          // what that many games vary, and what a rate that far off would add
+          const sd = Math.sqrt(rest * perGame * game ** 2 + (rest * rate) ** 2);
+          const draws = streamFor(`finish|${room}|${week}|${p.key}`, RANGE_DRAWS);
+
+          return [{
+            key: p.key,
+            totals: draws.map((u) => banked + Math.max(
+              0, rest + sd * normalQuantile(Math.min(1 - 1e-9, Math.max(1e-9, u))))),
+          }];
+        });
+
+        if (drawn.length < 2) {
+          return;
+        }
+
+        // the players the file dropped who ranked above him that week,
+        // who count against every season drawn for him as they stood
+        const above = new Map(drawn
+          .map((his) => ({ key: his.key, total: lines[his.key]!.points[at]! }))
+          .sort((a, b) => b.total - a.total || a.key.localeCompare(b.key))
+          .map((his, place) => [
+            his.key, Math.max(0, (lines[his.key]!.rank[at] ?? 0) - (place + 1)),
+          ]));
+        const ranks = drawn.map(() => [] as number[]);
+
+        for (let draw = 0; draw < RANGE_DRAWS; draw++) {
+          drawn
+            .map((his, i) => ({ i, total: his.totals[draw]! }))
+            .sort((a, b) => b.total - a.total)
+            .forEach(({ i }, place) =>
+              ranks[i]!.push(place + 1 + above.get(drawn[i]!.key)!));
+        }
+
+        drawn.forEach((his, i) => {
+          const sorted = ranks[i]!.sort((a, b) => a - b);
+
+          out[his.key]!.best![at] = rankAt(sorted, RANGE_TAIL);
+          out[his.key]!.worst![at] = rankAt(sorted, 1 - RANGE_TAIL);
+        });
+      });
+    }
+
+    rooms[room] = out;
+  }
+
+  return { ...file, rooms };
 }
 
 /** a finish as the page says it: "WR14" */
