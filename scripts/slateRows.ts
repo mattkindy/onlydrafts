@@ -153,7 +153,7 @@ export function slateRow(
     ...(from === "board" ? { lineFrom: "board" as const } : {}),
     // a player ruled out has no line to explain
     ...(built && !e.ruledOut
-      ? { built: built.factors, teamTotal: Number(built.teamTotal.toFixed(1)) }
+      ? { built: built.factors, teamTotal: Number(built.teamTotal.toFixed(2)) }
       : {}),
   };
 }

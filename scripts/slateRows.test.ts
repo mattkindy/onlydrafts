@@ -252,7 +252,8 @@ describe("what our number is made of", () => {
     );
 
     expect(row.built).toEqual(built.factors);
-    expect(row.teamTotal).toBe(23.3);
+    // implied totals fall on quarter points, so the quarter is kept
+    expect(row.teamTotal).toBe(23.25);
   });
 
   it("is left off a row without it, and off a player ruled out", () => {

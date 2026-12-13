@@ -330,7 +330,8 @@ function factorSays(factor: OurFactor, row: SlateRow, position: string): string 
     // reads, and not how good its defence is, which the matchup table says
     case "matchup": return `${position} pts ${row.opponent} allows`;
     case "home": return row.home ? "at home" : "away";
-    case "vegas": return row.teamTotal !== undefined ? `team total ${row.teamTotal.toFixed(1)}` : "betting line";
+    // as a book prints it: 29, 24.5, 16.25
+    case "vegas": return row.teamTotal !== undefined ? `team total ${Number(row.teamTotal.toFixed(2))}` : "betting line";
     case "out": return "teammates out";
     case "qbOut": return "his QB out";
     case "team": return "team pass rate";
