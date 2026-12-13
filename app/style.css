@@ -1277,6 +1277,18 @@
   .rev .fig.up { color: var(--go); }
   .rev .fig.down { color: var(--no); }
   .rev .ft { grid-column: 1 / -1; font-size: var(--t1); color: var(--muted); }
+  /* a lineup, a player a line: his slot, his name, what a flex took, his points */
+  .revrows.lineup { margin-top: var(--s4); gap: var(--s2) var(--s5); }
+  /* a part of a foot moves to the next line whole, and breaks only if it
+     cannot fit on one at all */
+  .rev .ft .part { display: inline-block; max-width: 100%; }
+  .rev.line { grid-template-columns: 3.4em minmax(0, 1fr) auto auto; }
+  /* all four on the one line, whatever order they come in */
+  .rev.line > * { grid-row: 1; }
+  .rev.line .lab { grid-column: 1; }
+  .rev.line .who { grid-column: 2; font-size: var(--t2); font-weight: 600; }
+  .rev.line .ft { grid-column: 3; }
+  .rev.line .fig { grid-column: 4; font-size: var(--t2); font-weight: 700; }
   /* the box and whisker the player sheet draws, one row high, with his
      week as the dot */
   .rev .rng, .rev .fillbar { grid-column: 1 / -1; position: relative;

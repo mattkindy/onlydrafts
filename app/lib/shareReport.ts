@@ -16,8 +16,9 @@ import {
 import { scoredSays } from "./scoring.ts";
 import { pointsOf, weekAtNormal, type Spread } from "./spread.ts";
 import {
-  AWARD_SAYS, quantileSays,
+  AWARD_SAYS, ordinalOf, quantileSays,
   type Award, type PlayerNote, type Report, type Scorer, type SideScore,
+  type WaiverTeam,
 } from "./weekReport.ts";
 
 /** green for a good week, red for a bad one, plain for the rest */
@@ -152,6 +153,8 @@ export interface ReportRow {
   chart?: RowChart;
   /** across the whole card, where its line would not fit in a column */
   wide?: boolean;
+  /** one player of a lineup, which the page sets a line to a player */
+  lineup?: boolean;
 }
 
 /** where a row sits across its card */
@@ -478,18 +481,77 @@ const stackRows = (report: Report): ReportRow[] =>
     }]
     : [];
 
-const freeAgentRows = (report: Report): ReportRow[] => {
-  const free = report.freeAgents;
+/** what the report calls a flex slot, the one beside it saying who filled it */
+const SLOT_SAYS: Record<string, string> = {
+  SUPER_FLEX: "SUPERFLEX", WRRB_FLEX: "FLEX", REC_FLEX: "FLEX",
+};
 
-  if (!free?.top) {
+/** where the waiver team's points would have put it among the week's scores */
+const placeSays = (team: WaiverTeam) =>
+  team.place === 1 ? "top score"
+  : team.place > team.sides ? "lowest score"
+  : `${ordinalOf(team.place)} highest score`;
+
+/** you against the waiver team, then the waiver team against who you played */
+function againstYou(team: WaiverTeam): ReportRow | null {
+  const you = team.you;
+
+  if (!you) {
+    return null;
+  }
+
+  const gap = you.points - team.points;
+  const them = you.against;
+  const edge = Math.sign(team.points - them.points);
+  // "too" where it does to them what it did to you
+  const too = edge !== 0 && edge === Math.sign(-gap) ? " too" : "";
+
+  return {
+    label: "you",
+    head: you.owner,
+    figure: scoredSays(you.points),
+    foot: [
+      gap < 0 ? `waivers beat you by ${scoredSays(-gap)}`
+      : gap > 0 ? `you beat waivers by ${scoredSays(gap)}`
+      : "you tie waivers",
+      (edge > 0 ? "they beat " : edge < 0 ? "they lose to " : "they tie ") +
+        them.owner + too,
+    // two lines in the picture, where a long team name would run off the card
+    ].join("\n"),
+    tone: gap >= 0 ? "up" : "down",
+    wide: true,
+  };
+}
+
+/** the best lineup off the waiver wire, how it would have done, and who was in it */
+const waiverRows = (report: Report): ReportRow[] => {
+  const team = report.waiverTeam;
+
+  if (!team) {
     return [];
   }
 
-  const rest = free.positions
-    .filter((its) => its.top && its.top.key !== free.top?.key)
-    .map((its) => scorerRow(its.position, its.top!, "flat"));
+  const you = againstYou(team);
 
-  return [scorerRow("top free agent", free.top, "up"), ...rest];
+  return [
+    {
+      label: "best lineup",
+      head: placeSays(team),
+      figure: scoredSays(team.points),
+      foot: "",
+      tone: "up",
+      wide: true,
+    },
+    ...(you ? [you] : []),
+    ...team.starters.map((his): ReportRow => ({
+      label: SLOT_SAYS[his.slot] ?? his.slot,
+      head: his.name,
+      figure: scoredSays(his.points),
+      foot: his.slot === his.position ? "" : his.position,
+      tone: "flat",
+      lineup: true,
+    })),
+  ];
 };
 
 /** the one row that gets the whole width and the curve behind it */
@@ -519,7 +581,7 @@ const leadRows = (report: Report): ReportRow[] => [
 /** how much of the week is in, for one somebody is still playing */
 const noteFor = (report: Report) =>
   report.provisional
-    ? `${report.finished} out of ${report.games} games final, numbers will move`
+    ? `${report.games - report.finished} ${report.games - report.finished === 1 ? "game" : "games"} still going, numbers will move`
     : null;
 
 export function layoutReport(report: Report): ReportLayout {
@@ -544,6 +606,8 @@ export function layoutReport(report: Report): ReportLayout {
     put(scoresBlock(report, y));
   }
 
+  rows("best from the waiver wire", waiverRows(report));
+
   rows("awards", awardRows(report));
   rows("best and worst by position", positionRows(report));
   rows(
@@ -553,7 +617,6 @@ export function layoutReport(report: Report): ReportLayout {
   rows("goose eggs", zeroRows(report));
   rows("waiver pickups that hurt", pickupRows(report));
   rows("best stack", stackRows(report));
-  rows("best free agents", freeAgentRows(report));
 
   return {
     width: WIDTH,

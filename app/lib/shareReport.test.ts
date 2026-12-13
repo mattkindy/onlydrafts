@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   inTwo,
-  curveOf, layoutReport, reportTextOf, spreadBarOf,
+  curveOf, footLine, layoutReport, reportTextOf, spreadBarOf,
 } from "./shareReport.ts";
 import { WIDTH } from "./shareImage.ts";
 import type { PlayerNote, Report } from "./weekReport.ts";
@@ -67,22 +67,24 @@ const report: Report = {
     points: 61.4,
   },
   pickups: [],
-  freeAgents: {
-    scoredBy: "league",
-    top: {
-      key: "Free Man", name: "Free Man", position: "WR",
-      owner: "free agent", points: 30.1,
-    },
-    positions: [
+  waiverTeam: {
+    points: 118.5,
+    starters: [
       {
-        position: "WR",
-        top: {
-          key: "Free Man", name: "Free Man", position: "WR",
-          owner: "free agent", points: 30.1,
-        },
+        key: "Free QB", name: "Free QB", position: "QB", owner: "",
+        points: 24.1, slot: "QB",
       },
-      { position: "QB", top: null },
+      {
+        key: "Free Man", name: "Free Man", position: "WR", owner: "",
+        points: 30.1, slot: "FLEX",
+      },
     ],
+    place: 2,
+    sides: 2,
+    you: {
+      owner: "Bea", points: 70,
+      against: { owner: "Ace", points: 140 },
+    },
   },
 };
 
@@ -123,8 +125,10 @@ describe("layoutReport", () => {
   it("says how far a provisional week has got", () => {
     const layout = layoutReport({ ...report, finished: 1, provisional: true });
 
-    expect(layout.note).toBe("1 out of 3 games final, numbers will move");
-    expect(reportTextOf(layout)).toContain("1 out of 3 games final, numbers will move");
+    expect(layout.note).toBe("2 games still going, numbers will move");
+    expect(reportTextOf(layout)).toContain("2 games still going, numbers will move");
+    expect(layoutReport({ ...report, finished: 2, provisional: true }).note)
+      .toBe("1 game still going, numbers will move");
   });
 
   it("says the awards, the players, and their lines", () => {
@@ -169,11 +173,55 @@ describe("layoutReport", () => {
       benched: [],
       zeroes: [],
       stack: null,
-      freeAgents: null,
+      waiverTeam: null,
     });
 
     expect(layout.blocks.map((block) => block.title))
       .toEqual(["best and worst by position"]);
+  });
+
+  it("puts the waiver wire's best lineup under the scores, against you", () => {
+    const blocks = layoutReport(report).blocks;
+    const waivers = blocks[2];
+
+    expect(waivers?.title).toBe("best from the waiver wire");
+    expect(waivers?.kind === "rows" && waivers.rows.map(
+      (row) => [row.label, row.head, row.figure, footLine(row)]))
+      .toEqual([
+        ["best lineup", "2nd highest score", "118.50", ""],
+        ["you", "Bea", "70.00", "waivers beat you by 48.50 · they lose to Ace"],
+        ["QB", "Free QB", "24.10", ""],
+        ["FLEX", "Free Man", "30.10", "WR"],
+      ]);
+    expect(waivers?.kind === "rows" && waivers.rows[1]?.tone).toBe("down");
+  });
+
+  it("says when you beat waivers, and where their score would have placed", () => {
+    const team = report.waiverTeam!;
+    const rowsOf = (waiverTeam: typeof team) => {
+      const block = layoutReport({ ...report, waiverTeam }).blocks
+        .find((its) => its.title === "best from the waiver wire");
+
+      return block?.kind === "rows" ? block.rows : [];
+    };
+    const ahead = rowsOf({
+      ...team, you: { owner: "Ace", points: 140, against: { owner: "Bea", points: 70 } },
+    });
+
+    expect(footLine(ahead[1]!)).toBe("you beat waivers by 21.50 · they beat Bea");
+    expect(ahead[1]?.tone).toBe("up");
+
+    const both = rowsOf({
+      ...team, you: { owner: "Bea", points: 70, against: { owner: "Cy", points: 100 } },
+    });
+
+    expect(footLine(both[1]!)).toBe("waivers beat you by 48.50 · they beat Cy too");
+    expect(rowsOf({ ...team, place: 1 })[0]?.head).toBe("top score");
+    expect(rowsOf({ ...team, place: 3 })[0]?.head).toBe("lowest score");
+    expect(rowsOf({ ...team, you: null }).map((row) => row.label))
+      .toEqual(["best lineup", "QB", "FLEX"]);
+    expect(rowsOf(team).map((row) => Boolean(row.lineup)))
+      .toEqual([false, false, true, true]);
   });
 
   it("keeps every line short enough for a phone to read", () => {

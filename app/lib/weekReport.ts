@@ -10,7 +10,9 @@
  * ten land in the same terms. The best lineup a side could have started
  * is worked in points, not win chance, since the week is over and there
  * is nothing left to draw. A player nobody has a line on is left out of
- * both, which can only understate what a side left on its bench.
+ * both, which can only understate what a side left on its bench. The
+ * waiver team is that same best lineup, picked from the players nobody
+ * in the league had.
  */
 
 import { PASS_CATCHERS } from "./copula.ts";
@@ -121,12 +123,33 @@ export interface Stack {
   points: number;
 }
 
-/** the best week nobody in the league had */
-export interface FreeAgents {
-  /** the league's own rates, or Sleeper's full points, whichever was used */
-  scoredBy: "league" | "ppr";
-  top: Scorer | null;
-  positions: { position: string; top: Scorer | null }[];
+/** one slot of the best lineup nobody in the league had */
+export interface WaiverStarter extends Scorer {
+  slot: string;
+}
+
+/** a side's week, by the team that had it */
+export interface SideTotal {
+  owner: string;
+  points: number;
+}
+
+/**
+ * The best lineup a team could have put out from the waiver wire alone,
+ * worked the way each side's own best lineup is: in points, once the
+ * week is played. It is set against the week's finished sides, and
+ * against yours and the side you played.
+ */
+export interface WaiverTeam {
+  points: number;
+  /** in the order the league lists its slots */
+  starters: WaiverStarter[];
+  /** where it would have finished among the week's finished sides, 1 the top */
+  place: number;
+  /** and how many sides finished, so a place past them all is the lowest */
+  sides: number;
+  /** your side, where the report knows which is yours and its game is over */
+  you: (SideTotal & { against: SideTotal }) | null;
 }
 
 /**
@@ -169,7 +192,8 @@ export interface Report {
   /** a starter who scored nothing at all, by the manager who started him */
   zeroes: Zeroes[];
   stack: Stack | null;
-  freeAgents: FreeAgents | null;
+  /** the best lineup off the waiver wire, where the provider says who scored what */
+  waiverTeam: WaiverTeam | null;
   /** pickups started this week who flopped, or kept a big week on the bench */
   pickups: PickupNote[];
 }
@@ -196,6 +220,8 @@ export interface ReportInput {
   weeks?: PlayerWeek[];
   /** the keys of every player somebody in the league has */
   rostered?: Set<string>;
+  /** your own team's name, for the waiver team set against yours */
+  mine?: string | undefined;
   /**
    * The week is known to be over, as every week before the one being
    * played is, so every game counts as final whatever the scoreboard
@@ -453,26 +479,33 @@ const takesCount = (slot: string) =>
 
 const slotsOf = (slots: string[] | null | undefined) =>
   (slots?.length ? slots : DEFAULT_SLOTS)
-    .map((slot) => ({ slot, takes: takesCount(slot) }))
+    .map((slot, at) => ({ slot, at, takes: takesCount(slot) }))
     .filter((its) => its.takes > 0)
     .sort((a, b) => a.takes - b.takes);
 
+/** a player picked for a slot, with where the league lists that slot */
+interface Pick<T> {
+  slot: string;
+  at: number;
+  his: T;
+}
+
 /**
- * The most points this side could have started.
+ * The best lineup these players make, a slot at a time.
  *
  * Slots are filled narrowest first, so a superflex is not spent on the
- * quarterback the quarterback slot needed.
+ * quarterback the quarterback slot needed. A slot nobody here can fill is
+ * left empty, which is what a manager with nobody for it would score.
  */
-export function bestPointsFor(
-  side: Side, slots: string[] | null | undefined,
-  rows: Map<string, SlateRow>, lines?: Lines,
-): number {
-  const pool = poolOf(side, rows, lines).sort((a, b) => b.points - a.points);
+function bestLineupOf<T extends Scored>(
+  pool: T[], slots: string[] | null | undefined,
+): Pick<T>[] {
+  const ranked = [...pool].sort((a, b) => b.points - a.points);
   const taken = new Set<string>();
-  let total = 0;
+  const picked: Pick<T>[] = [];
 
-  for (const { slot } of slotsOf(slots)) {
-    const his = pool.find(
+  for (const { slot, at } of slotsOf(slots)) {
+    const his = ranked.find(
       (p) => !taken.has(p.key) && slotTakes(slot, p.position));
 
     if (!his) {
@@ -480,10 +513,21 @@ export function bestPointsFor(
     }
 
     taken.add(his.key);
-    total += his.points;
+    picked.push({ slot, at, his });
   }
 
-  return total;
+  return picked;
+}
+
+const totalOf = (picked: Pick<Scored>[]) =>
+  picked.reduce((sum, { his }) => sum + his.points, 0);
+
+/** the most points this side could have started */
+export function bestPointsFor(
+  side: Side, slots: string[] | null | undefined,
+  rows: Map<string, SlateRow>, lines?: Lines,
+): number {
+  return totalOf(bestLineupOf(poolOf(side, rows, lines), slots));
 }
 
 /** the one change that would have won the game */
@@ -1050,8 +1094,15 @@ function stackOf(notes: PlayerNote[], input: ReportInput): Stack | null {
 const teamOf = (note: PlayerNote, input: ReportInput) =>
   lineOf(note.key, input.rows, input.lines)?.team ?? null;
 
-/** the best week nobody in the league had, overall and by position */
-function freeAgentsOf(input: ReportInput): FreeAgents | null {
+/**
+ * Everybody nobody in the league had that week, with what he scored.
+ *
+ * The rosters read are today's, so a player on any side that week counts
+ * as had, and one added since counts as free: the recap of last week
+ * would otherwise leave out the man picked up off it on Wednesday. A
+ * player dropped since cannot be told from one nobody ever had.
+ */
+function looseOf(input: ReportInput): Scorer[] | null {
   const weeks = input.weeks;
 
   if (!weeks?.length) {
@@ -1059,8 +1110,16 @@ function freeAgentsOf(input: ReportInput): FreeAgents | null {
   }
 
   const rostered = input.rostered ?? new Set<string>();
-  const loose = weeks
-    .filter((his) => !rostered.has(his.key) && his.points > 0)
+  const had = new Set(input.games.flatMap((game) => game.sides.flatMap(
+    (side) => [...side.starters, ...side.bench].map((his) => his.key))));
+  const since = new Set((input.pickups ?? [])
+    .filter((pickup) => pickup.week > input.week)
+    .map((pickup) => pickup.key));
+  const free = (key: string) =>
+    !had.has(key) && (!rostered.has(key) || since.has(key));
+
+  return weeks
+    .filter((his) => free(his.key) && his.points > 0)
     .map((his): Scorer => ({
       key: his.key,
       name: his.name,
@@ -1069,15 +1128,44 @@ function freeAgentsOf(input: ReportInput): FreeAgents | null {
       owner: "",
       points: his.points,
     }));
+}
+
+/** the best lineup off the waiver wire, against the week's sides and yours */
+function waiverTeamOf(
+  input: ReportInput, sides: SideLine[],
+): WaiverTeam | null {
+  const loose = looseOf(input);
+
+  if (!loose?.length || !sides.length) {
+    return null;
+  }
+
+  const picked = bestLineupOf(loose, input.slots);
+
+  if (!picked.length) {
+    return null;
+  }
+
+  const points = totalOf(picked);
+  const yours = input.mine
+    ? sides.find((side) => side.owner === input.mine)
+    : undefined;
+  const against = yours && sides.find((side) => side.owner === yours.against);
 
   return {
-    scoredBy: weeks[0]!.scoredBy,
-    top: pickBy(loose, (his) => his.points),
-    positions: POSITIONS.map((position) => ({
-      position,
-      top: pickBy(
-        loose.filter((his) => his.position === position), (his) => his.points),
-    })),
+    points,
+    starters: [...picked]
+      .sort((a, b) => a.at - b.at)
+      .map(({ slot, his }) => ({ ...his, slot })),
+    place: 1 + sides.filter((side) => side.points > points).length,
+    sides: sides.length,
+    you: yours && against
+      ? {
+        owner: yours.owner,
+        points: yours.points,
+        against: { owner: against.owner, points: against.points },
+      }
+      : null,
   };
 }
 
@@ -1088,7 +1176,7 @@ const TAIL = 0.05;
 const PAR = 0.1;
 
 /** 1st, 2nd, 3rd, 11th, 21st */
-function ordinalOf(n: number): string {
+export function ordinalOf(n: number): string {
   const teen = n % 100 >= 11 && n % 100 <= 13;
   const end = teen ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th";
 
@@ -1146,7 +1234,7 @@ export function reportFor(input: ReportInput): Report {
     benched: benchedOf(input),
     zeroes: zeroesOf(input),
     stack: stackOf(notes, input),
-    freeAgents: freeAgentsOf(input),
+    waiverTeam: waiverTeamOf(input, sides),
     pickups: pickupsOf(input),
   };
 }

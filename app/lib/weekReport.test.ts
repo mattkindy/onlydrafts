@@ -372,23 +372,91 @@ describe("reportFor, on the players nobody had", () => {
     },
   ];
 
-  it("leaves out everybody somebody in the league has", () => {
-    const report = reportFor(input({
-      weeks, rostered: new Set(["Ace-QB"]),
-    }));
-
-    expect(report.freeAgents?.top?.name).toBe("Free Man");
-    expect(report.freeAgents?.scoredBy).toBe("league");
-    expect(
-      report.freeAgents?.positions.find((its) => its.position === "K")?.top?.name,
-    ).toBe("Spare Kicker");
-    expect(
-      report.freeAgents?.positions.find((its) => its.position === "QB")?.top,
-    ).toBe(null);
+  const free = (
+    key: string, position: string, points: number,
+  ) => ({
+    key, name: key, position, team: "BUF", points, scoredBy: "league" as const,
   });
 
-  it("says nothing about free agents where the provider will not say", () => {
-    expect(reportFor(input()).freeAgents).toBe(null);
+  it("leaves out everybody somebody in the league had", () => {
+    const report = reportFor(input({
+      weeks: [...weeks, free("Kept Back", "RB", 25)],
+      rostered: new Set(["Kept Back"]),
+    }));
+
+    // Ace-QB was on Ace's side that week, rostered or not today, and the
+    // default lineup has no kicker
+    expect(report.waiverTeam?.starters.map((his) => [his.slot, his.name]))
+      .toEqual([["WR", "Free Man"]]);
+    expect(report.waiverTeam?.points).toBeCloseTo(31.4);
+  });
+
+  it("counts a player added since that week as free in it", () => {
+    const report = reportFor(input({
+      weeks: [free("Late Add", "RB", 22), free("Kept", "RB", 30)],
+      rostered: new Set(["Late Add", "Kept"]),
+      pickups: [
+        { owner: "Cy", key: "Late Add", week: 4 },
+        { owner: "Cy", key: "Kept", week: 3 },
+      ],
+    }));
+
+    expect(report.waiverTeam?.starters.map((his) => his.name))
+      .toEqual(["Late Add"]);
+  });
+
+  it("fills the league's slots narrowest first, and lists them in its order", () => {
+    const report = reportFor(input({
+      slots: ["QB", "RB", "WR", "SUPER_FLEX", "K"],
+      weeks: [
+        free("QB One", "QB", 30), free("QB Two", "QB", 25),
+        free("Back", "RB", 20), free("Wide", "WR", 15), free("Leg", "K", 9),
+        free("Nothing", "TE", 0),
+      ],
+    }));
+    const team = report.waiverTeam;
+
+    expect(team?.starters.map((his) => [his.slot, his.name])).toEqual([
+      ["QB", "QB One"], ["RB", "Back"], ["WR", "Wide"],
+      ["SUPER_FLEX", "QB Two"], ["K", "Leg"],
+    ]);
+    expect(team?.points).toBeCloseTo(99);
+    // everybody but Bea's 70 is over it
+    expect([team?.place, team?.sides]).toEqual([6, 6]);
+  });
+
+  it("sets it against your side and the side you played", () => {
+    const big = [
+      free("Q", "QB", 30), free("R1", "RB", 20), free("R2", "RB", 20),
+      free("W1", "WR", 20), free("W2", "WR", 20), free("T", "TE", 10),
+      free("F", "WR", 10),
+    ];
+    const team = reportFor(input({ weeks: big, mine: "Dot" })).waiverTeam;
+
+    expect(team?.points).toBeCloseTo(130);
+    // only Ace's 140 is over it
+    expect(team?.place).toBe(2);
+    expect(team?.you?.owner).toBe("Dot");
+    expect(team?.you?.points).toBeCloseTo(100);
+    expect(team?.you?.against.owner).toBe("Cy");
+    expect(team?.you?.against.points).toBeCloseTo(100.5);
+    expect(reportFor(input({ weeks: big, mine: "Nobody" })).waiverTeam?.you)
+      .toBe(null);
+  });
+
+  it("is only set against the games that are over", () => {
+    const team = reportFor(input({
+      weeks,
+      mine: "Ace",
+      states: states({ MIA: IN_PLAY }),
+    })).waiverTeam;
+
+    // every fixture game has a Miami player still to play
+    expect(team).toBe(null);
+  });
+
+  it("says nothing about the waiver wire where the provider will not say", () => {
+    expect(reportFor(input()).waiverTeam).toBe(null);
   });
 });
 

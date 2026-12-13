@@ -7,6 +7,7 @@
  * is a share of its row, in the page's own colours, so both themes work.
  */
 
+import { Fragment } from "preact";
 import { useMemo, useState } from "preact/hooks";
 
 import {
@@ -106,15 +107,38 @@ const CHARTS: Record<RowChart["kind"], typeof Range> = {
   fill: Fill,
 };
 
-function Row({ row }: { row: ReportRow }) {
-  const Chart = row.chart ? CHARTS[row.chart.kind] : null;
+/**
+ * The line under a row. Where its parts are separate things said, each
+ * part keeps to itself, so a narrow phone breaks the line between them
+ * and never in the middle of one.
+ */
+function Foot({ row }: { row: ReportRow }) {
+  if (row.soft || !row.foot.includes("\n")) {
+    return <span class="ft">{footLine(row)}</span>;
+  }
 
   return (
-    <div class={row.chart?.kind === "curve" ? "rev hero" : "rev"}>
+    <span class="ft">
+      {row.foot.split("\n").map((part, at) => (
+        <Fragment key={at}>
+          {at > 0 && " · "}
+          <span class="part">{part}</span>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+function Row({ row }: { row: ReportRow }) {
+  const Chart = row.chart ? CHARTS[row.chart.kind] : null;
+  const kind = row.chart?.kind === "curve" ? " hero" : row.lineup ? " line" : "";
+
+  return (
+    <div class={"rev" + kind}>
       <span class="lab">{row.label}</span>
       <span class="who">{row.head}</span>
       <span class={"fig " + row.tone}>{row.figure}</span>
-      {row.foot && <span class="ft">{footLine(row)}</span>}
+      {row.foot && <Foot row={row} />}
       {Chart && row.chart && <Chart chart={row.chart} />}
     </div>
   );
@@ -145,6 +169,28 @@ function Strip({ block }: { block: ScoresBlock }) {
         <span><i class="ktick" />median {block.middle}</span>
       </p>
     </div>
+  );
+}
+
+/**
+ * A block's rows, two across where there is room. A lineup's players
+ * follow on a line each and closer together, the way a lineup is read.
+ */
+function Rows({ rows, wide }: { rows: ReportRow[]; wide: boolean }) {
+  const lineup = rows.filter((row) => row.lineup);
+  const rest = rows.filter((row) => !row.lineup);
+  const draw = (row: ReportRow, at: number) =>
+    <Row row={row} key={row.label + row.head + at} />;
+
+  return (
+    <>
+      {rest.length > 0 && (
+        <div class={wide ? "revrows wide" : "revrows"}>{rest.map(draw)}</div>
+      )}
+      {lineup.length > 0 && (
+        <div class="revrows lineup">{lineup.map(draw)}</div>
+      )}
+    </>
   );
 }
 
@@ -180,13 +226,7 @@ export function WeekReport({ report }: { report: Report }) {
           <h4>{block.title}</h4>
           {block.kind === "scores"
             ? <Strip block={block} />
-            : (
-              <div class={block.wide ? "revrows wide" : "revrows"}>
-                {block.rows.map((row, at) => (
-                  <Row row={row} key={row.label + row.head + at} />
-                ))}
-              </div>
-            )}
+            : <Rows rows={block.rows} wide={block.wide} />}
         </section>
       ))}
 
