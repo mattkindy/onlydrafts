@@ -78,22 +78,21 @@ export function weatherWords(row: SlateRow): string | undefined {
 }
 
 /**
- * What the weather did to our number for him, as a sentence. Only ours
- * reads the forecast; Sleeper's and ESPN's make their own allowance, and
- * the breakdown on his sheet shows how much of the blend ours is.
+ * What the weather did to our number for him, in as few words as say it.
+ * Only ours reads the forecast; Sleeper's and ESPN's make their own
+ * allowance, and the breakdown on his sheet shows how much of the blend
+ * ours is.
  */
 export function skyMoved(row: SlateRow): string {
   const lift = row.weatherLift;
 
   if (lift === undefined || Math.abs(1 - lift) < 0.01) {
-    return "Not enough to move our number for him.";
+    return "no effect";
   }
 
   const how = Math.round(Math.abs(1 - lift) * 100);
 
-  return lift < 1
-    ? `Our model takes ${how}% off his number for it.`
-    : `Our model adds ${how}% to his number for it.`;
+  return `our proj ${lift < 1 ? "−" : "+"}${how}%`;
 }
 
 export function WeatherMark({ row }: { row: SlateRow }) {
@@ -114,7 +113,7 @@ export function WeatherMark({ row }: { row: SlateRow }) {
       <Tip
         label={`weather: ${skySays(w)}`}
         tone="wx"
-        says={<><b>{skySays(w)}</b> {skyMoved(row)}</>}
+        says={<><b>{skySays(w)}</b> · {skyMoved(row)}</>}
       >
         {marks.map(({ Icon }, i) => <Icon key={i} />)}
       </Tip>

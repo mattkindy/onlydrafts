@@ -29,12 +29,7 @@ export function Opp(
     <Tip
       label={`${said}, ${tone.says}`}
       tone={`foe t${tone.tier}`}
-      says={
-        <>
-          <b>{tone.says}.</b> Red is a hard matchup and green an easy one.
-          It is already in his projection.
-        </>
-      }
+      says={<b>{tone.says}</b>}
     >
       {said}
     </Tip>

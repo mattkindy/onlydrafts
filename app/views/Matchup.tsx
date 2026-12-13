@@ -173,7 +173,7 @@ function Fixture(
     <div class="slotline">
       <span class="chip">{slot}</span>
       {locked && (
-        <Tip label="locked" tone="lock" says="His game has kicked off, so he can no longer be moved.">
+        <Tip label="locked" tone="lock" says="Game started.">
           <LockIcon />
         </Tip>
       )}

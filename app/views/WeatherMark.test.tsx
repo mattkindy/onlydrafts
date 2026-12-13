@@ -74,7 +74,7 @@ describe("the forecast beside a name", () => {
 
     expect(mark.getAttribute("aria-expanded")).toBe("true");
     expect(into.querySelector(".tipsays")?.textContent)
-      .toBe("18 mph wind, 28°F, rain Our model takes 9% off his number for it.");
+      .toBe("18 mph wind, 28°F, rain · our proj −9%");
   });
 
   it("says so where the forecast left his number alone", () => {
@@ -83,7 +83,7 @@ describe("the forecast beside a name", () => {
     act(() => into.querySelector<HTMLButtonElement>(".weather button")!.click());
 
     expect(into.querySelector(".tipsays")?.textContent)
-      .toBe("45°F, rain Not enough to move our number for him.");
+      .toBe("45°F, rain · no effect");
   });
 
   it("keeps the tap from reaching the row, which opens his sheet", () => {
