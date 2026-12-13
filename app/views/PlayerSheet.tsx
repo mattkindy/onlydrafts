@@ -16,7 +16,7 @@ import type { Pays, Player } from "../lib/scoring.ts";
 import { asRound } from "../lib/picks.ts";
 import { claimWords, reasonWords, roleWords } from "../lib/sleeperWords.ts";
 import type { SlateRow } from "../lib/slate.ts";
-import { WeatherMark, weatherWords } from "./WeatherMark.tsx";
+import { skySays, WeatherMark, weatherWords } from "./WeatherMark.tsx";
 import { lineOver, movedBy } from "../lib/statLine.ts";
 import { readOf } from "../lib/playerRead.ts";
 import { workOf } from "../lib/usage.ts";
@@ -26,7 +26,11 @@ import {
   type ThisWeek, type WeekAhead, type WeekRow,
 } from "../lib/outlook.ts";
 import { layoutPlayer, sharePlayer } from "../lib/sharePlayer.ts";
-import { matchupLines } from "../lib/teamRatings.ts";
+import { lineMathOf, type LineMath, type Source } from "../lib/lineMath.ts";
+import {
+  matchupLines, matchupTone, type TeamRatingsFile,
+} from "../lib/teamRatings.ts";
+import { Opp, OppKey } from "./Opp.tsx";
 import { useDrawnFrame } from "./drawnFrame.ts";
 import { ShareButton } from "./ShareButton.tsx";
 import { useSheet } from "./useSheet.ts";
@@ -138,13 +142,16 @@ function KeyTiles(
  * played. It is there to describe the week. His projection does not read
  * it, and the note under it says so.
  */
-function Matchup({ season, position, team, opponent }: {
-  season: number | undefined;
+function Matchup({ ratings, position, team, opponent }: {
+  ratings: TeamRatingsFile | null;
   position: string;
   team: string | undefined;
   opponent: string | undefined;
 }) {
-  const lines = matchupLines(useTeamRatings(season), position, team, opponent);
+  const lines = matchupLines(ratings, position, team, opponent);
+  // the first line is the part of the defence that colours his fixture;
+  // a team defence is coloured by the whole offence, which no line says
+  const tone = position === "DEF" ? null : matchupTone(ratings, position, opponent);
 
   if (lines.length === 0) {
     return null;
@@ -155,10 +162,14 @@ function Matchup({ season, position, team, opponent }: {
       <h2>this week's matchup</h2>
       <table class="line mup">
         <tbody>
-          {lines.map((line) => (
+          {lines.map((line, i) => (
             <tr key={line.what}>
               <th>{line.what}</th>
-              <td>{line.says}</td>
+              <td>
+                {i === 0 && tone
+                  ? <span class={`foe t${tone.tier}`}>{line.says}</span>
+                  : line.says}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -168,6 +179,139 @@ function Matchup({ season, position, team, opponent }: {
         account. They describe the matchup and are not added to the
         projection, which already allows for the opponent.
       </p>
+    </>
+  );
+}
+
+const SOURCE_SAYS: Record<Source, string> = {
+  ours: "our model", sleeper: "Sleeper", espn: "ESPN",
+};
+
+const sharePct = (n: number) => `${Math.round(n * 100)}%`;
+
+/** what moved our number before the mix, a line under it where anything did */
+function oursNote(math: LineMath, row: SlateRow): string | null {
+  const said: string[] = [];
+
+  if (math.fromBoard) {
+    said.push("from the season board, since the weekly model has not seen him play this season");
+  }
+
+  if (math.weatherLift !== undefined && row.weather) {
+    const how = Math.round(Math.abs(1 - math.weatherLift) * 100);
+
+    said.push(`${how}% ${math.weatherLift < 1 ? "lower" : "higher"} for the weather (${skySays(row.weather)})`);
+  }
+
+  return said.length ? said.join("; ") : null;
+}
+
+/** the sentence under the sum, which says where its pieces come from */
+function sumSays(
+  math: LineMath, position: string, sleeperHas: boolean, inLeague: boolean,
+): string {
+  if (math.kind === "ours") {
+    return !sleeperHas
+      ? "Sleeper has no line for him, so his line is our number alone."
+      : position === "DEF"
+        ? "A defence's line is our number alone."
+        : "His line is our number alone.";
+  }
+
+  const qb = math.parts.find((p) => p.less !== 0);
+  const lean = !qb
+    ? ""
+    : qb.less > 0
+      ? ` Sleeper's quarterback numbers have run high this season, so ${qb.less.toFixed(1)} comes off his before the mix.`
+      : ` Sleeper's quarterback numbers have run low this season, so ${(-qb.less).toFixed(1)} goes on his before the mix.`;
+
+  return (inLeague ? "Every number is in your league's scoring. " : "") +
+    "The shares are the mix that has ranked players best over past seasons." + lean;
+}
+
+/**
+ * This week's line as the sum it is: each projection beside its share and
+ * what it puts in, the parts adding up to the line, then his chance of
+ * playing where the injury report leaves him in doubt. A bar over the
+ * table shows how much of the line each one makes, in the colours the
+ * rows under it are keyed by.
+ */
+function LineSum({ math, row, position, inLeague }: {
+  math: LineMath; row: SlateRow; position: string;
+  /** a league is connected, so the rows were scored its way */
+  inLeague: boolean;
+}) {
+  if (math.kind === "benched") {
+    return (
+      <>
+        <h2>how his line adds up</h2>
+        <p class="hint">
+          Sleeper lists him without a projection, which means he is not
+          expected to play, so his line is 0 whatever the others say.
+        </p>
+      </>
+    );
+  }
+
+  const parts = math.parts;
+  const note = oursNote(math, row);
+
+  return (
+    <>
+      <h2>how {math.line.toFixed(1)} adds up</h2>
+      {parts.length > 1 && math.blend > 0 && (
+        <div
+          class="lsbar" role="img"
+          aria-label={parts.map((p) => `${SOURCE_SAYS[p.source]} ${p.adds.toFixed(1)}`).join(", ") +
+            `, ${math.blend.toFixed(1)} in all`}
+        >
+          {parts.filter((p) => p.adds > 0).map((p) => (
+            <span
+              key={p.source} class={"lseg s-" + p.source} style={{ flexGrow: p.adds }}
+              title={`${SOURCE_SAYS[p.source]}: ${p.adds.toFixed(1)}`}
+            />
+          ))}
+        </div>
+      )}
+      <table class="lsum">
+        <thead>
+          <tr><th /><th>proj</th><th>share</th><th>adds</th></tr>
+        </thead>
+        <tbody>
+          {parts.map((p) => (
+            <Fragment key={p.source}>
+              <tr>
+                <th><i class={"lsw s-" + p.source} aria-hidden="true" />{SOURCE_SAYS[p.source]}</th>
+                <td>
+                  {p.points.toFixed(1)}
+                  {p.less !== 0 && (
+                    <small> {p.less > 0 ? "−" : "+"}{Math.abs(p.less).toFixed(1)}</small>
+                  )}
+                </td>
+                <td>× {sharePct(p.share)}</td>
+                <td>{p.adds.toFixed(1)}</td>
+              </tr>
+              {p.source === "ours" && note && (
+                <tr class="lnote"><td colSpan={4}>{note}</td></tr>
+              )}
+            </Fragment>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th colSpan={3}>{math.chance !== undefined ? "if he plays" : "his line"}</th>
+            <td>{math.blend.toFixed(1)}</td>
+          </tr>
+          {math.chance !== undefined && (
+            <tr>
+              <th colSpan={2}>chance he plays</th>
+              <td>× {sharePct(math.chance)}</td>
+              <td>{math.line.toFixed(1)}</td>
+            </tr>
+          )}
+        </tfoot>
+      </table>
+      <p class="hint">{sumSays(math, position, row.sleeper !== null, inLeague)}</p>
     </>
   );
 }
@@ -259,7 +403,12 @@ function PlayedWeeks({ rows, position }: { rows: WeekRow[]; position: string }) 
  * the total above can be checked against the rows. The next few show,
  * and the rest of the season opens on a tap.
  */
-function ComingWeeks({ weeks, thisWeek }: { weeks: WeekAhead[]; thisWeek?: ThisWeek }) {
+function ComingWeeks({ weeks, thisWeek, position, ratings }: {
+  weeks: WeekAhead[];
+  thisWeek?: ThisWeek | undefined;
+  position: string;
+  ratings: TeamRatingsFile | null;
+}) {
   const list = useOpening(weeks);
 
   if (!weeks.length) {
@@ -281,8 +430,8 @@ function ComingWeeks({ weeks, thisWeek }: { weeks: WeekAhead[]; thisWeek?: ThisW
       {list.shown.map(({ w, opp, band, chance }) => (
         <div class={"wk" + cols} key={w}>
           <span>w{w}</span>
-          <span>
-            {opp}
+          <span class="wkopp">
+            <WeekOpp opp={opp} position={position} ratings={ratings} />
             {w === thisWeek?.week && thisWeek.row && (
               <WeatherMark row={thisWeek.row} />
             )}
@@ -308,10 +457,25 @@ function ComingWeeks({ weeks, thisWeek }: { weeks: WeekAhead[]; thisWeek?: ThisW
         <span />
         {doubt && <span />}
       </div>
+      {/* the rows add up to the total over them, and this says so, a
+          doubtful week counted at his chance of playing it */}
+      {list.more <= 0 || list.open
+        ? (
+          <div class={"wk wksum" + cols}>
+            <span /><span />
+            <span class="wksaid">
+              {doubt ? "added up, each at his chance of playing" : "added up"}
+            </span>
+            <span class="wkpts">{expectedOf(weeks).toFixed(1)}</span>
+            {doubt && <span />}
+          </div>
+        )
+        : null}
       <p class="pkey">
         <span><i class="kseg k-range" />80% range</span>
         <span><i class="kseg k-usual" />50% range</span>
         <span><i class="ktick" />proj</span>
+        {ratings && <span>matchup <OppKey /></span>}
       </p>
       {list.more > 0 && (
         <button class="textbtn more" onClick={list.toggle}>
@@ -324,6 +488,18 @@ function ComingWeeks({ weeks, thisWeek }: { weeks: WeekAhead[]; thisWeek?: ThisW
 
 /** the opponent as short as a small label can hold: "NYG" at home, "@DAL" away */
 const shortOpp = (opp: string) => opp.replace(/^v\s+/, "").replace(/^@\s+/, "@");
+
+/** a week's opponent as the board writes it, "v NYG" or "@ PHI", coloured */
+function WeekOpp({ opp, position, ratings }: {
+  opp: string; position: string; ratings: TeamRatingsFile | null;
+}) {
+  const away = opp.startsWith("@");
+  const team = opp.replace(/^[v@]\s*/, "");
+
+  return team
+    ? <Opp opponent={team} home={!away} position={position} ratings={ratings} short />
+    : <span class="foe">{opp}</span>;
+}
 
 /** how many weeks back the form chart looks, and how many ahead the read reads */
 const FORM_WEEKS = 5;
@@ -1123,11 +1299,14 @@ export function PlayerSheet(props: Props) {
 
   const sheet = useSheet(props.onClose);
   const finish = useFinish(props.season, p.key, pays);
+  // how hard each opponent is, for the colours on his fixtures
+  const ratings = useTeamRatings(props.season);
+  const math = lineMathOf(props.thisWeek?.row, props.thisWeek?.mix);
 
   return (
     <div id="overlay" class="open" onClick={props.onClose}>
       <div
-        class="sheet" ref={sheet} role="dialog" aria-modal="true"
+        class="sheet acts" ref={sheet} role="dialog" aria-modal="true"
         aria-label={p.name} onClick={(e) => e.stopPropagation()}
       >
         <button class="close" aria-label="close" onClick={props.onClose}>
@@ -1135,11 +1314,12 @@ export function PlayerSheet(props: Props) {
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
-        <h3>{p.name}</h3>
-        <div class="psub">
-          <div class="sub">{p.position} &middot; {p.team ?? "no team"}</div>
+        {/* beside the close button in the corner. It used to be a pill at
+            the right end of the line under the name, and on a phone the
+            close button's circle came down over it */}
+        <span class="sheetshare">
           <ShareButton
-            label="share"
+            label="share" only
             onShare={() => sharePlayer(layoutPlayer({
               name: p.name, position: p.position, team: p.team, league: props.league,
               thisWeek: props.thisWeek ? { week: props.thisWeek.week, row: now } : undefined,
@@ -1147,6 +1327,10 @@ export function PlayerSheet(props: Props) {
               playoffFrom: props.playoffFrom,
             }))}
           />
+        </span>
+        <h3>{p.name}</h3>
+        <div class="psub">
+          <div class="sub">{p.position} &middot; {p.team ?? "no team"}</div>
         </div>
         {read.length > 0 && (
           <div class="read" aria-label="the read">
@@ -1165,9 +1349,15 @@ export function PlayerSheet(props: Props) {
               {now
                 ? <WeekShape row={now} position={p.position} />
                 : <p class="hint">No game in week {props.thisWeek?.week}: his bye.</p>}
+              {now && math && props.thisWeek?.row && (
+                <LineSum
+                  math={math} row={props.thisWeek.row} position={p.position}
+                  inLeague={props.league !== undefined}
+                />
+              )}
               {now && now.got === null && (
                 <Matchup
-                  season={props.season} position={p.position}
+                  ratings={ratings} position={p.position}
                   team={props.thisWeek?.row?.team || p.team || undefined}
                   opponent={props.thisWeek?.row?.opponent}
                 />
@@ -1185,7 +1375,9 @@ export function PlayerSheet(props: Props) {
                   />
                 )
                 : <Season p={p} />}
-              <ComingWeeks weeks={ahead} thisWeek={props.thisWeek} />
+              <ComingWeeks
+                weeks={ahead} thisWeek={props.thisWeek} position={p.position} ratings={ratings}
+              />
             </>
           )}
           {on === "behind" && (

@@ -811,12 +811,12 @@ describe("a week row keeps its shape", () => {
 
     // the last week of the season, since a week already played says
     // what he scored in it and this is about the ones still ahead
-    const weeks = Array.from(where.querySelectorAll(".wk"))
+    const weeks = Array.from(where.querySelectorAll(".wk:not(.wksum)"))
       .filter((one) => one.querySelector(".wkpts"));
     const row = weeks[weeks.length - 1]!;
 
     expect(Array.from(row.children).map((k) => k.className || "plain"))
-      .toEqual(["plain", "plain", "bar", "wkpts"]);
+      .toEqual(["plain", "wkopp", "bar", "wkpts"]);
     expect(row.querySelector(".wkpts")!.textContent).toMatch(/^\d+\.\d$/);
 
     // the average barely moves, so the bar carries the swing as well
@@ -861,10 +861,13 @@ describe("a week row keeps its shape", () => {
 
     // and the one still to come, with only its line
     await openPane(where, "projections");
-    const coming = Array.from(where.querySelectorAll(".wk"))
+    const coming = Array.from(where.querySelectorAll(".wk:not(.wksum)"))
       .filter((one) => one.querySelector(".wkpts"));
 
     expect(coming.map((one) => one.children[0]!.textContent)).toEqual(["w3"]);
+    // and the weeks added up under them, which with one week is that week
+    expect(where.querySelector(".wksum .wkpts")!.textContent)
+      .toBe(coming[0]!.querySelector(".wkpts")!.textContent);
   });
 
   it("says the slate's line for the week the slate covers", async () => {

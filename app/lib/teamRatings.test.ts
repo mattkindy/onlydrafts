@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  defencePlace, defenceSays, defenceTable, matchupLines, offencePlace, offenceSays,
-  ordinal, placeTone, type ClubRating, type TeamRatingsFile,
+  defencePlace, defenceSays, defenceTable, matchupLines, matchupTone, offencePlace,
+  offenceSays, ordinal, placeTone, tierOf, type ClubRating, type TeamRatingsFile,
 } from "./teamRatings.ts";
 
 /** a club whose every rating is the one number, so its places are easy to read */
@@ -130,5 +130,46 @@ describe("the table of defences", () => {
     expect([1, 8, 9, 24, 25, 32].map((rank) => placeTone(rank, 32))).toEqual([
       "tough", "tough", "", "", "soft", "soft",
     ]);
+  });
+});
+
+describe("the colour of a matchup", () => {
+  it("splits a full league into fifths, the toughest first", () => {
+    const tiers = Array.from({ length: 32 }, (_, i) => tierOf(i + 1, 32));
+
+    expect([1, 2, 3, 4, 5].map((t) => tiers.filter((x) => x === t).length))
+      .toEqual([7, 6, 6, 6, 7]);
+    expect(tiers[0]).toBe(1);
+    expect(tiers[31]).toBe(5);
+  });
+
+  it("keeps the first club toughest and the last softest in a small table", () => {
+    expect(tierOf(1, 4)).toBe(1);
+    expect(tierOf(4, 4)).toBe(5);
+    // a table of one has no ends to be at
+    expect(tierOf(1, 1)).toBe(3);
+    expect(tierOf(1, 0)).toBe(3);
+  });
+
+  it("reads a back against the run and a tight end against tight ends", () => {
+    expect(matchupTone(file, "RB", "NE")).toMatchObject({
+      tier: 1, says: "NE: toughest of 4 against the run",
+    });
+    expect(matchupTone(file, "TE", "DET")?.place).toEqual({ rank: 1, of: 4 });
+    expect(matchupTone(file, "WR", "MIA")?.tier).toBe(5);
+  });
+
+  it("colours a team defence by the offence it meets, the best the hardest", () => {
+    expect(matchupTone(file, "DEF", "DET")).toMatchObject({
+      tier: 1, says: "DET offence: best of 4",
+    });
+    expect(matchupTone(file, "DEF", "NYJ")?.tier).toBe(5);
+  });
+
+  it("has no colour for a kicker, an unrated club or a missing file", () => {
+    expect(matchupTone(file, "K", "NE")).toBeNull();
+    expect(matchupTone(file, "WR", "LV")).toBeNull();
+    expect(matchupTone(null, "WR", "NE")).toBeNull();
+    expect(matchupTone(file, "WR", undefined)).toBeNull();
   });
 });

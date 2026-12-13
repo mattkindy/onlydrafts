@@ -26,6 +26,11 @@ import {
   catchShiftOf, hurtWord, type Slate, type SlateRow, type WeekRef,
 } from "../lib/slate.ts";
 import { WeatherMark } from "./WeatherMark.tsx";
+import { LockIcon } from "./icons.tsx";
+import { Opp } from "./Opp.tsx";
+import { Tip } from "./Tip.tsx";
+import { useTeamRatings } from "./useTeamRatings.ts";
+import type { TeamRatingsFile } from "../lib/teamRatings.ts";
 import { WeekPicker } from "./WeekPicker.tsx";
 import { gainPct, nameOf, pct, WORTH_A_MOVE } from "./Advice.tsx";
 import { injuryBadge, WORRYING } from "./Draft.tsx";
@@ -148,15 +153,37 @@ function InjuryBadge(
   );
 }
 
-/** everything worth flagging beside a name: what he is listed as, and the sky */
-function Marks(
-  { his, row }: { his: Listed | undefined; row: SlateRow | undefined },
+/**
+ * The small line over a name: his slot or position, a lock once his game
+ * has kicked off, whom he plays coloured by how hard they are, and the
+ * sky where it could move him. The fixture and the weather used to follow
+ * the name, and on a phone the weather mark fell to a line of its own
+ * under any name of more than a dozen letters, which made those rows a
+ * line taller than the rest.
+ */
+function Fixture(
+  { slot, row, locked, ratings }: {
+    slot: string;
+    row: SlateRow | undefined;
+    locked: boolean;
+    ratings: TeamRatingsFile | null;
+  },
 ) {
   return (
-    <>
-      <InjuryBadge his={his} row={row} />
+    <div class="slotline">
+      <span class="chip">{slot}</span>
+      {locked && (
+        <Tip label="locked" tone="lock" says="His game has kicked off, so he can no longer be moved.">
+          <LockIcon />
+        </Tip>
+      )}
+      {/* a week with no game says so where the game would be */}
+      {row?.bye && <span class="badge bad">bye</span>}
+      {row && !row.bye && row.opponent && (
+        <Opp opponent={row.opponent} home={row.home} position={row.position} ratings={ratings} />
+      )}
       {row && <WeatherMark row={row} />}
-    </>
+    </div>
   );
 }
 
@@ -269,7 +296,7 @@ function MoveLine(
 }
 
 function Slot(
-  { slot, starter, rows, states, lines, listed, onMore, move, canMove, children }: {
+  { slot, starter, rows, states, lines, listed, onMore, move, canMove, ratings, children }: {
     slot: string;
     starter: Side["starters"][number];
     rows: Map<string, SlateRow>;
@@ -280,6 +307,7 @@ function Slot(
     move?: Move | undefined;
     /** whether anyone in the lineup can still be moved, which is all locked means */
     canMove: boolean;
+    ratings: TeamRatingsFile | null;
     children?: ComponentChildren;
   },
 ) {
@@ -291,18 +319,14 @@ function Slot(
 
   return (
     <section class={"slot-card" + (move ? " moved" : "")}>
-      <div class="slotline">
-        <span class="chip">{slot}</span>
-        {locked && <span class="lock">locked</span>}
-      </div>
+      <Fixture slot={slot} row={row} locked={locked} ratings={ratings} />
       <h3>
         <PlayerName
           name={nameOf(starter.key, rows, lines, starter.name)}
           team={his.line?.team}
           onOpen={onMore ? () => onMore(starter.key) : undefined}
         />
-        {row?.bye && <span class="badge bad">bye</span>}
-        <Marks his={listed.get(starter.key)} row={row} />
+        <InjuryBadge his={listed.get(starter.key)} row={row} />
       </h3>
 
       <div class="slot-figs">
@@ -324,13 +348,14 @@ function Slot(
  * so this is a list to glance at, folded until opened.
  */
 function BenchList(
-  { side, rows, states, lines, listed, onMore }: {
+  { side, rows, states, lines, listed, onMore, ratings }: {
     side: Side;
     rows: Map<string, SlateRow>;
     states: Map<string, GameState>;
     lines: Lines;
     listed: Map<string, Listed>;
     onMore?: ((key: string) => void) | undefined;
+    ratings: TeamRatingsFile | null;
   },
 ) {
   const [open, setOpen] = useState(false);
@@ -358,17 +383,24 @@ function BenchList(
           {bench.map(({ p, line }) => {
             const row = rows.get(p.key);
             const { left } = lineAndLeft(p.key, undefined, rows, states, lines);
+            const where = starterState({ key: p.key }, rows, states, lines)?.where;
+            const position = row?.position ?? line?.position;
 
             return (
               <li key={p.key}>
                 <span class="optname">
+                  {position && (
+                    <Fixture
+                      slot={position} row={row} ratings={ratings}
+                      locked={where !== undefined && where !== "pre"}
+                    />
+                  )}
                   <PlayerName
                     name={nameOf(p.key, rows, lines, p.name)}
                     team={line?.team}
                     onOpen={onMore ? () => onMore(p.key) : undefined}
                   />
-                  {row?.bye && <span class="badge bad">bye</span>}
-                  <Marks his={listed.get(p.key)} row={row} />
+                  <InjuryBadge his={listed.get(p.key)} row={row} />
                 </span>
                 <span class="optfigs">
                   {row?.bye ? <Fig label="proj" col="proj">–</Fig> : <Numbers line={line} left={left} />}
@@ -383,7 +415,7 @@ function BenchList(
 }
 
 function Lineup(
-  { side, slots, rows, states, lines, listed, onMore, moves, onFind, players, worries }: {
+  { side, slots, rows, states, lines, listed, onMore, moves, onFind, players, worries, ratings }: {
     side: Side;
     slots: string[] | null;
     rows: Map<string, SlateRow>;
@@ -395,6 +427,7 @@ function Lineup(
     onFind?: ((position: string) => void) | undefined;
     players?: { href: string; name: string } | undefined;
     worries: Worry[];
+    ratings: TeamRatingsFile | null;
   },
 ) {
   // which columns any row fills, so a wide screen can head the rows once
@@ -434,6 +467,7 @@ function Lineup(
             onMore={onMore}
             move={move}
             canMove={canMove}
+            ratings={ratings}
           >
             {move && <MoveLine move={move} onMore={onMore} onFind={onFind} players={players} />}
           </Slot>
@@ -455,7 +489,10 @@ function Lineup(
         );
       })}
     </div>
-      <BenchList side={side} rows={rows} states={states} lines={lines} listed={listed} onMore={onMore} />
+      <BenchList
+        side={side} rows={rows} states={states} lines={lines} listed={listed}
+        onMore={onMore} ratings={ratings}
+      />
     </div>
   );
 }
@@ -926,6 +963,8 @@ export function MyMatchup(props: Props) {
   const ahead = Boolean(props.picked?.ahead);
   const states = ahead ? NOTHING_KICKED_OFF : live.states;
   const { remainder, trouble } = live;
+  // how hard each starter's opponent is, for the colour beside it
+  const ratings = useTeamRatings(props.picked?.season);
 
   const shift = catchShiftOf(props.pays ?? {}, props.boardPerCatch);
   const lines = useMemo(
@@ -1146,6 +1185,7 @@ export function MyMatchup(props: Props) {
             onFind={props.onFind}
             players={goPlayers}
             worries={worries}
+            ratings={ratings}
           />
           </div>
           <div class="mcol act rhythm">
