@@ -63,8 +63,8 @@ says which: `walkBandEval.ts`, `twoPointEval.ts`, `sourceCompare.ts`,
 `injuryStatusEval.ts`, `outSpellEval.ts`, `weatherEval.ts`, `simAgreement.ts`,
 `bandSourceEval.ts`, `inSeasonRowsEval.ts`, `weeklyInteractionEval.ts`,
 `blowoutProbe.ts`, `seasonsAheadEval.ts`, `qbLineBiasEval.ts`,
-`defenceLeagueEval.ts`, `defenceLinkEval.ts`, `surpriseEval.ts` and
-`walkGapEval.ts`.
+`defenceLeagueEval.ts`, `defenceLinkEval.ts`, `surpriseEval.ts`,
+`walkGapEval.ts`, `depthWeekEval.ts` and `signalScan.ts`.
 `inSeasonScorecard.ts` scores the slates the site shipped this season
 against the box scores, and is worth running again as weeks come in.
 
@@ -6118,6 +6118,67 @@ two columns cost 0.51 ± 0.21 where some of the group is out, which is the
 stale chart showing. Nothing ships. `DEPTH_DATED` stays, off, and
 `loadBlendRows` takes the weekly model's extra columns so a bench can try
 more.
+
+## What the published lines underweight
+
+`signalScan.ts`. Every bench before it tested one idea against Sleeper and
+ESPN, whose history is three seasons. This rebuilds our line walk forward
+for 2019 to 2026 (18,273 player-weeks at five points or more) and scans 46
+signals by position against what it missed, most of them unused: inputs
+the weekly model builds and ignores, red-zone and end-zone shares, depth
+of target, yards after the catch and catch rate from the play-by-play
+touches (2021 on), the share of passes he was on the field for and its
+trend (2022 on), last season's scoring share, pace, rest, wind and cold.
+
+**Against our own line**, ten pass a t of 3 with the sign held in nearly
+every season. For receivers: catch rate, target share, catches and yards,
+the injury report, wind and his side's pace (a fast side's receivers
+score less than their line). For tight ends: the trend in his share of
+pass plays. For quarterbacks: wind and games missed. They are all small,
+correlations of .04 to .08, and as corrections fitted on earlier seasons
+they gain 0.01 to 0.11 points of pair accuracy each, +0.14 for the eight
+receiver signals together, and swing by season. A boosted tree on every
+signal loses about a point at every position, fitted on four seasons or
+fewer.
+
+**Against Sleeper's miss**, 2024 to 2026, the published line runs
+high on receivers whose quarterback is out (r −.057, t −3.6, every
+season), low on backs on a favoured side or in a high total, and high on
+receivers in wind or on the injury report. Our model has all of these,
+and the shipped blend passes on a tenth of it.
+
+Each way below is fitted on two of 2024 to 2026 and scored on the third,
+against the shipped line (0.1 ours, 0.45 Sleeper, 0.45 ESPN at Sleeper's
+level), which orders 65.99% of pairs on the 6,165 rows that have all
+three lines.
+
+| way | gain | 2024 | 2025 | 2026 |
+|---|---|---|---|---|
+| the three weights picked again by position | −0.09 ± 0.05 | −0.19 | −0.05 | +0.00 |
+| shipped + the set fixed beforehand (who is out, QB out, spread, total, wind, report) | +0.19 ± 0.08 | +0.27 | +0.24 | −0.07 |
+| shipped + spread | +0.12 ± 0.04 | +0.11 | +0.12 | +0.14 |
+| shipped + limited in practice | +0.10 ± 0.04 | +0.14 | +0.06 | +0.11 |
+| shipped + questionable | +0.07 ± 0.04 | +0.13 | +0.01 | +0.08 |
+| shipped + wind | +0.13 ± 0.06 | +0.16 | +0.16 | +0.00 |
+| shipped + those four | +0.25 ± 0.08 | +0.25 | +0.23 | +0.31 |
+
+The weights picked again jump from season to season (a quarterback's
+weight on ours goes 0.05, 0.45, 0.50), so the shipped weights stand. What
+gains is a correction by factor: a standard deviation of spread is worth
++0.33 points to a quarterback, +0.45 to a back and +0.33 to a tight end
+over the shipped line; being limited in practice −0.22 to −0.28 at
+quarterback, back and receiver; questionable −0.43 at quarterback and
+−0.25 at receiver; wind −0.54 at quarterback and −0.35 at receiver,
+though it costs at tight end. 2026 has no wind in the file yet, which is
+its +0.00.
+
+The last row is the most hopeful reading. The four were kept for gaining
+in every season, which is picking on the seasons it is scored on, and
+spread was first seen in the scan against Sleeper's miss on the same
+rows. The practice report and questionable came from the scan against
+our own line over 2019 to 2025, and wind from `surpriseEval.ts`, so they
+carry more weight than spread does. Nothing ships yet; the rest of 2026
+and 2027 are the test.
 
 ## Other sources, and what each would take
 

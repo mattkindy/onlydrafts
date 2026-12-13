@@ -145,6 +145,17 @@ of these are in `scripts/README.md`.
   from 2021); `scripts/README.md` has where. The props have no licence, so
   a bench, not a feed.
 
+- **Correct the shipped line by factor, not by weight** (`signalScan.ts`).
+  Sleeper and ESPN underweight the spread, the practice report,
+  questionable and wind, which our model has and the blend passes on a
+  tenth of. As a correction fitted on two seasons and scored on the
+  third, the four gain +0.25 ± 0.08 pairs over the shipped line (+0.25,
+  +0.23, +0.31), but they were picked on those seasons; spread alone
+  gains in all three (+0.11, +0.12, +0.14) and was also first seen there.
+  Picking the three weights again loses. Score the correction fitted on
+  2024 to 2026 on the rest of 2026 and on 2027 as they are played, and
+  ship it if it holds.
+
 ## Decided against, with reasons recorded
 
 - **The depth chart for the week instead of the preseason one**
