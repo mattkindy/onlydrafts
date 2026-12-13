@@ -63,16 +63,16 @@ describe("inside our number", () => {
       ["his usage", "+1.5"],
       ["WR pts MIA allows", "−0.1"],
       ["away", "−0.1"],
-      ["team total 29", "+0.5"],
+      ["Vegas: CHI to score 29", "+0.5"],
       ["weather, 15 mph wind, 82°F", "−0.3"],
     ]);
   });
 
-  it("prints the team total as a book does", async () => {
+  it("prints the points the betting line has his side scoring as a book does", async () => {
     const said = async (n: number) =>
-      (await sheetWith(n)).map(([label]) => label).find((l) => l!.startsWith("team total"));
+      (await sheetWith(n)).map(([label]) => label).find((l) => l!.startsWith("Vegas"));
 
-    expect(await said(24.5)).toBe("team total 24.5");
-    expect(await said(16.25)).toBe("team total 16.25");
+    expect(await said(24.5)).toBe("Vegas: CHI to score 24.5");
+    expect(await said(16.25)).toBe("Vegas: CHI to score 16.25");
   });
 });
