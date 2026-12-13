@@ -6088,6 +6088,37 @@ and red-zone usage feed who gets the ball and who scores. The third is
 a level to set, and the fourth a draw to add and bench. All four are in
 `BACKLOG.md`.
 
+## The depth chart for the week
+
+`depthWeekEval.ts`. From 2025 the weekly model handed every week the last
+depth chart before the opener, though the release has a dated snapshot
+nearly every day of the season. The chart decides who takes a ruled-out
+teammate's work in `weeklyVolume.ts`, the channel `surpriseEval.ts` found
+our number ahead on. `DEPTH_DATED=1` reads, for each side, the last
+snapshot dated before its game. The rows are `blendRows.ts`'s for 2025 and
+2026, built once each way and scored on the 3,604 player-weeks both
+builds share. Our line moves on 1,391 of them, by 0.043 points on average.
+
+| pair accuracy, both seasons | rows | preseason | for the week | gain |
+|---|---|---|---|---|
+| ours alone | 3604 | 63.77 | 63.76 | −0.01 ± 0.02 |
+| ours, some of his group out | 625 | 64.29 | 64.19 | −0.10 ± 0.13 |
+| 0.8 Sleeper + 0.2 ours | 3604 | 65.00 | 65.02 | +0.01 ± 0.01 |
+| our expected touches, by touches | 2988 | 67.19 | 67.26 | +0.07 ± 0.07 |
+| the same, some of his group out | 556 | 66.19 | 66.68 | +0.49 ± 0.27 |
+
+The chart for the week tells who picks up the work better, in both
+seasons (+0.27 and +0.78 where someone is out, 12 weeks won to 6), but a
+change that size in expected touches is worth too little to the ridge to
+move the points. Giving the ridge the chart itself as well, as starter
+and as third or lower (`depthStarter` and `depthReserve`, columns it has
+and does not use), reads +0.04 ± 0.06 for ours alone (+0.00 in 2025, +0.12
+in 2026) and +0.02 ± 0.02 for the blend. With the preseason chart the same
+two columns cost 0.51 ± 0.21 where some of the group is out, which is the
+stale chart showing. Nothing ships. `DEPTH_DATED` stays, off, and
+`loadBlendRows` takes the weekly model's extra columns so a bench can try
+more.
+
 ## Other sources, and what each would take
 
 - **Betting lines on players** (receiving yards, carries, touchdown
@@ -6129,7 +6160,8 @@ Sleeper's and Open-Meteo's own hosts among them).
   teammate's touches in the weekly volume model (`targetsExpected`,
   `carriesExpected`), the one place `surpriseEval.ts` found our number
   ahead of the consensus. The snapshots are already in `data/raw`, 121
-  in-season days of them for 2025.
+  in-season days of them for 2025. Benched under "The depth chart for
+  the week": better touches, the same points.
 - **Who is on the field, back to 2016.** `pbp_participation` is published
   for 2016 to 2021 too (21 to 22 MB a season, `offense_players` filled),
   though `fetchData.ts` starts at 2022 and says earlier seasons have

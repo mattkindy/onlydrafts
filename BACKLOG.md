@@ -140,13 +140,6 @@ of these are in `scripts/README.md`.
   ESPN's lines and at −.01 in the walk. Mixed into ESPN it adds .003, so
   none of this is worth doing for the slate unless it closes the gap on
   ESPN's touch line first.
-- **Read the depth chart for the week, not the preseason one.** From 2025
-  `weeklyStatus.ts` hands every week the last chart before the opener,
-  though the release has dated snapshots through the season and they are
-  already on disk. It decides who takes a ruled-out teammate's work in
-  `weeklyVolume.ts`, which is where `surpriseEval.ts` found our edge.
-  Cheapest of the data leads; bench it on 2025 and 2026 with the
-  teammate-out rows.
 - **Bench prop lines and FantasyPros' rankings against ESPN's touch line.**
   Free histories exist (2026 weeks 2 to 14 of scraped props, FantasyPros
   from 2021); `scripts/README.md` has where. The props have no licence, so
@@ -154,6 +147,11 @@ of these are in `scripts/README.md`.
 
 ## Decided against, with reasons recorded
 
+- **The depth chart for the week instead of the preseason one**
+  (`depthWeekEval.ts`, December 2026). Better expected touches where a
+  teammate is out (+0.49 ± 0.27 pairs), no change to the points (−0.01
+  ours, +0.01 the blend), and the chart as ridge columns +0.04 ± 0.06.
+  `DEPTH_DATED=1` keeps it to hand.
 - Season-average snap share as a season-model feature; it measures
   inverse efficiency.
 - Injury prediction. Evaluation scores per game played instead.
