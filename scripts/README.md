@@ -5946,18 +5946,33 @@ all      5738   0.162 (0.052)   51.4%                        5.24    5.31   5.24
   over, on 22), so a bigger disagreement is no surer one. Leaning on us
   more past 1, 2, 3 or 4 points picks up nothing on two seasons scored on
   the third.
-- It sees busts and not big weeks. Of the tenth of weeks furthest below
-  the consensus, we were 2 or more under on 15.8% against 10% on every
-  row, and 2 or more over on 5.0%. The tenth furthest above comes no more
-  often either way (11.1% and 9.3%). A week falls short of the consensus
-  56.5% of the time, so the share of weeks that go our way runs high for
-  a lean under and low for a lean over without meaning anything.
+- It does not see busts coming, though in points it looks as if it does.
+  Of the tenth of weeks furthest below the consensus in points, we were 2
+  or more under on 15.8% against 10% on every row. But a gap of 2 points
+  sits on bigger lines (a consensus of 13.7 against 10.4), where a
+  seven point miss is ordinary. Taken as a share of the consensus, the
+  weeks we are 2 or more under bust 8.7% of the time and the ones we are
+  2 or more over 13.9%, with big weeks 6.5% and 13.6%: a lean over is a
+  smaller, more volatile line, not a call. A week under half the shipped
+  line comes 21% to 28% of the time wherever we sit against 24.9% on every
+  row, higher only 30% or more under (31.0%, on 158 rows, and in 2024
+  alone), and the floor drawn as the build draws it holds back 11.1% of
+  the weeks we are 20% or more under against 10.3% on every row. No split
+  of those under-calls by why (back from missing games, on the report,
+  teammates back, few games behind him, position) holds a bust rate that
+  stands out from twelve others.
+- A week falls short of the consensus 56.5% of the time, so the share of
+  weeks that go our way runs high for a lean under and low for a lean
+  over without meaning anything.
 - It is twice as strong with a teammate out. Where a sixth or more of his
   group's recent work belongs to teammates ruled out (531 rows), the slope
   is 0.34 (0.16) and 41% of the gaps of 2 or more close our way. A larger
   share of ours in those weeks, picked on two seasons, gains +0.02 (0.13),
   +0.09 (0.05) and +0.24 (0.16) points of pair accuracy, 20 weeks won to
   15 lost. The shares picked are 0.5 to 0.8.
+  Most of it is the weeks we lean over (63% of 38 wide gaps close our
+  way) and receivers, and it is 44%, 64% and 9% by season, so 2026 has
+  not kept it up so far.
 - With his quarterback out it goes the other way: 18% of the wide gaps
   close against us. The consensus reads a missing passer better than the
   ridge's `qbAbsence` does.
@@ -5971,12 +5986,21 @@ all      5738   0.162 (0.052)   51.4%                        5.24    5.31   5.24
   were fitted on games that include these, so it is the most the
   consensus could be missing.
 
+- The three lines far apart do not say the week is less certain than
+  his range already says. The third of rows with the widest spread among
+  ours, Sleeper's and ESPN's miss by 58.5% of the line against 49.2% for
+  the closest, but they are smaller lines (8.8 against 12.1) and the range
+  is drawn by size of line already: 19.8% of them land outside the 10-90
+  band, as they should. A range drawn per third of spread does worse on
+  the season held out, a pinball of 1.609 over four quantiles against
+  1.596.
+
 Nothing ships. The teammate share wins all three seasons but by about
 what the split by stretch of season won above, on a weaker week record,
 and the weather on the whole line has two seasons of kickoff weather
 behind it rather than forecasts. Both are in `BACKLOG.md`, to be rerun
-with 2026 finished. The bust lean is something a page could say rather
-than something the line could use.
+with 2026 finished. A flag for a bust when we are under the consensus
+was the first thing this suggested, and it is not there to show.
 
 ## Other sources, and what each would take
 
