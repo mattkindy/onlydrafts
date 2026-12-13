@@ -673,6 +673,8 @@
     margin-right: var(--s2); vertical-align: -1px; }
   table.lsum tr.lnote td { text-align: left; font-size: var(--t1); color: var(--faint);
     font-weight: 400; padding: 0 0 .25rem calc(10px + var(--s2)); white-space: normal; }
+  table.lsum tr.lfix th { font-weight: 500; color: var(--muted); padding-left: 16px; }
+  table.lsum tr.lfix.first > * { border-top: 1px dashed var(--edge); }
   table.lsum tfoot th { text-align: left; font-weight: 600; color: var(--muted); }
   table.lsum tfoot tr:first-child > * { border-top: 1px solid var(--edge); padding-top: var(--s2); }
   table.lsum tfoot td:last-child { font-size: var(--t3); }

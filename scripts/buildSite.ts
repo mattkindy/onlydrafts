@@ -991,7 +991,8 @@ async function main(): Promise<void> {
   const skyFor = (
     team: string, week: number, position: string, catchShare: number,
   ) => {
-    const sky = settingOf(team, week).weather;
+    const setting = settingOf(team, week);
+    const sky = setting.weather;
     const lift = sky
       ? settingLift(
         position,
@@ -999,8 +1000,14 @@ async function main(): Promise<void> {
         catchShare,
       )
       : 1;
+    // the wind the line correction reads: none under a roof
+    const wind = setting.indoors ? 0 : sky?.wind;
 
-    return { note: weatherNote(forecastFor(team, week)), lift };
+    return {
+      note: weatherNote(forecastFor(team, week)),
+      lift,
+      ...(wind !== undefined && Number.isFinite(wind) ? { wind } : {}),
+    };
   };
 
   /**

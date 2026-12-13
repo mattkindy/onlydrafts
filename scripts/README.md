@@ -6177,8 +6177,37 @@ in every season, which is picking on the seasons it is scored on, and
 spread was first seen in the scan against Sleeper's miss on the same
 rows. The practice report and questionable came from the scan against
 our own line over 2019 to 2025, and wind from `surpriseEval.ts`, so they
-carry more weight than spread does. Nothing ships yet; the rest of 2026
-and 2027 are the test.
+carry more weight than spread does.
+
+**Shipped on 13 December 2026, to be reviewed when the season is done**
+(`src/features/lineCorrection.ts`). Each position keeps what gained there:
+the spread at every position, wind at quarterback and receiver, and the
+practice report and questionable at receiver. A quarterback on the
+report is 18 rows in three seasons, and the first fit gave a
+questionable one −3.0 points off them, so the report is left off
+quarterbacks. Scored the same way, fitted on two seasons and scored on
+the third, that set gains +0.26 ± 0.08 (+0.34, +0.25, +0.16). Downstream,
+on the same rows:
+
+| | shipped | corrected |
+|---|---|---|
+| pair accuracy | 65.99% | 66.25% |
+| calls under two points apart | 54.35% | 54.86% |
+| squared error a player-week | 45.08 | 44.92 |
+| an NFL side's skill players added up, ordering within the week | .557 | .562 |
+| a game's, both sides | .456 | .460 |
+
+In drawn twelve-team leagues (two quarterbacks, five backs, six
+receivers and two tight ends a roster, from the players a league that
+size keeps) the corrected line changes a team's lineup in 19% to 31% of
+weeks and is worth 0.11 to 0.17 points a team-week, about two points
+over a fourteen-week season (sd 12 to 19 between teams) and 0.03 wins:
+one more win in about thirty seasons. It is the right direction and a
+small step.
+
+On the week 14 slate it moves 391 of 910 rows, by −2.0 to +1.2, and
+takes no playing line to zero, since under five points, the smallest
+line it was fitted on, it shrinks with the line.
 
 ## Other sources, and what each would take
 

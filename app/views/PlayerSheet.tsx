@@ -27,7 +27,7 @@ import {
 } from "../lib/outlook.ts";
 import { layoutPlayer, sharePlayer } from "../lib/sharePlayer.ts";
 import {
-  lineMathOf, type LineMath, type OurFactor, type OurPart, type Source,
+  lineMathOf, type Fix, type LineMath, type OurFactor, type OurPart, type Source,
 } from "../lib/lineMath.ts";
 import {
   matchupLines, matchupTone, type TeamRatingsFile,
@@ -229,7 +229,28 @@ function sumSays(
       : ` Sleeper's quarterback numbers have run low this season, so ${(-qb.less).toFixed(1)} goes on his before the mix.`;
 
   return (inLeague ? "Every number is in your league's scoring. " : "") +
-    "The shares are the mix that has ranked players best over past seasons." + lean;
+    "The shares are the mix that has ranked players best over past seasons." + lean +
+    (!math.fixes
+      ? ""
+      : math.parts.some((p) => p.source === "espn")
+        ? " The lines under the mix are what Sleeper and ESPN have underweighted."
+        : " The lines under the mix are what Sleeper has underweighted.");
+}
+
+/** a line put back on the mix, named as briefly as will do */
+function fixSays(fix: Fix, row: SlateRow): string {
+  switch (fix) {
+    case "spread": {
+      const by = Math.abs(row.spread ?? 0);
+
+      return row.spread === undefined || by === 0
+        ? "pick'em"
+        : row.spread > 0 ? `favoured by ${by}` : `underdog by ${by}`;
+    }
+    case "wind": return row.wind === 0 ? "under a roof" : `wind ${row.wind ?? "?"} mph`;
+    case "practice": return "limited in practice";
+    case "questionable": return "questionable";
+  }
 }
 
 /**
@@ -298,6 +319,13 @@ function LineSum({ math, row, position, inLeague }: {
                 <tr class="lnote"><td colSpan={4}>{note}</td></tr>
               )}
             </Fragment>
+          ))}
+          {math.fixes?.map((f, i) => (
+            <tr key={f.fix} class={"lfix" + (i === 0 ? " first" : "")}>
+              <th>{fixSays(f.fix, row)}</th>
+              <td colSpan={2} />
+              <td>{signed(f.adds)}</td>
+            </tr>
           ))}
         </tbody>
         <tfoot>

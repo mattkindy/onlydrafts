@@ -875,3 +875,225 @@ for (const signal of [...HELD, "held four together"]) {
   console.log(`\n  the four that gained in every season, together: ${signed(g.gain, 2)} ± ${fixed(g.se, 2)}   ${g.bySeason}`);
   console.log("  (picked by looking at the seasons it is scored on, so this one is the most hopeful reading, not a test)");
 }
+
+/* ---------- 6. the correction as it ships, and what it does downstream ---------- */
+
+/**
+ * The shipped correction: the spread at every position, wind at
+ * quarterback and receiver, and the practice report and questionable at
+ * receiver, where they gained (wind costs at tight end, the report does
+ * nothing for backs, and a quarterback on it is 18 rows in three seasons).
+ * A flag counts from zero, so only a flagged player moves, and the spread
+ * and wind count from their mean over the rows fitted on, so a calm game
+ * is a little up and a windy one down, whatever else is on the slate.
+ * Fitted to what the shipped line missed, with the level left alone.
+ */
+const SHIP_SIGNALS: Record<string, string[]> = {
+  // a quarterback on the report is 18 rows in three seasons, too few to fit
+  QB: ["spread", "wind"],
+  RB: ["spread"],
+  WR: ["spread", "limitedPractice", "questionable", "wind"],
+  TE: ["spread"],
+};
+const FLAGS = new Set(["limitedPractice", "questionable"]);
+
+interface Fitted { signal: string; from: number; perUnit: number }
+
+function fitCorrection(train: Row[], signals: string[], lambda = 100): Fitted[] {
+  const from = signals.map((s) => (FLAGS.has(s) ? 0 : mean(train.map((r) => r.signals[s]).filter((v): v is number => Number.isFinite(v)))));
+  const scale = signals.map((s) => sd(train.map((r) => r.signals[s]).filter((v): v is number => Number.isFinite(v))) || 1);
+  const x = (r: Row) => signals.map((s, i) => {
+    const v = r.signals[s];
+
+    return Number.isFinite(v) ? (v! - from[i]!) / scale[i]! : 0;
+  });
+  const w = fitRidge(train.map((r) => [1, ...x(r)]), train.map((r) => r.actual - shipped(r)), lambda);
+
+  return signals.map((signal, i) => ({ signal, from: from[i]!, perUnit: w[i + 1]! / scale[i]! }));
+}
+
+const correctionOf = (fitted: Fitted[], r: Row) =>
+  fitted.reduce((t, f) => t + (Number.isFinite(r.signals[f.signal]) ? f.perUnit * (r.signals[f.signal]! - f.from) : 0), 0);
+
+const shippedFix = new Map<Row, number>();
+
+for (const position of POSITIONS) {
+  const these = published.filter((r) => r.e.position === position);
+
+  for (const season of blendSeasons) {
+    const fitted = fitCorrection(these.filter((r) => r.e.season !== season), SHIP_SIGNALS[position]!);
+
+    for (const r of these.filter((x) => x.e.season === season)) {
+      shippedFix.set(r, shipped(r) + correctionOf(fitted, r));
+    }
+  }
+}
+
+const fixedLine = (r: Row) => shippedFix.get(r)!;
+
+console.log("\n=== 6. the correction as it ships, fitted on two seasons and scored on the third ===\n");
+
+{
+  const g = gainOver(published, shippedFix);
+
+  console.log(`  pair accuracy over shipped: ${signed(g.gain, 2)} ± ${fixed(g.se, 2)}   ${g.bySeason}`);
+}
+
+console.log("\n  the coefficients fitted on all three seasons, which is what the site reads:\n");
+
+for (const position of POSITIONS) {
+  const fitted = fitCorrection(published.filter((r) => r.e.position === position), SHIP_SIGNALS[position]!);
+
+  console.log(`  ${position}: ` + fitted.map((f) => `${f.signal} ${signed(f.perUnit, 4)} a unit from ${fixed(f.from, 3)}`).join(", "));
+}
+
+// players
+console.log("\n  players, by position: pair accuracy (all, and calls under two points apart), squared and absolute error, shipped then corrected\n");
+console.log("  pos     rows    pairs            close calls      squared error      absolute error");
+
+const closePairs = (these: Row[], line: (r: Row) => number) => {
+  const tally = emptyTally();
+
+  for (const slate of groupBy(these, slateKey).values()) {
+    addPairs(tally, slate.map((r) => ({ predicted: line(r), actual: r.actual })));
+  }
+
+  return pairRate(tally, "0-2");
+};
+
+for (const position of [...POSITIONS, "all"]) {
+  const these = published.filter((r) => position === "all" || r.e.position === position);
+  const sq = (line: (r: Row) => number) => mean(these.map((r) => (r.actual - line(r)) ** 2));
+  const ab = (line: (r: Row) => number) => mean(these.map((r) => Math.abs(r.actual - line(r))));
+  const pairsBoth = [pairs(these, shipped), pairs(these, fixedLine)];
+
+  console.log(`  ${position.padEnd(5)} ${String(these.length).padStart(6)}   ${fixed(pairsBoth[0]! * 100, 2)} ${fixed(pairsBoth[1]! * 100, 2)}    ` +
+    `${fixed(closePairs(these, shipped) * 100, 2)} ${fixed(closePairs(these, fixedLine) * 100, 2)}    ` +
+    `${fixed(sq(shipped), 2)} ${fixed(sq(fixedLine), 2)}    ${fixed(ab(shipped), 3)} ${fixed(ab(fixedLine), 3)}`);
+}
+
+// NFL sides and games
+console.log("\n  NFL sides and games: the players' lines added up against what they scored, within each week\n");
+
+for (const [label, keyOf] of [
+  ["a side (one team in one game)", (r: Row) => `${r.e.season}|${r.e.week}|${r.e.teamId}`],
+  ["a game (both sides)", (r: Row) => `${r.e.season}|${r.e.week}|${[r.e.teamId, r.e.opponent].sort().join("-")}`],
+] as const) {
+  const groups = [...groupBy(published, keyOf).values()];
+  const total = (g: Row[], line: (r: Row) => number) => g.reduce((t, r) => t + line(r), 0);
+  const byWeek = groupBy(groups, (g) => `${g[0]!.e.season}|${g[0]!.e.week}`);
+  const within = (line: (r: Row) => number) => {
+    let sum = 0;
+    let n = 0;
+
+    for (const week of byWeek.values()) {
+      if (week.length < 4) continue;
+
+      const c = corr(week.map((g) => total(g, line)), week.map((g) => total(g, (r) => r.actual)));
+
+      if (Number.isFinite(c)) {
+        sum += c * week.length;
+        n += week.length;
+      }
+    }
+
+    return sum / n;
+  };
+  const err = (line: (r: Row) => number) => Math.sqrt(mean(groups.map((g) => (total(g, (r) => r.actual) - total(g, line)) ** 2)));
+
+  console.log(`  ${label.padEnd(30)} ${String(groups.length).padStart(5)}   ordering within the week ${fixed(within(shipped))} → ${fixed(within(fixedLine))}   ` +
+    `error ${fixed(err(shipped), 2)} → ${fixed(err(fixedLine), 2)} points`);
+}
+
+// fantasy lineups and seasons
+/**
+ * Twelve-team leagues drawn from each season's players, two quarterbacks,
+ * five backs, six receivers and two tight ends a roster, drawn from the
+ * players a league that size keeps (the top 24, 60, 72 and 24 by their
+ * mean shipped line). Each week every team starts a quarterback, two
+ * backs, two receivers, a tight end and a flex from whoever has a line,
+ * once by the shipped line and once by the corrected one, and plays a
+ * drawn opponent who sets his by the shipped line. A season is the weeks
+ * the rows cover, up to fourteen.
+ */
+console.log("\n  fantasy: twelve-team leagues drawn from each season's players, lineups set by each line\n");
+
+const LEAGUES = 400;
+const ROSTER: Record<string, number> = { QB: 2, RB: 5, WR: 6, TE: 2 };
+const KEPT: Record<string, number> = { QB: 24, RB: 60, WR: 72, TE: 24 };
+const lcg = (seed: number) => () => {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+};
+
+function lineup(players: Row[], line: (r: Row) => number): number {
+  const by = (p: string) => players.filter((r) => r.e.position === p).sort((a, b) => line(b) - line(a));
+  const qb = by("QB").slice(0, 1);
+  const rb = by("RB");
+  const wr = by("WR");
+  const te = by("TE");
+  const starters = [...qb, ...rb.slice(0, 2), ...wr.slice(0, 2), ...te.slice(0, 1)];
+  const flex = [...rb.slice(2), ...wr.slice(2), ...te.slice(1)].sort((a, b) => line(b) - line(a)).slice(0, 1);
+
+  return [...starters, ...flex].reduce((t, r) => t + r.actual, 0);
+}
+
+for (const season of blendSeasons) {
+  const these = published.filter((r) => r.e.season === season);
+  const weeks = [...new Set(these.map((r) => r.e.week))].sort((a, b) => a - b).slice(0, 14);
+  const rowOf = new Map(these.map((r) => [`${r.e.week}|${r.e.playerId}`, r]));
+  const pool: Record<string, string[]> = {};
+
+  for (const position of POSITIONS) {
+    const means = [...groupBy(these.filter((r) => r.e.position === position), (r) => r.e.playerId)]
+      .map(([id, rs]) => ({ id, m: mean(rs.map(shipped)) }))
+      .sort((a, b) => b.m - a.m);
+
+    pool[position] = means.slice(0, KEPT[position]).map((x) => x.id);
+  }
+
+  const rand = lcg(season);
+  let weeksPlayed = 0;
+  let changed = 0;
+  let pointGain = 0;
+  let winGain = 0;
+  const seasonPoints: number[] = [];
+  const seasonWins: number[] = [];
+
+  for (let league = 0; league < LEAGUES; league++) {
+    const left: Record<string, string[]> = Object.fromEntries(POSITIONS.map((p) => [p, [...pool[p]!].sort(() => rand() - 0.5)]));
+    const teams = Array.from({ length: 12 }, () => POSITIONS.flatMap((p) => left[p]!.splice(0, ROSTER[p]!)));
+    const points = new Array(12).fill(0);
+    const wins = new Array(12).fill(0);
+
+    for (const week of weeks) {
+      const available = teams.map((t) => t.map((id) => rowOf.get(`${week}|${id}`)).filter((r): r is Row => r !== undefined));
+      const asShipped = available.map((a) => lineup(a, shipped));
+      const asFixed = available.map((a) => lineup(a, fixedLine));
+      const order = Array.from({ length: 12 }, (_, i) => i).sort(() => rand() - 0.5);
+
+      for (let k = 0; k < 12; k += 2) {
+        for (const [me, them] of [[order[k]!, order[k + 1]!], [order[k + 1]!, order[k]!]] as [number, number][]) {
+          const won = (mine: number) => (mine > asShipped[them]! ? 1 : mine === asShipped[them]! ? 0.5 : 0);
+
+          winGain += won(asFixed[me]!) - won(asShipped[me]!);
+          wins[me] += won(asFixed[me]!) - won(asShipped[me]!);
+        }
+      }
+
+      for (let i = 0; i < 12; i++) {
+        weeksPlayed++;
+        if (asFixed[i] !== asShipped[i]) changed++;
+        pointGain += asFixed[i]! - asShipped[i]!;
+        points[i] += asFixed[i]! - asShipped[i]!;
+      }
+    }
+
+    seasonPoints.push(...points);
+    seasonWins.push(...wins);
+  }
+
+  console.log(`  ${season}: ${weeks.length} weeks, ${LEAGUES} leagues. The lineup changes in ${(100 * changed / weeksPlayed).toFixed(1)}% of team-weeks; ` +
+    `${signed(pointGain / weeksPlayed, 3)} points a team-week, ${signed(mean(seasonPoints), 2)} a season (sd ${fixed(sd(seasonPoints), 1)}); ` +
+    `${signed(winGain / weeksPlayed * 100, 2)} points of win rate a week, ${signed(mean(seasonWins), 3)} wins a season`);
+}

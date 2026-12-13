@@ -11,6 +11,10 @@
  * the row is already in this league's scoring, which moves each number
  * by the same share, so the sum holds in it.
  *
+ * After the mix comes what the published lines underweight, which the
+ * build puts back as lines of their own (src/features/lineCorrection.ts):
+ * the spread, the wind and the injury report.
+ *
  * Rows the mix does not explain, a defence's, which is ours alone, or a
  * slate from before the build wrote its shares, are left to say less
  * rather than a sum that does not add up.
@@ -24,6 +28,16 @@
 import type { SlateMix, SlateRow } from "./slate.ts";
 
 export type Source = "ours" | "sleeper" | "espn";
+
+/** what the build put back on the mix, in the order the page lists it */
+export const FIXES = ["spread", "wind", "practice", "questionable"] as const;
+export type Fix = (typeof FIXES)[number];
+
+export interface FixPart {
+  fix: Fix;
+  /** to a tenth, adding up with the mix's parts to the blend */
+  adds: number;
+}
 
 export interface LinePart {
   source: Source;
@@ -62,6 +76,8 @@ export interface LineMath {
    * and what each thing about his week adds, where the build wrote it
    */
   ours?: OurPart[];
+  /** what was put back on the mix after it, where any of it came to a tenth */
+  fixes?: FixPart[];
 }
 
 /**
@@ -214,14 +230,24 @@ export function lineMathOf(row: SlateRow | undefined, mix: SlateMix | undefined)
   }
 
   const raw = partsOf(base, mix);
-  const sum = raw.reduce((total, p) => total + p.share * (p.points - p.less), 0);
+  const fixed = FIXES
+    .filter((f) => typeof base.adjust?.[f] === "number" && Number.isFinite(base.adjust[f]))
+    .map((f) => ({ fix: f, points: base.adjust![f]! }));
+  const sum = raw.reduce((total, p) => total + p.share * (p.points - p.less), 0) +
+    fixed.reduce((total, f) => total + f.points, 0);
 
   if (Math.abs(sum - base.blend) > ADDS_UP) {
     // a row the build did not mix, a defence's, is ours alone
     return Math.abs(base.blend - base.ours) <= 0.05 ? alone() : null;
   }
 
-  const adds = apportion(raw.map((p) => p.share * (p.points - p.less)), base.blend);
+  const adds = apportion(
+    [...raw.map((p) => p.share * (p.points - p.less)), ...fixed.map((f) => f.points)],
+    base.blend,
+  );
+  const fixes = fixed
+    .map((f, i) => ({ fix: f.fix, adds: adds[raw.length + i]! }))
+    .filter((f) => f.adds !== 0);
 
   return {
     kind: "mix",
@@ -229,5 +255,6 @@ export function lineMathOf(row: SlateRow | undefined, mix: SlateMix | undefined)
     blend: base.blend,
     ...common,
     ...withOurs,
+    ...(fixes.length ? { fixes } : {}),
   };
 }

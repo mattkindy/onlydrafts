@@ -108,6 +108,15 @@ export interface SlateRow {
   /** his team's implied points, which the `vegas` factor read */
   teamTotal?: number;
   /**
+   * What the build put back on the mix for what the published lines
+   * underweight: `spread`, `wind`, `practice` and `questionable`, in
+   * points, already inside `blend`. Only a slate from 13 December 2026 on.
+   */
+  adjust?: Record<string, number>;
+  /** the points his side is favoured by, and the wind, that `adjust` read */
+  spread?: number;
+  wind?: number;
+  /**
    * A defence's week as the parts it is paid for: how many sacks,
    * takeaways and scores we expect, and its chance of each
    * points-allowed bracket. The figures above are those parts paid under
@@ -237,6 +246,9 @@ interface FileRow {
   parts?: Record<string, number>;
   built?: Record<string, number>;
   teamTotal?: number;
+  adjust?: Record<string, number>;
+  spread?: number;
+  wind?: number;
 }
 
 interface FileSlate {
@@ -295,6 +307,9 @@ function readRow(row: FileRow): SlateRow {
     ...(row.parts ? { parts: row.parts } : {}),
     ...(readBuilt(row.built) ? { built: readBuilt(row.built)! } : {}),
     ...(typeof row.teamTotal === "number" ? { teamTotal: row.teamTotal } : {}),
+    ...(readBuilt(row.adjust) ? { adjust: readBuilt(row.adjust)! } : {}),
+    ...(typeof row.spread === "number" ? { spread: row.spread } : {}),
+    ...(typeof row.wind === "number" ? { wind: row.wind } : {}),
   };
 }
 
@@ -399,6 +414,20 @@ function catchesUnder(slate: Slate, perCatch: number): Slate {
       ceiling: moved(row, row.ceiling)!,
       q1: moved(row, row.q1) ?? undefined,
       q3: moved(row, row.q3) ?? undefined,
+      // our number's factors are a sum of it, so they move with it
+      ...(row.built && row.ours > 0
+        ? {
+          built: Object.fromEntries(Object.entries(row.built).map(([k, v]) =>
+            [k, Number((v * moved(row, row.ours)! / row.ours).toFixed(2))])),
+        }
+        : {}),
+      // a correction is a share of the line like the rest, so it moves with it
+      ...(row.adjust && row.blend > 0
+        ? {
+          adjust: Object.fromEntries(Object.entries(row.adjust).map(([k, v]) =>
+            [k, Number((v * (1 + shift * row.catches / row.blend)).toFixed(2))])),
+        }
+        : {}),
     })),
   };
 }

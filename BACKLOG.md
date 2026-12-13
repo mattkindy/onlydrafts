@@ -145,16 +145,16 @@ of these are in `scripts/README.md`.
   from 2021); `scripts/README.md` has where. The props have no licence, so
   a bench, not a feed.
 
-- **Correct the shipped line by factor, not by weight** (`signalScan.ts`).
-  Sleeper and ESPN underweight the spread, the practice report,
-  questionable and wind, which our model has and the blend passes on a
-  tenth of. As a correction fitted on two seasons and scored on the
-  third, the four gain +0.25 ± 0.08 pairs over the shipped line (+0.25,
-  +0.23, +0.31), but they were picked on those seasons; spread alone
-  gains in all three (+0.11, +0.12, +0.14) and was also first seen there.
-  Picking the three weights again loses. Score the correction fitted on
-  2024 to 2026 on the rest of 2026 and on 2027 as they are played, and
-  ship it if it holds.
+- **Review the line correction when 2026 is done** (shipped 13 December
+  2026, `src/features/lineCorrection.ts`, `signalScan.ts` section 6).
+  Sleeper and ESPN underweight the spread, wind and, for receivers, the
+  practice report and questionable, and the slate now puts those back:
+  +0.26 ± 0.08 pairs over the old line, fitted on two seasons and scored
+  on the third, about two fantasy points a team-season. The signals were
+  kept for gaining in every season they are scored on, so weeks 15 to 17
+  of 2026, then 2027, are the real test: score the rows from the slates
+  as shipped, corrected against `average` less `adjust`, and take it out
+  if it does not hold. Refit the coefficients with 2026 in.
 
 ## Decided against, with reasons recorded
 

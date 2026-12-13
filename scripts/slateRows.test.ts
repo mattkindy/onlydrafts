@@ -264,3 +264,55 @@ describe("what our number is made of", () => {
     )).not.toHaveProperty("built");
   });
 });
+
+describe("what the published lines underweight", () => {
+  const back: SlateSubject = {
+    playerName: "Bijan Robinson", position: "RB", teamId: "ATL", home: false,
+    opponent: "GB", ruledOut: false, questionable: false, status: "",
+    receptionsRecent: 3, snapRecent: 0.8, gamesMissedRecent: 0, absenceShare: 0,
+    spread: 7, limitedPractice: false,
+  };
+  const said = {
+    season: 2026, week: 3, gsisId: "00-0039000", position: "RB",
+    points: 18, targets: 4, carries: 17, catches: 3,
+  };
+
+  it("lifts a favourite's back by what the spread is worth, and says so", () => {
+    const row = slateRow(residuals, back, 16, said, false, undefined, "model", undefined, 17);
+    const mixed = publishedLine(16, 18, 17);
+
+    expect(row.adjust).toEqual({ spread: 0.49 });
+    expect(row.spread).toBe(7);
+    expect(row.average).toBe(Number((mixed + 0.49).toFixed(1)));
+  });
+
+  it("drops a receiver in wind who is questionable and limited", () => {
+    const row = slateRow(
+      residuals,
+      { ...back, position: "WR", spread: 0, questionable: true, limitedPractice: true },
+      12, { ...said, position: "WR", points: 12 }, false,
+      { note: undefined, lift: 1, wind: 20 }, "model", undefined, 12,
+    );
+
+    expect(row.adjust).toEqual({ wind: -1.08, practice: -0.42, questionable: -0.7 });
+    expect(row.wind).toBe(20);
+    expect(row).not.toHaveProperty("spread");
+    expect(row.average).toBe(Number((12 - 1.08 - 0.42 - 0.7).toFixed(1)));
+  });
+
+  it("puts nothing back on a player ruled out, benched, or with no Sleeper line", () => {
+    expect(slateRow(residuals, { ...back, ruledOut: true }, 16, said, false)).not.toHaveProperty("adjust");
+    expect(slateRow(residuals, back, 16, undefined, true)).not.toHaveProperty("adjust");
+    expect(slateRow(residuals, back, 16, undefined, false)).not.toHaveProperty("adjust");
+  });
+
+  it("reads a board player's spread off the fixture", () => {
+    const [row] = boardSlateRows([bowers], weekOf({
+      fixtures: fixturesIn([{ season: 2026, week: 3, homeTeamId: "NO", awayTeamId: "LV", spreadLine: -3 }], 2026, 3),
+    }));
+
+    // the home side gives three, so Las Vegas is favoured by three
+    expect(row!.spread).toBe(3);
+    expect(row!.adjust).toEqual({ spread: 0.17 });
+  });
+});

@@ -108,6 +108,41 @@ describe("how a week's line adds up", () => {
   });
 });
 
+describe("what was put back on the mix", () => {
+  // 0.1 × 12 + 0.45 × 14.5 + 0.45 × 16.6 = 15.2, then the corrections
+  const fixed = row({
+    ours: 12, sleeper: 14.5, espn: 16.6, blend: 13,
+    adjust: { wind: -1.08, practice: -0.42, questionable: -0.7 }, wind: 20,
+  });
+
+  it("lists each correction after the mix, the whole still adding up to the line", () => {
+    const math = lineMathOf(fixed, MIX)!;
+
+    expect(math.kind).toBe("mix");
+    expect(math.fixes!.map((f) => f.fix)).toEqual(["wind", "practice", "questionable"]);
+    expect(sum([...math.parts.map((p) => p.adds), ...math.fixes!.map((f) => f.adds)])).toBe(13);
+  });
+
+  it("leaves off a correction that comes to nothing at a tenth", () => {
+    const math = lineMathOf(row({ ours: 12, sleeper: 14.5, espn: 16.6, blend: 15.2, adjust: { spread: 0.03 } }), MIX)!;
+
+    expect(math.fixes).toBeUndefined();
+    expect(sum(math.parts.map((p) => p.adds))).toBe(15.2);
+  });
+
+  it("moves with a league that pays a catch differently", () => {
+    const slate = readSlate({
+      season: 2026, week: 15, perCatch: 0.5, mix: MIX,
+      rows: [{ ...fixed, average: fixed.blend } as never],
+    });
+    const moved = slateUnder(slate, { rec: 1 } as never).rows[0]!;
+    const math = lineMathOf(moved, MIX)!;
+
+    expect(moved.adjust!["wind"]!).toBeLessThan(-1.08);
+    expect(sum([...math.parts.map((p) => p.adds), ...math.fixes!.map((f) => f.adds)])).toBe(moved.blend);
+  });
+});
+
 describe("our number as its own sum", () => {
   const built = { average: 6.28, form: 4.73, role: 3.48, matchup: -0.18, home: 0.09, vegas: 0.03 };
 
@@ -190,7 +225,8 @@ describe("the shipped slate", () => {
           continue;
         }
 
-        expect(sum(math!.parts.map((p) => p.adds)), r.name).toBeCloseTo(math!.blend, 5);
+        expect(sum([...math!.parts.map((p) => p.adds), ...(math!.fixes ?? []).map((f) => f.adds)]), r.name)
+          .toBeCloseTo(math!.blend, 5);
       }
     }
   });
