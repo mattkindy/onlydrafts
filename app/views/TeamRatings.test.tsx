@@ -130,8 +130,8 @@ describe("the team ratings on the page", () => {
     ]);
 
     expect(lines).toEqual([
-      ["NE against wide receivers", "toughest of 4"],
-      ["DET passing", "best of 4"],
+      ["NE against wide receivers", "toughest"],
+      ["DET passing", "best"],
     ]);
   });
 
