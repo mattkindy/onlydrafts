@@ -676,6 +676,28 @@
   table.lsum tfoot th { text-align: left; font-weight: 600; color: var(--muted); }
   table.lsum tfoot tr:first-child > * { border-top: 1px solid var(--edge); padding-top: var(--s2); }
   table.lsum tfoot td:last-child { font-size: var(--t3); }
+  /*
+   * Our number as its own sum: the average player, then a bar each way
+   * from a hairline at nothing, adding in the go colour and taking off in
+   * the no colour, the signed figure beside it in the ink.
+   */
+  table.osum { width: 100%; border-collapse: collapse; font-size: var(--t2);
+    font-variant-numeric: tabular-nums; }
+  table.osum th, table.osum td { padding: .2rem 0; }
+  table.osum tbody th { text-align: left; font-weight: 600; color: var(--ink); line-height: 1.25; }
+  table.osum td { text-align: right; color: var(--ink); font-weight: 700; white-space: nowrap;
+    width: 3.2rem; padding-left: var(--s2); }
+  table.osum td.facbarcell { width: 40%; padding-left: var(--s3); }
+  table.osum tr.obase th, table.osum tr.obase td { color: var(--muted); }
+  .facbar { position: relative; display: block; height: 8px; }
+  .facbar::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px;
+    width: 1px; background: var(--edge); }
+  .facbar i { position: absolute; top: 0; bottom: 0; min-width: 2px; }
+  .facbar i.up { left: calc(50% + 1px); background: var(--go); border-radius: 0 3px 3px 0; }
+  .facbar i.dn { right: calc(50% + 1px); background: var(--no); border-radius: 3px 0 0 3px; }
+  table.osum tfoot th { text-align: left; font-weight: 600; color: var(--muted); }
+  table.osum tfoot > tr > * { border-top: 1px solid var(--edge); padding-top: var(--s2); }
+  table.osum tfoot td { font-size: var(--t3); }
   .fact { font-size: var(--t2); margin: .15rem 0; }
   .fact.p::before { content: "+ "; color: var(--go); font-weight: 700; }
   .fact.m::before { content: "- "; color: var(--mark); font-weight: 700; }

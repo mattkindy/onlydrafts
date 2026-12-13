@@ -26,7 +26,9 @@ import {
   type ThisWeek, type WeekAhead, type WeekRow,
 } from "../lib/outlook.ts";
 import { layoutPlayer, sharePlayer } from "../lib/sharePlayer.ts";
-import { lineMathOf, type LineMath, type Source } from "../lib/lineMath.ts";
+import {
+  lineMathOf, type LineMath, type OurFactor, type OurPart, type Source,
+} from "../lib/lineMath.ts";
 import {
   matchupLines, matchupTone, type TeamRatingsFile,
 } from "../lib/teamRatings.ts";
@@ -197,7 +199,8 @@ function oursNote(math: LineMath, row: SlateRow): string | null {
     said.push("from the season board, since the weekly model has not seen him play this season");
   }
 
-  if (math.weatherLift !== undefined && row.weather) {
+  // where our number is broken down, the weather is a line of its own
+  if (math.weatherLift !== undefined && row.weather && !math.ours) {
     const how = Math.round(Math.abs(1 - math.weatherLift) * 100);
 
     said.push(`${how}% ${math.weatherLift < 1 ? "lower" : "higher"} for the weather (${skySays(row.weather)})`);
@@ -312,6 +315,74 @@ function LineSum({ math, row, position, inLeague }: {
         </tfoot>
       </table>
       <p class="hint">{sumSays(math, position, row.sleeper !== null, inLeague)}</p>
+      {math.ours && <OurSum parts={math.ours} row={row} position={position} />}
+    </>
+  );
+}
+
+/** what a line of our own sum is called, in as few words as will do */
+function factorSays(factor: OurFactor, row: SlateRow, position: string): string {
+  switch (factor) {
+    case "average": return `average ${position}`;
+    case "form": return "his scoring";
+    case "role": return "his usage";
+    // points his opponent has allowed his position, which is what the model
+    // reads, and not how good its defence is, which the matchup table says
+    case "matchup": return `${position} pts ${row.opponent} allows`;
+    case "home": return row.home ? "at home" : "away";
+    case "vegas": return row.teamTotal !== undefined ? `team total ${row.teamTotal.toFixed(1)}` : "betting line";
+    case "out": return "teammates out";
+    case "qbOut": return "his QB out";
+    case "team": return "team pass rate";
+    case "health": return "injury report";
+    case "weather": return row.weather ? `weather, ${skySays(row.weather)}` : "weather";
+  }
+}
+
+const signed = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(1);
+
+/**
+ * Our number as the sum the weekly model makes of it: the average player
+ * at his position, then what each thing about his week adds or takes off,
+ * a bar each either side of nothing, scaled to the biggest of them.
+ */
+function OurSum({ parts, row, position }: {
+  parts: OurPart[]; row: SlateRow; position: string;
+}) {
+  const total = parts.reduce((sum, p) => sum + p.adds, 0);
+  const moves = parts.filter((p) => p.factor !== "average");
+  const most = Math.max(...moves.map((p) => Math.abs(p.adds)), 0.1);
+
+  return (
+    <>
+      <h2>inside our {total.toFixed(1)}</h2>
+      <table class="osum">
+        <tbody>
+          {parts.map((p) => (
+            <tr key={p.factor} class={p.factor === "average" ? "obase" : undefined}>
+              <th>{factorSays(p.factor, row, position)}</th>
+              <td class="facbarcell" aria-hidden="true">
+                {p.factor !== "average" && (
+                  <span class="facbar">
+                    <i
+                      class={p.adds < 0 ? "dn" : "up"}
+                      style={{ width: `${(Math.abs(p.adds) / most) * 50}%` }}
+                    />
+                  </span>
+                )}
+              </td>
+              <td>{p.factor === "average" ? p.adds.toFixed(1) : signed(p.adds)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr><th colSpan={2}>our model</th><td>{total.toFixed(1)}</td></tr>
+        </tfoot>
+      </table>
+      <p class="hint">
+        Our model starts from an average {position} and adds what each
+        part of his week has been worth over past seasons.
+      </p>
     </>
   );
 }

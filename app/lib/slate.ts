@@ -98,6 +98,16 @@ export interface SlateRow {
    */
   weatherLift?: number;
   /**
+   * `ours` before the weather, told as a sum by the factor it came from:
+   * `average`, the average player at his position, then what `form`,
+   * `role`, `matchup`, `home`, `vegas`, `out`, `qbOut`, `team` and
+   * `health` add, in the build's scoring. Only a row the weekly model
+   * wrote carries it, and only a slate from 13 December 2026 on.
+   */
+  built?: Record<string, number>;
+  /** his team's implied points, which the `vegas` factor read */
+  teamTotal?: number;
+  /**
    * A defence's week as the parts it is paid for: how many sacks,
    * takeaways and scores we expect, and its chance of each
    * points-allowed bracket. The figures above are those parts paid under
@@ -225,6 +235,8 @@ interface FileRow {
   weatherLift?: number;
   lineFrom?: string;
   parts?: Record<string, number>;
+  built?: Record<string, number>;
+  teamTotal?: number;
 }
 
 interface FileSlate {
@@ -281,7 +293,22 @@ function readRow(row: FileRow): SlateRow {
     weatherLift: row.weatherLift,
     ...(row.lineFrom === "board" ? { lineFrom: "board" as const } : {}),
     ...(row.parts ? { parts: row.parts } : {}),
+    ...(readBuilt(row.built) ? { built: readBuilt(row.built)! } : {}),
+    ...(typeof row.teamTotal === "number" ? { teamTotal: row.teamTotal } : {}),
   };
+}
+
+/** the factors behind our number, keeping only the ones that are numbers */
+function readBuilt(said: unknown): Record<string, number> | undefined {
+  if (!said || typeof said !== "object") {
+    return undefined;
+  }
+
+  const kept = Object.entries(said)
+    .filter((entry): entry is [string, number] =>
+      typeof entry[1] === "number" && Number.isFinite(entry[1]));
+
+  return kept.length ? Object.fromEntries(kept) : undefined;
 }
 
 export function readSlate(said: FileSlate): Slate {

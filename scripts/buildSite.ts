@@ -32,7 +32,9 @@ import type { WeeklyExample } from "../src/features/weekly.js";
 import {
   fitWeeklyByPosition,
   predictWeeklyByPosition,
+  weeklyParts,
 } from "../src/features/fitWeeklyByPosition.js";
+import { weeklyFactors } from "../src/features/weeklyFactors.js";
 import {
   debiasedSleeper,
   mixSaid,
@@ -950,6 +952,20 @@ async function main(): Promise<void> {
   };
 
   /**
+   * What went into a player's ridge line, factor by factor, for the page
+   * to add up. Only where the slate's line is the ridge's own: in the
+   * early weeks the anchor or the component line writes it instead, and
+   * the ridge's parts would add up to a number the row does not show.
+   */
+  const builtOf = (e: WeeklyExample, said: number) => {
+    const parts = weeklyParts(weekly, e);
+
+    return parts && Math.abs(said - predictWeeklyByPosition(weekly, e)) < 1e-6
+      ? { factors: weeklyFactors(parts), teamTotal: e.impliedTotal }
+      : undefined;
+  };
+
+  /**
    * The board's week chart for one player. The early weeks lean on his
    * usage and his rates instead of his season anchor, fading out as the
    * anchor takes over, since so early there is almost nothing of this
@@ -1037,6 +1053,7 @@ async function main(): Promise<void> {
           "model",
           qbBiasBefore(week),
           espnFor(week, e.playerId),
+          builtOf(e, said),
         );
 
         ours.set(e.playerId, cardWeekOf(row, line));

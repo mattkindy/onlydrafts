@@ -14,6 +14,11 @@
  * Rows the mix does not explain, a defence's, which is ours alone, or a
  * slate from before the build wrote its shares, are left to say less
  * rather than a sum that does not add up.
+ *
+ * Our number is itself a sum, which the build writes beside it: the
+ * average player at his position, then what his scoring, his usage, the
+ * opponent, the ground, the betting line and the teammates out add to
+ * that, then the weather.
  */
 
 import type { SlateMix, SlateRow } from "./slate.ts";
@@ -52,6 +57,74 @@ export interface LineMath {
   weatherLift?: number;
   /** our number is the board's, since the weekly model has not seen him play */
   fromBoard: boolean;
+  /**
+   * our number told as its own sum, the average player at his position
+   * and what each thing about his week adds, where the build wrote it
+   */
+  ours?: OurPart[];
+}
+
+/**
+ * The factors the build writes for our number, in the order the page
+ * lists them, then the weather, which the build applies after them.
+ */
+export const OUR_FACTORS = [
+  "average", "form", "role", "matchup", "home", "vegas", "out", "qbOut", "team", "health",
+] as const;
+
+export type OurFactor = (typeof OUR_FACTORS)[number] | "weather";
+
+export interface OurPart {
+  factor: OurFactor;
+  /** what it puts in our number, to a tenth, the parts adding up to it */
+  adds: number;
+}
+
+/**
+ * How far this league's scoring may have moved our number from the
+ * build's before the factors are taken not to be its parts any more. A
+ * catch's price moves every figure on the row by the same share, which
+ * is under a third even for a receiver who catches everything.
+ */
+const SCALED_WITHIN = [0.6, 1.6] as const;
+
+/**
+ * Our number as the factors the weekly model adds up, then the weather.
+ * The build wrote the factors in its own scoring and before the weather,
+ * so they are moved by the share this league's scoring moved the number
+ * and the weather is what is left; each goes to a tenth, adding up to
+ * our number as the row shows it. Nothing where the build wrote no
+ * factors, a row from the board or before 13 December 2026, or where
+ * they no longer come near the number.
+ */
+export function ourPartsOf(
+  row: Pick<SlateRow, "ours" | "built" | "weatherLift">,
+): OurPart[] | undefined {
+  const built = row.built;
+
+  if (!built || row.ours <= 0) {
+    return undefined;
+  }
+
+  const known = OUR_FACTORS.filter((f) => Number.isFinite(built[f]));
+  const raw = known.reduce((total, f) => total + built[f]!, 0);
+  const dry = row.ours / (row.weatherLift ?? 1);
+  const scale = raw > 0 ? dry / raw : 0;
+
+  if (!known.includes("average") || scale < SCALED_WITHIN[0] || scale > SCALED_WITHIN[1]) {
+    return undefined;
+  }
+
+  const weather = row.ours - dry;
+  const factors: OurFactor[] = [...known, ...(Math.abs(weather) >= 0.005 ? ["weather" as const] : [])];
+  const adds = apportion(
+    [...known.map((f) => built[f]! * scale), ...(factors.length > known.length ? [weather] : [])],
+    row.ours,
+  );
+
+  return factors
+    .map((factor, i) => ({ factor, adds: adds[i]! }))
+    .filter((p) => p.factor === "average" || p.adds !== 0);
 }
 
 /** how far the parts may come from the blend and still be the blend's sum */
@@ -118,11 +191,14 @@ export function lineMathOf(row: SlateRow | undefined, mix: SlateMix | undefined)
       : {}),
     fromBoard: row.lineFrom === "board",
   };
+  const ours = ourPartsOf(base);
+  const withOurs = ours ? { ours } : {};
   const alone = (): LineMath => ({
     kind: "ours",
     parts: [{ source: "ours", points: base.ours, less: 0, share: 1, adds: tenth(base.ours) }],
     blend: base.blend,
     ...common,
+    ...withOurs,
   });
 
   if (base.sleeper === 0 && base.blend === 0) {
@@ -152,5 +228,6 @@ export function lineMathOf(row: SlateRow | undefined, mix: SlateMix | undefined)
     parts: raw.map((p, i) => ({ ...p, adds: adds[i]! })),
     blend: base.blend,
     ...common,
+    ...withOurs,
   };
 }

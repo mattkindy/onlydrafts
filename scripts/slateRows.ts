@@ -28,6 +28,7 @@ import {
   publishedLine,
 } from "../src/features/sleeperBlend.js";
 import type { WeeklyExample } from "../src/features/weekly.js";
+import type { Factor } from "../src/features/weeklyFactors.js";
 import { scoring } from "../src/scoring/active.js";
 
 /**
@@ -41,6 +42,15 @@ export type SlateSubject = Pick<
   | "questionable" | "status" | "receptionsRecent" | "snapRecent"
   | "gamesMissedRecent" | "absenceShare"
 >;
+
+/**
+ * What the weekly ridge's line is made of, factor by factor, and the
+ * implied points for his team that its `vegas` factor read.
+ */
+export interface Built {
+  factors: Partial<Record<Factor, number>>;
+  teamTotal: number;
+}
 
 /** whose line `ours` is: the weekly model's, or the board's for that week */
 export type LineFrom = "model" | "board";
@@ -65,6 +75,10 @@ export interface Sky {
  * of his last four club weeks. Every point figure is in the build's
  * scoring, and `catches` lets a league paying a catch differently move
  * them. A row whose `ours` came from the board says so in `lineFrom`.
+ * `built` is `ours` before the weather told as a sum, the average player
+ * at his position and then what each factor of the weekly ridge adds,
+ * with `teamTotal` the implied points its `vegas` factor read. Only a
+ * row the ridge wrote carries it.
  */
 export function slateRow(
   residuals: ResidualModel,
@@ -78,6 +92,11 @@ export function slateRow(
   qbBias?: number,
   /** ESPN's points for his week in the build's scoring, where it has any */
   espn?: number,
+  /**
+   * `ours` before the weather, as the average player at his position plus
+   * what each factor of the weekly ridge adds, where the ridge wrote it
+   */
+  built?: Built,
 ) {
   const said = projection
     ? sleeperPointsUnder(projection, scoring().receptions)
@@ -132,6 +151,10 @@ export function slateRow(
       : {}),
     // left off the model's rows, which are most of them
     ...(from === "board" ? { lineFrom: "board" as const } : {}),
+    // a player ruled out has no line to explain
+    ...(built && !e.ruledOut
+      ? { built: built.factors, teamTotal: Number(built.teamTotal.toFixed(1)) }
+      : {}),
   };
 }
 

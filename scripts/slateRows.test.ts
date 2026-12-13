@@ -7,7 +7,8 @@ import {
   blendPoints, publishedLine, SHIPPED_BLEND_WEIGHT,
 } from "../src/features/sleeperBlend.js";
 import {
-  boardSlateRows, cardWeekOf, fixturesIn, type BoardPlayer, type BoardWeek,
+  boardSlateRows, cardWeekOf, fixturesIn, slateRow, type BoardPlayer, type BoardWeek,
+  type SlateSubject,
 } from "./slateRows.js";
 
 const residuals = buildResidualModel(
@@ -231,5 +232,34 @@ describe("the week a board card shows", () => {
 
     expect(row!.average).toBe(BLENDED);
     expect(cardWeekOf(row!, 14.3)).toBe(14.3);
+  });
+});
+
+describe("what our number is made of", () => {
+  const subject: SlateSubject = {
+    playerName: "Brock Bowers", position: "TE", teamId: "LV", home: true,
+    opponent: "KC", ruledOut: false, questionable: false, status: "",
+    receptionsRecent: 5.5, snapRecent: 0.85, gamesMissedRecent: 0, absenceShare: 0,
+  };
+  const built = {
+    factors: { average: 4.6, form: 6.2, role: 2.4, matchup: -0.3, vegas: 0.2 },
+    teamTotal: 23.25,
+  };
+
+  it("rides along on a row the weekly model wrote, with his team's implied points", () => {
+    const row = slateRow(
+      residuals, subject, 13.1, undefined, false, undefined, "model", undefined, undefined, built,
+    );
+
+    expect(row.built).toEqual(built.factors);
+    expect(row.teamTotal).toBe(23.3);
+  });
+
+  it("is left off a row without it, and off a player ruled out", () => {
+    expect(slateRow(residuals, subject, 13.1, undefined, false)).not.toHaveProperty("built");
+    expect(slateRow(
+      residuals, { ...subject, ruledOut: true }, 13.1, undefined, false,
+      undefined, "model", undefined, undefined, built,
+    )).not.toHaveProperty("built");
   });
 });

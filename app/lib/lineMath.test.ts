@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { apportion, lineMathOf } from "./lineMath.ts";
+import { apportion, lineMathOf, ourPartsOf } from "./lineMath.ts";
 import { readSlate, slateUnder, type SlateMix, type SlateRow } from "./slate.ts";
 
 const MIX: SlateMix = { ours: 0.1, sleeper: 0.45, espn: 0.45, sleeperAlone: 0.8, qbOff: 1 };
@@ -108,6 +108,69 @@ describe("how a week's line adds up", () => {
   });
 });
 
+describe("our number as its own sum", () => {
+  const built = { average: 6.28, form: 4.73, role: 3.48, matchup: -0.18, home: 0.09, vegas: 0.03 };
+
+  it("lists the factors in order, each to a tenth, adding up to our number", () => {
+    const parts = ourPartsOf({ ours: 14.6, built })!;
+
+    expect(parts.map((p) => p.factor)).toEqual(["average", "form", "role", "matchup", "home"]);
+    expect(sum(parts.map((p) => p.adds))).toBe(14.6);
+    // nothing worth a tenth is left off: vegas came to 0.03
+    expect(parts.find((p) => p.factor === "matchup")!.adds).toBe(-0.2);
+  });
+
+  it("gives the weather its own line, since the build applied it after", () => {
+    const parts = ourPartsOf({ ours: 13.1, built, weatherLift: 0.9 })!;
+    const weather = parts.find((p) => p.factor === "weather")!;
+
+    expect(parts.at(-1)).toBe(weather);
+    // 13.1 less 13.1 / 0.9, to the tenth the sum leaves it
+    expect(Math.abs(weather.adds - (13.1 - 13.1 / 0.9))).toBeLessThan(0.1);
+    expect(sum(parts.map((p) => p.adds))).toBe(13.1);
+  });
+
+  it("moves the factors with a league's price for a catch", () => {
+    const at = (rec: number) => {
+      const slate = slateUnder(
+        { season: 2026, week: 14, generated: "", preseason: false, perCatch: 0.5,
+          rows: [row({ ours: 14.4, sleeper: 15, espn: 14.6, blend: 14.8, catches: 6, built })] },
+        { rec },
+      );
+
+      return lineMathOf(slate.rows[0], MIX)!;
+    };
+
+    for (const rec of [0, 0.5, 1]) {
+      const math = at(rec);
+      const ours = math.parts.find((p) => p.source === "ours")!.points;
+
+      expect(sum(math.ours!.map((p) => p.adds))).toBe(Number(ours.toFixed(1)));
+    }
+
+    const standard = at(0).ours!.find((p) => p.factor === "form")!.adds;
+    const full = at(1).ours!.find((p) => p.factor === "form")!.adds;
+
+    expect(standard).toBeLessThan(full);
+  });
+
+  it("sums his number if he plays, where the report marked him down", () => {
+    const math = lineMathOf(row({
+      ours: 7.3, sleeper: 7, blend: 7.1, playChance: 0.5, built,
+      full: { ours: 14.6, sleeper: 14, blend: 14.2, floor: 4, q1: 8 },
+    }), MIX)!;
+
+    expect(sum(math.ours!.map((p) => p.adds))).toBe(14.6);
+  });
+
+  it("says nothing where the factors are missing or no longer near our number", () => {
+    expect(ourPartsOf({ ours: 14.6 })).toBeUndefined();
+    expect(ourPartsOf({ ours: 0, built })).toBeUndefined();
+    expect(ourPartsOf({ ours: 40, built })).toBeUndefined();
+    expect(ourPartsOf({ ours: 14.6, built: { form: 14.6 } })).toBeUndefined();
+  });
+});
+
 describe("the shipped slate", () => {
   const path = join(import.meta.dirname, "..", "..", "docs", "data", "slate-2026-14.json");
   const slate = readSlate(JSON.parse(readFileSync(path, "utf8")));
@@ -128,6 +191,33 @@ describe("the shipped slate", () => {
         }
 
         expect(sum(math!.parts.map((p) => p.adds)), r.name).toBeCloseTo(math!.blend, 5);
+      }
+    }
+  });
+});
+
+describe("the newest slate the build wrote", () => {
+  const data = join(import.meta.dirname, "..", "..", "docs", "data");
+  const index = JSON.parse(readFileSync(join(data, "index.json"), "utf8")) as {
+    boardSeason: number; weeks: { season: number; week: number }[];
+  };
+  const week = Math.max(...index.weeks.filter((w) => w.season === index.boardSeason).map((w) => w.week));
+  const slate = readSlate(JSON.parse(readFileSync(join(data, `slate-${index.boardSeason}-${week}.json`), "utf8")));
+
+  // a slate from before the build wrote the factors has none, which is fine
+  it("has factors for our number that add up to it, wherever it wrote them", () => {
+    for (const pays of [{ rec: 0.5 }, { rec: 0 }, { rec: 1 }]) {
+      const rows = slateUnder(slate, pays).rows.filter((r) => r.built && r.ours > 0);
+      const told = rows.map((r) => ({ r, parts: ourPartsOf(r) })).filter(({ parts }) => parts);
+
+      if (rows.length === 0) {
+        continue;
+      }
+
+      expect(told.length / rows.length).toBeGreaterThan(0.95);
+
+      for (const { r, parts } of told) {
+        expect(sum(parts!.map((p) => p.adds)), r.name).toBeCloseTo(r.ours, 5);
       }
     }
   });
