@@ -88,7 +88,7 @@ describe("the bracket picture", () => {
   it("draws the bracket as the seeds fill it, every favourite going through", () => {
     const cards = of(picture.items, "card");
 
-    expect(said).toContain("if the season ended today");
+    expect(said).toContain("the likeliest seeds");
     // a bye is not a game, so the top two first appear in the semifinals
     expect(cards.map((c) => c.teams.map((t) => t.name))).toEqual([
       ["di", "ed"], ["cy", "me"], ["ann", "ed"], ["bo", "cy"], ["ann", "bo"],

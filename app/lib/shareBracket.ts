@@ -1,6 +1,6 @@
 /**
  * The bracket as pictures for the league chat: the bracket drawn as the
- * page draws it, today's seeds with every favourite going through, then
+ * page draws it, the likeliest seeds with every favourite going through, then
  * how far each team goes, and a second picture of the games each round
  * is likeliest to bring. Both read the same helpers as the page, so a
  * figure in the chat is the figure on the screen.
@@ -147,7 +147,7 @@ function cardTeam(team: AheadGame["high"], says: string, g: AheadGame, mine: str
 }
 
 /**
- * The bracket: today's seeds played forward with every favourite going
+ * The bracket: the likeliest seeds played forward with every favourite going
  * through, drawn top to bottom as the page draws it, then every team with
  * a chance and how far it gets, a column a round. A team with a bye
  * counts as reaching the round after it, as on the page, and a note
@@ -172,7 +172,7 @@ export function layoutBracket(input: BracketInput): BracketPicture {
   if (ahead && placed?.width) {
     items.push({
       kind: "label", y, heads: [],
-      text: input.final ? "the seeds" : "if the season ended today",
+      text: input.final ? "the seeds" : "the likeliest seeds",
     });
     y += LABEL;
     note("The favourite wins every game. Beside a team: its chance to win it.");

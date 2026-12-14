@@ -24,6 +24,47 @@ export function bracketField(odds: PlayoffOdds[]): { inIt: PlayoffOdds[]; out: s
 }
 
 /**
+ * The seeds the bracket starts from before the regular season is over:
+ * each seed to the team likeliest to hold it across the seasons played
+ * out, the surest first.
+ *
+ * Today's table leaves out the week still being played, so in the last
+ * week it put a team that had all but locked up a bye into a wild card
+ * game, under odds that gave it the bye in every season. Seeded this way
+ * the bracket and the odds beside it tell the same story. A team on no
+ * seed in any season is left out, and a tie goes to the better seed and
+ * then to the team higher in `order`, today's table.
+ */
+export function likeliestSeeds(
+  odds: PlayoffOdds[], playoffTeams: number, order: string[] = [],
+): string[] {
+  const rank = (owner: string) => {
+    const at = order.indexOf(owner);
+
+    return at < 0 ? order.length : at;
+  };
+  const claims = odds.flatMap((o) => (o.seeds ?? []).slice(0, playoffTeams)
+    .map((share, k) => ({ owner: o.owner, seed: k, share })))
+    .filter((c) => c.share > 0)
+    .sort((a, b) => b.share - a.share || a.seed - b.seed ||
+      rank(a.owner) - rank(b.owner));
+  const seeds: (string | undefined)[] = new Array(playoffTeams).fill(undefined);
+  const placed = new Set<string>();
+
+  for (const claim of claims) {
+    if (seeds[claim.seed] === undefined && !placed.has(claim.owner)) {
+      seeds[claim.seed] = claim.owner;
+      placed.add(claim.owner);
+    }
+  }
+
+  // a seed nobody was likeliest for is left empty, so the list stops there
+  const gap = seeds.indexOf(undefined);
+
+  return (gap < 0 ? seeds : seeds.slice(0, gap)) as string[];
+}
+
+/**
  * What a round is called, counted back from the final, since a league
  * calls its last game the final whether its bracket has two rounds or
  * four. The round a short field's top seeds sit out is the wild card
@@ -110,7 +151,7 @@ export function firstRound(
 }
 
 /**
- * One game of the bracket played forward from today's seeds, each game
+ * One game of the bracket played forward from its seeds, each game
  * going to its favourite: who meets, how often that exact game comes up
  * in the seasons played out, and who goes on.
  */
@@ -154,7 +195,7 @@ export function meeting(
 }
 
 /**
- * The bracket as today's seeds fill it, played forward with every
+ * The bracket as its seeds fill it, played forward with every
  * favourite winning, down to a champion. Reseeded, the best seed left
  * plays the worst each round; on a fixed bracket each two games' winners
  * meet. It is one path through the bracket, the likeliest game by game,
