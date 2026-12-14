@@ -44,6 +44,7 @@ import {
 import { SeasonCharts } from "./OverTime.tsx";
 import { PowerRanks } from "./PowerRanks.tsx";
 import { layoutBracket, layoutBracketGames, shareBracket } from "../lib/shareBracket.ts";
+import { likeliestSeeds } from "../lib/bracket.ts";
 import { cardId, Scenarios } from "./Scenarios.tsx";
 import { layoutStandings, shareStandings, type ClinchTag } from "../lib/shareStandings.ts";
 import { ordinal, recordSays } from "./Standings.tsx";
@@ -1009,12 +1010,20 @@ export function Stats(props: Props) {
   const whatIfTagged = inWhatIf
     ? whatIfTag({ trades: world.applied.length, picks: forced.size, nudge })
     : undefined;
-  // the bracket as its pictures take it: the pane's figures and today's seeds
+  // the bracket's seeds: the real ones once the regular season is over,
+  // and until then each seed's likeliest team, so the bracket counts the
+  // week being played the way the odds beside it do
+  const seasonOver = coming > lastRegular;
+  const likeliest = run && !seasonOver
+    ? likeliestSeeds(run.odds, playoffTeams, now?.order)
+    : [];
+  const bracketSeeds = likeliest.length ? likeliest : now?.seeds;
+  // the bracket as its pictures take it: the pane's figures and its seeds
   const bracketShare = run?.games && rounds > 0
     ? {
       league: league.name, week: coming, whatIf: whatIfTagged, odds: run.odds,
       games: run.games, rounds, playoffTeams, reseed: Boolean(rules.reseed),
-      mine: league.team, seeds: now?.seeds, final: coming > lastRegular, seasons: SEASONS,
+      mine: league.team, seeds: bracketSeeds, final: seasonOver, seasons: SEASONS,
     }
     : null;
 
@@ -1249,8 +1258,8 @@ export function Stats(props: Props) {
                   playoffTeams={playoffTeams}
                   reseed={Boolean(rules.reseed)}
                   mine={league.team}
-                  seeds={now?.seeds}
-                  final={coming > lastRegular}
+                  seeds={bracketSeeds}
+                  final={seasonOver}
                   onShareGames={() => bracketShare && shareBracket(layoutBracketGames(bracketShare))}
                 />
         </div>

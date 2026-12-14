@@ -6,8 +6,9 @@
  * likely to meet, whether you sit out the first round, and what your
  * chance is of finishing in the money.
  *
- * The bracket is today's seeds played forward with every favourite
- * winning, which is one path through it and is labelled as one. Tapping
+ * The bracket is the likeliest seeds played forward with every favourite
+ * winning, which is one path through it and is labelled as one. Once the
+ * regular season is over the seeds are the real ones. Tapping
  * a team lights its path and puts its odds across every season under
  * the bracket: how far it gets, and who it is likeliest to meet. Every
  * team's odds and each round's likeliest games are in a fold below, so
@@ -174,7 +175,7 @@ export function Bracket({ odds, games, rounds, playoffTeams, reseed, mine, seeds
   playoffTeams: number;
   reseed: boolean;
   mine: string;
-  /** the table's seeds as it stands, the top seed first, where it is known */
+  /** the seeds, the top seed first: the likeliest ones, or the real ones once they are set */
   seeds?: string[] | undefined;
   /** whether the regular season is over, so the seeds are the real ones */
   final?: boolean | undefined;
@@ -200,8 +201,8 @@ export function Bracket({ odds, games, rounds, playoffTeams, reseed, mine, seeds
   return (
     <div class="brk rhythm">
       <p class="hint">
-        {final ? "The seeds are set. Here" : "If the season ended today and"} every favourite
-        won. Tap a team to see its odds.
+        {final ? "The seeds are set, and every favourite wins." : "The likeliest seeds, and every favourite wins."}{" "}
+        Tap a team to see its odds.
       </p>
 
       {placed && ahead && (

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { bracketAhead, meeting, placeBracket, type AheadGame } from "./bracket.ts";
-import type { BracketGame } from "./seasonStats.ts";
+import {
+  bracketAhead, likeliestSeeds, meeting, placeBracket, type AheadGame,
+} from "./bracket.ts";
+import type { BracketGame, PlayoffOdds } from "./seasonStats.ts";
 
 const SEEDS = ["ann", "bo", "cy", "di", "ed", "flo"];
 
@@ -24,7 +26,7 @@ describe("how often two teams meet, and who wins", () => {
   });
 });
 
-describe("the bracket played forward from today's seeds", () => {
+describe("the bracket played forward from its seeds", () => {
   // the 6 seed beats the 3 and the 4 beats the 5, so reseeding sends the
   // 6 to the top seed, and a fixed bracket sends it to the 2
   const games = [
@@ -103,5 +105,44 @@ describe("the bracket laid out top to bottom", () => {
     expect(rows.map((row) => row.length)).toEqual([4, 2, 1]);
     expect(rows[1]!.map((p) => [p.col, p.span])).toEqual([[0, 2], [2, 2]]);
     expect(rows[1]![0]!.feeds.map((f) => f.at)).toEqual([0.25, 0.75]);
+  });
+});
+
+describe("the likeliest seeds", () => {
+  const odds = (owner: string, seeds: number[]): PlayoffOdds =>
+    ({ owner, playoffs: seeds.reduce((a, b) => a + b, 0), first: 0, wins: 0, seeds });
+
+  it("gives a team the seed it holds in every season, whatever today's table says", () => {
+    // the last week: today's table has me third, but a win all but done
+    // makes me second in every season played out
+    const seeds = likeliestSeeds([
+      odds("top", [0.9, 0, 0.1]),
+      odds("was2", [0.1, 0, 0.6, 0.3]),
+      odds("me", [0, 1]),
+      odds("four", [0, 0, 0.3, 0.7]),
+    ], 4, ["top", "was2", "me", "four"]);
+
+    expect(seeds).toEqual(["top", "me", "was2", "four"]);
+  });
+
+  it("takes the surest seed first, and leaves out a team on no seed", () => {
+    const seeds = likeliestSeeds([
+      odds("a", [0.5, 0.5]),
+      odds("b", [0.45, 0.1]),
+      odds("c", [0.05, 0.4]),
+      odds("out", []),
+    ], 2);
+
+    // a is as likely first as second, and first is the better seed
+    expect(seeds).toEqual(["a", "c"]);
+  });
+
+  it("breaks a tie by today's table", () => {
+    expect(likeliestSeeds([odds("x", [0.5]), odds("y", [0.5])], 1, ["y", "x"]))
+      .toEqual(["y"]);
+  });
+
+  it("stops at a seed nobody holds", () => {
+    expect(likeliestSeeds([odds("a", [1])], 4)).toEqual(["a"]);
   });
 });
