@@ -682,7 +682,8 @@ function App() {
     let stale = false;
 
     asks(active)
-      .then((got) => { if (!stale) { setBracketPairs(got.pairs); } })
+      // the title games first, then the rest of the week's
+      .then((got) => { if (!stale) { setBracketPairs([...got.pairs, ...got.consolation]); } })
       .catch(() => { if (!stale) { setBracketPairs(null); } });
 
     return () => { stale = true; };
@@ -771,9 +772,10 @@ function App() {
 
   /**
    * The week's games as the matchup and league tabs show them. A playoff
-   * week pairs the teams the way the bracket does, where the bracket names
-   * both sides. A week ahead sets each side the way that week would want,
-   * since the provider hands back today's lineup for a week nobody has set.
+   * week pairs the teams the way the brackets do, the consolation
+   * bracket's included, where a bracket names both sides. A week ahead
+   * sets each side the way that week would want, since the provider hands
+   * back today's lineup for a week nobody has set.
    */
   const shownGames = useMemo(() => {
     if (!week || !active) {
