@@ -164,9 +164,16 @@ export interface PlayoffPair {
 export interface PlayoffBracket {
   results: PlayoffResult[];
   pairs: PlayoffPair[];
+  /**
+   * The playoff weeks' other games whose two sides are named: the
+   * consolation bracket, and the winners bracket's games for third and
+   * fifth. None of them decides the title, so the odds leave them be, but
+   * they are still games, and the week shows them.
+   */
+  consolation: PlayoffPair[];
 }
 
-/** one game of Sleeper's winners bracket, as much of it as a result needs */
+/** one game of a Sleeper bracket, winners or losers, as much of it as a result needs */
 interface SleeperBracketGame {
   r: number;
   m: number;
@@ -206,27 +213,51 @@ export function sleeperPairsOf(
     .map((g) => ({ round: g.r - 1, a: ownerOf(g.t1!), b: ownerOf(g.t2!) }));
 }
 
+/**
+ * The playoff games off the road to the title whose two sides Sleeper
+ * has named: every game of the losers bracket, and the winners bracket's
+ * placement games bar the final. The losers bracket counts its rounds
+ * the same way, its first round played the week the playoffs start.
+ */
+export function sleeperConsolationOf(
+  winners: SleeperBracketGame[], losers: SleeperBracketGame[],
+  ownerOf: (rosterId: number) => string,
+): PlayoffPair[] {
+  const placed = winners.filter((g) => g.p != null && g.p !== 1);
+
+  return [...placed, ...losers]
+    .filter((g) => g.t1 != null && g.t2 != null)
+    .map((g) => ({ round: g.r - 1, a: ownerOf(g.t1!), b: ownerOf(g.t2!) }));
+}
+
 async function sleeperPlayoffBracket(league: League): Promise<PlayoffBracket> {
-  const [bracket, rosters] = await Promise.all([
+  const [bracket, losing, rosters] = await Promise.all([
     askFresh("/league/" + league.leagueId + "/winners_bracket"),
+    // a league can run without one, and the title chase does not need it
+    askFresh("/league/" + league.leagueId + "/losers_bracket").catch(() => []),
     ask("/league/" + league.leagueId + "/rosters"),
   ]);
   const ownerOf = new Map((rosters as SleeperRoster[] ?? []).map((r) => [
     r.roster_id, league.members[r.owner_id] ?? r.owner_id,
   ]));
   const games = (bracket ?? []) as SleeperBracketGame[];
+  const losers = (Array.isArray(losing) ? losing : []) as SleeperBracketGame[];
   const named = (id: number) => ownerOf.get(id) ?? String(id);
 
-  return { results: sleeperResultsOf(games, named), pairs: sleeperPairsOf(games, named) };
+  return {
+    results: sleeperResultsOf(games, named),
+    pairs: sleeperPairsOf(games, named),
+    consolation: sleeperConsolationOf(games, losers, named),
+  };
 }
 
 /**
  * A playoff week's games, paired the way the bracket pairs them. A
  * provider's own pairing for a playoff week can be the schedule it drew
  * up in the summer, so each side is taken from that week and set against
- * the side the bracket names. A team the bracket does not name that week
- * has no game in it: knocked out, out of the playoffs, or waiting on a
- * game still to be played to learn who it meets.
+ * the side a bracket names, the consolation bracket's included. A team
+ * no game names that week has none: knocked out, on a bye, or waiting on
+ * a game still to be played to learn who it meets.
  */
 export function pairedByBracket(
   games: Matchup[], pairs: PlayoffPair[], round: number,

@@ -18,10 +18,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { statsSay, type StatRecord } from "./boxScore.ts";
 import {
   espnCookiesFrom, espnLeagueIdFrom, espnPays, espnPlayedOf, espnSlotsOf,
-  listedPlayers, picksHeld, playerFileGoodFor,
+  listedPlayers, pairedByBracket, picksHeld, playerFileGoodFor,
   roundsOfPicks, seasonsOfPicks, sleeperOnBoard, sleeperPlayedOf, sleeperPointsOf,
-  sleeperPickups, sleeperResultsOf,
+  sleeperConsolationOf, sleeperPairsOf, sleeperPickups, sleeperResultsOf,
   type EspnScoringItem, type SleeperTransaction, type EspnStatRecord, type League,
+  type Matchup, type Side,
 } from "./providers.ts";
 import { knownSlot, slotTakes, type Pays } from "./scoring.ts";
 import { keep } from "./store.ts";
@@ -999,6 +1000,64 @@ describe("sleeperResultsOf", () => {
     expect(sleeperResultsOf(done, ownerOf).some((g) => g.winner === "team6")).toBe(false);
     expect(sleeperResultsOf(done, ownerOf).some((g) => g.winner === "team5" && g.round === 2))
       .toBe(false);
+  });
+});
+
+describe("sleeperConsolationOf", () => {
+  // a twelve-team league's first playoff week, the way Sleeper sends it:
+  // two byes atop each bracket, the game for fifth waiting on the first
+  // round, the final and the game for third named only by where they come from
+  const winners = [
+    { m: 1, r: 1, l: null, w: null, t1: 5, t2: 6 },
+    { m: 2, r: 1, l: null, w: null, t1: 7, t2: 1 },
+    { m: 3, r: 2, l: null, w: null, t1: 12, t2: null },
+    { m: 4, r: 2, l: null, w: null, t1: 8, t2: null },
+    { p: 5, m: 5, r: 2, l: null, w: null, t1: null, t2: null },
+    { p: 1, m: 6, r: 3, l: null, w: null, t1: null, t2: null, t1_from: { w: 3 } },
+    { p: 3, m: 7, r: 3, l: null, w: null, t1: null, t2: null, t1_from: { l: 3 } },
+  ];
+  const losers = [
+    { m: 1, r: 1, l: null, w: null, t1: 4, t2: 11 },
+    { m: 2, r: 1, l: null, w: null, t1: 9, t2: 10 },
+    { m: 3, r: 2, l: null, w: null, t1: 2, t2: null },
+    { m: 4, r: 2, l: null, w: null, t1: 3, t2: null },
+    { p: 5, m: 5, r: 2, l: null, w: null, t1: null, t2: null },
+    { p: 1, m: 6, r: 3, l: null, w: null, t1: null, t2: null, t1_from: { w: 3 } },
+    { p: 3, m: 7, r: 3, l: null, w: null, t1: null, t2: null, t1_from: { l: 3 } },
+  ];
+  const ownerOf = (id: number) => "team" + id;
+
+  it("names the losers bracket's games, the first round 0, and none of the title's", () => {
+    expect(sleeperConsolationOf(winners, losers, ownerOf)).toEqual([
+      { round: 0, a: "team4", b: "team11" },
+      { round: 0, a: "team9", b: "team10" },
+    ]);
+  });
+
+  it("takes in the games for fifth and third once their sides are known, never the final", () => {
+    const later = winners.map((g) => g.m === 5 ? { ...g, t1: 6, t2: 7 }
+      : g.m === 6 ? { ...g, t1: 12, t2: 1 }
+      : g.m === 7 ? { ...g, t1: 5, t2: 8 } : g);
+    const pairs = sleeperConsolationOf(later, [], ownerOf);
+
+    expect(pairs).toEqual([
+      { round: 1, a: "team6", b: "team7" },
+      { round: 2, a: "team5", b: "team8" },
+    ]);
+  });
+
+  it("plays the week with both brackets' games", () => {
+    const side = (owner: string): Side => ({ owner, points: 0, starters: [], bench: [] });
+    // the week as Sleeper's matchups hand it back: every team that plays
+    const games: Matchup[] = [[5, 6], [7, 1], [4, 11], [9, 10]]
+      .map(([a, b]) => ({ sides: [side(ownerOf(a!)), side(ownerOf(b!))] }));
+    const pairs = [
+      ...sleeperPairsOf(winners, ownerOf), ...sleeperConsolationOf(winners, losers, ownerOf),
+    ];
+
+    expect(pairedByBracket(games, pairs, 0).map((g) => g.sides.map((s) => s.owner))).toEqual([
+      ["team5", "team6"], ["team7", "team1"], ["team4", "team11"], ["team9", "team10"],
+    ]);
   });
 });
 
